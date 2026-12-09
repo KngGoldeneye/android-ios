@@ -24,6 +24,7 @@ import com.liquidos.launcher.core.WeatherRepository
 import com.liquidos.launcher.core.WidgetItem
 import com.liquidos.launcher.core.WidgetType
 import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.Glyphs
 import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.dp
 import java.util.Calendar
@@ -267,7 +268,8 @@ class WeatherWidget(ctx: Context) : BaseWidget(ctx) {
             text(c, if (WeatherRepository.hasPermission(context)) "Updating…" else "Tap to enable", w / 2, h * 0.86f, h * 0.085f, Fonts.medium, 0xCCFFFFFF.toInt(), Paint.Align.CENTER)
             return
         }
-        text(c, wx.city + "  ➤", pad, pad + h * 0.1f, h * 0.1f, Fonts.medium, maxW = w - pad * 2)
+        text(c, wx.city, pad, pad + h * 0.1f, h * 0.1f, Fonts.medium, maxW = w - pad * 2 - h * 0.12f)
+        Glyphs.draw(c, Glyphs.G.LOCATION, pad + tp.measureText(wx.city) + h * 0.07f, pad + h * 0.065f, h * 0.085f, Color.WHITE)
         text(c, "${wx.temp}°", pad - w * 0.01f, pad + h * 0.42f, h * 0.3f, Fonts.light)
         weatherGlyph(c, WeatherRepository.glyph(wx.code), pad + h * 0.08f, h * 0.68f, h * 0.17f)
         text(c, wx.condition, pad, h * 0.85f - h * 0.0f, h * 0.085f, Fonts.medium, maxW = w - pad * 2)
@@ -325,7 +327,7 @@ class DashboardWidget(ctx: Context) : BaseWidget(ctx) {
         val ev = CalendarRepository.next
         val nextLine = when {
             ev != null -> (if (ev.allDay) "" else DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm " else "h:mm ", ev.begin).toString()) + ev.title
-            LauncherNotificationService.mediaTitle != null -> "♫ " + LauncherNotificationService.mediaTitle
+            LauncherNotificationService.mediaTitle != null -> LauncherNotificationService.mediaTitle
             else -> "No more events today"
         }
         text(c, nextLine, pad, h - pad * 1.05f, h * 0.085f, Fonts.medium, 0xD9FFFFFF.toInt(), maxW = split - pad * 1.5f)

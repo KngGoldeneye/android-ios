@@ -142,7 +142,7 @@
   #sett .opts { display: flex; padding: 18px 12px 12px; } #sett .opt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
   #sett .opt .th { width: 84px; height: 172px; border-radius: 16px; overflow: hidden; position: relative; } #sett .opt .th i { position: absolute; inset: 0; }
   #sett .opt .rd { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c7c7cc; display: flex; align-items: center; justify-content: center; }
-  #sett .opt.sel .rd { background: #007aff; border-color: #007aff; } #sett .opt.sel .rd::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 700; }
+  #sett .opt.sel .rd { background: #007aff; border-color: #007aff; } #sett .opt.sel .rd::after { content: ""; width: 12px; height: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6'/%3E%3C/svg%3E") center/contain no-repeat; }
 
   /* Settings: controls */
   #sett input[type=range] { width: 100%; accent-color: #007aff; margin: 8px 0 2px; }
@@ -236,6 +236,8 @@
   #spot .res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
 
   #lib { padding: 52px 18px; background: rgba(0,0,0,.25); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); overflow-y: auto; }
+  .qwrap { position: relative; } .qwrap .mag { position: absolute; left: 16px; top: 50%; width: 18px; height: 18px; margin-top: -9px; opacity: .8; z-index: 1; pointer-events: none; } .qwrap input { padding-left: 44px !important; }
+  .ico-i { display: inline-block; vertical-align: -2px; } 
   #lib .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
   #lib .cat { border-radius: 30px; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   #lib .cat .icon { width: 74px; height: 74px; border-radius: 20px; margin: auto; }
@@ -302,7 +304,7 @@
 
   <!-- Spotlight -->
   <div id="spot" class="ov hidden-fade">
-    <input class="glass" id="q" placeholder="🔍  Search" oninput="search()">
+    <div class="qwrap"><svg class="mag" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input class="glass" id="q" placeholder="Search" oninput="search()"></div>
     <div class="res" id="results"></div>
   </div>
 
@@ -363,7 +365,7 @@ const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')
 const ALL = Object.keys(G);
 const vis = k => !S.hidden.includes(k);
 function buildHome(){
-  const wx = S.loc ? `<div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div>`
+  const wx = S.loc ? `<div class="wt">Cupertino <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big">22°</div><div style="margin-top:22px;height:22px"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffd60a" stroke="#ffd60a" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" fill="none"/></svg></div><div class="sub">Sunny<br>H:25° L:14°</div>`
                    : `<div class="wt">Weather</div><div class="big" style="font-size:30px;margin-top:14px">Location Off</div><div class="sub" style="margin-top:14px">Turn on in Settings</div>`;
   document.getElementById('p0').innerHTML =
     `<div class="widget glass">${wx}</div>
