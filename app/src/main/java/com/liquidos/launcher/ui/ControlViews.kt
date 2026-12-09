@@ -31,7 +31,12 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
 
     init { glassStyle = STYLE_DARK; isClickable = true }
 
-    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); highlight = if (pressed) 0.6f else 0f; scaleX = if (pressed) 0.96f else 1f; scaleY = scaleX }
+    override fun setPressed(pressed: Boolean) {
+        super.setPressed(pressed); highlight = if (pressed) 0.6f else 0f
+        val s = if (pressed) 0.94f else 1f   // spring squish, like iOS interactive glass
+        spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, s, 600f, 0.6f)
+        spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, s, 600f, 0.6f)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

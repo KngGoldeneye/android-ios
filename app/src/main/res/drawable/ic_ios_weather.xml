@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original vector artwork: crisp at any icon size / density. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+  <path android:pathData="M0,0h100v100h-100z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="0" android:endY="100" android:type="linear"><item android:offset="0" android:color="#ff4cb0ff"/><item android:offset="1" android:color="#ff2a6fdc"/></gradient></aapt:attr></path>
+  <path android:fillColor="#ffffd54a" android:pathData="M21,36a15,15 0 1,0 30,0a15,15 0 1,0 -30,0z"/>
+  <path android:fillColor="#ffffffff" android:pathData="M23,68a22,13 0 1,0 44,0a22,13 0 1,0 -44,0z"/>
+  <path android:fillColor="#ffffffff" android:pathData="M26,60a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z"/>
+  <path android:fillColor="#ffffffff" android:pathData="M41,57a15,15 0 1,0 30,0a15,15 0 1,0 -30,0z"/>
+  <path android:fillColor="#ffffffff" android:pathData="M53,68a14,11 0 1,0 28,0a14,11 0 1,0 -28,0z"/>
+</vector>
