@@ -86,6 +86,28 @@ object Prefs {
         get() = sp.getFloat("island_scale", 1f)
         set(v) = sp.edit().putFloat("island_scale", v.coerceIn(0.6f, 1.6f)).apply()
 
+    /** Home-screen icon look (Settings → Appearance → Icon Style): 0 Default, 1 Dark, 2 Clear, 3 Tinted. */
+    var iconStyle: Int
+        get() = sp.getInt("icon_style", 0)
+        set(v) = sp.edit().putInt("icon_style", v.coerceIn(0, 3)).apply()
+    var iconTint: Int
+        get() = sp.getInt("icon_tint", 0xFF0A84FF.toInt())
+        set(v) = sp.edit().putInt("icon_tint", v).apply()
+
+    /** Lock-screen clock (Settings → Lock Screen): weight 0 Thin … 4 Bold, tall or regular proportions, colour. */
+    var clockWeight: Int
+        get() = sp.getInt("clock_weight", 2)
+        set(v) = sp.edit().putInt("clock_weight", v.coerceIn(0, 4)).apply()
+    var clockTall: Boolean
+        get() = sp.getBoolean("clock_tall", true)
+        set(v) = sp.edit().putBoolean("clock_tall", v).apply()
+    /** [CLOCK_GLASS] translucent glass, [CLOCK_WALLPAPER] tinted from the wallpaper, otherwise a solid ARGB colour. */
+    var clockColor: Int
+        get() = sp.getInt("clock_color", CLOCK_GLASS)
+        set(v) = sp.edit().putInt("clock_color", v).apply()
+    const val CLOCK_GLASS = 0
+    const val CLOCK_WALLPAPER = 1
+
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)
         set(v) = sp.edit().putBoolean("labels", v).apply()

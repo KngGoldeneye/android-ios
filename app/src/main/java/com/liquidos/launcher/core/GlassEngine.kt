@@ -37,6 +37,9 @@ object GlassEngine {
     var level: Float = 0.45f; private set
     /** Average luminance of the wallpaper (0..1), used to pick light/dark glyphs. */
     var luminance: Float = 0.5f; private set
+    /** Dominant hue of the wallpaper, as a vivid colour (Control Center / widget tint) and a light pastel (lock clock). */
+    @Volatile var accent: Int = 0xFF0A84FF.toInt(); private set
+    @Volatile var accentLight: Int = 0xFFBFDFFF.toInt(); private set
 
     const val BLUR_SCALE = 0.25f
 
@@ -72,9 +75,11 @@ object GlassEngine {
             } catch (t: Throwable) { WallpaperFactory.render(0, w, h) }
             val blur = BlurUtil.blur(app, BlurUtil.downscale(src, BLUR_SCALE), 14f)
             val lum = computeLuminance(blur)
+            val hue = computeHue(blur)
             main.post {
                 val oldW = wallpaper; val oldB = blurred
                 wallpaper = src; blurred = blur; luminance = lum
+                hue?.let { accent = android.graphics.Color.HSVToColor(floatArrayOf(it, 0.72f, 0.92f)); accentLight = android.graphics.Color.HSVToColor(floatArrayOf(it, 0.28f, 1f)) }
                 notifyListeners()
                 // recycle after views re-bound shaders
                 main.postDelayed({ if (oldW !== wallpaper) oldW?.recycle(); if (oldB !== blurred) oldB?.recycle() }, 500)
@@ -137,6 +142,28 @@ object GlassEngine {
         Canvas(out).drawBitmap(bmp, m, Paint(Paint.FILTER_BITMAP_FLAG))
         bmp.recycle()
         return out
+    }
+
+    /** Hue (0..360) of the wallpaper's most colourful mid-tone areas, or null for a grey wallpaper. */
+    private fun computeHue(b: Bitmap): Float? {
+        var sx = 0.0; var sy = 0.0; var wsum = 0.0
+        val hsv = FloatArray(3)
+        val stepX = maxOf(1, b.width / 24); val stepY = maxOf(1, b.height / 24)
+        var y = 0
+        while (y < b.height) {
+            var x = 0
+            while (x < b.width) {
+                android.graphics.Color.colorToHSV(b.getPixel(x, y), hsv)
+                val w = (hsv[1] * hsv[1] * (1.0 - Math.abs(hsv[2] - 0.6) * 1.4).coerceAtLeast(0.02))
+                val a = Math.toRadians(hsv[0].toDouble())
+                sx += Math.cos(a) * w; sy += Math.sin(a) * w; wsum += w
+                x += stepX
+            }
+            y += stepY
+        }
+        if (wsum < 0.05 || (sx * sx + sy * sy) < 1e-6) return null
+        val deg = Math.toDegrees(Math.atan2(sy, sx)).toFloat()
+        return if (deg < 0) deg + 360f else deg
     }
 
     private fun computeLuminance(b: Bitmap): Float {

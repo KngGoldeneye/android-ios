@@ -14,6 +14,7 @@ import android.text.format.DateFormat
 import android.view.View
 import android.view.animation.PathInterpolator
 import com.liquidos.launcher.core.GlassEngine
+import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.SystemStateMonitor
 import com.liquidos.launcher.core.WeatherRepository
 import java.util.Calendar
@@ -28,11 +29,27 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
-    private val stretch = 1.6f
+    /** Tall numerals are stretched vertically (iOS 26+ look); regular keeps the font's own proportions. */
+    private val stretch: Float get() = if (Prefs.clockTall) 1.6f else 1.12f
+    private val prefListener: (String) -> Unit = { k -> if (k.startsWith("clock_")) { invalidate(); requestLayout() } }
+    private val glassListener = object : GlassEngine.Listener { override fun onGlassChanged() = invalidate() }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); SystemStateMonitor.add(this) }
-    override fun onDetachedFromWindow() { SystemStateMonitor.remove(this); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow(); SystemStateMonitor.add(this); Prefs.addListener(prefListener); GlassEngine.add(glassListener)
+    }
+    override fun onDetachedFromWindow() {
+        SystemStateMonitor.remove(this); Prefs.removeListener(prefListener); GlassEngine.remove(glassListener); super.onDetachedFromWindow()
+    }
     override fun onSystemStateChanged() = invalidate()
+
+    private fun clockFont() = when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
+
+    /** Top and bottom fill colours of the numerals for the chosen colour mode. */
+    private fun fillColors(): Pair<Int, Int> = when (val c = Prefs.clockColor) {
+        Prefs.CLOCK_GLASS -> 0xF5FFFFFF.toInt() to 0x8CFFFFFF.toInt()
+        Prefs.CLOCK_WALLPAPER -> GlassEngine.accentLight.let { (0xF5 shl 24 or (it and 0xFFFFFF)) to (0xA0 shl 24 or (it and 0xFFFFFF)) }
+        else -> (0xF5 shl 24 or (c and 0xFFFFFF)) to (0xC8 shl 24 or (c and 0xFFFFFF))
+    }
 
     private fun timeText(): String {
         cal.timeInMillis = System.currentTimeMillis()
@@ -41,7 +58,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
 
     /** Text size that makes the current time span ~88% of [w]. */
     private fun clockSize(w: Float): Float {
-        fill.typeface = Fonts.regular; fill.textSize = 100f; fill.letterSpacing = -0.02f
+        fill.typeface = clockFont(); fill.textSize = 100f; fill.letterSpacing = -0.02f
         return 100f * (w * 0.88f) / fill.measureText(timeText()).coerceAtLeast(1f)
     }
 
@@ -63,9 +80,10 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val text = timeText()
         val capH = size * 0.73f
         val base = dateBase + ds * 0.5f + capH * stretch
-        listOf(fill, rim).forEach { it.typeface = Fonts.regular; it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
+        listOf(fill, rim).forEach { it.typeface = clockFont(); it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
         fill.style = Paint.Style.FILL
-        fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF5FFFFFF.toInt(), 0x8CFFFFFF.toInt(), Shader.TileMode.CLAMP)
+        val (top, bottom) = fillColors()
+        fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, top, bottom, Shader.TileMode.CLAMP)
         fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f))
         rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)

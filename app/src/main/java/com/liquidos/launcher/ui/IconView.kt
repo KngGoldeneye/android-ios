@@ -17,6 +17,9 @@ import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.FolderItem
 import com.liquidos.launcher.core.HomeItem
 import com.liquidos.launcher.core.IosIconPackManager
+import androidx.dynamicanimation.animation.FloatPropertyCompat
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -69,6 +72,17 @@ class IconView(context: Context) : View(context) {
 
     private var downX = 0f; private var downY = 0f
     private var pressed = false
+    /** 0 at rest, 1 fully pressed; a bouncy spring so the icon squashes in and rebounds like iOS. */
+    private var press = 0f
+    private val pressProp = object : FloatPropertyCompat<IconView>("press") {
+        override fun getValue(o: IconView) = o.press
+        override fun setValue(o: IconView, v: Float) { o.press = v; o.invalidate() }
+    }
+    private val pressSpring = SpringAnimation(this, pressProp).apply { setMinimumVisibleChange(0.002f) }
+    private fun animatePress(target: Float) {
+        pressSpring.setSpring(SpringForce(target).setStiffness(Springs.PRESS_STIFFNESS).setDampingRatio(if (target > 0f) 0.9f else Springs.PRESS_DAMPING))
+        pressSpring.start()
+    }
     private var dragging = false
     private var longPressed = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -104,6 +118,8 @@ class IconView(context: Context) : View(context) {
         }
         c.save()
         c.translate(l, t)
+        val ps = if (jiggle) 1f else 1f - 0.08f * press
+        c.scale(ps, ps, iconSize / 2f, iconSize / 2f)
         drawIconContent(c)
         if (pressed && !jiggle && !dragging) { p.color = 0x55000000; c.drawPath(IosIconPackManager.squircle(iconSize.toFloat()), p) }
         c.restore()
@@ -201,6 +217,7 @@ class IconView(context: Context) : View(context) {
                 downX = e.x; downY = e.y; pressed = true; dragging = false; longPressed = false
                 if (jiggle && hitRemoveBadge(e.x, e.y)) { pressed = false; Haptics.tick(this); callback?.onIconRemove(this); return false }
                 postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                animatePress(1f)
                 invalidate()
                 return true
             }
@@ -211,12 +228,12 @@ class IconView(context: Context) : View(context) {
                     removeCallbacks(longPress)
                     val cb = callback
                     if ((longPressed || (cb?.isJiggling() == true)) && cb != null && cb.onIconDragStart(this, e.rawX, e.rawY)) {
-                        dragging = true; pressed = false
+                        dragging = true; pressed = false; animatePress(0f)
                         parent?.requestDisallowInterceptTouchEvent(true)
                         invalidate()
                         return true
                     }
-                    if (!longPressed) { pressed = false; invalidate() }
+                    if (!longPressed) { pressed = false; animatePress(0f); invalidate() }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -230,6 +247,7 @@ class IconView(context: Context) : View(context) {
                     callback?.onIconClick(this)
                 }
                 pressed = false
+                animatePress(0f)
                 invalidate()
             }
         }

@@ -145,15 +145,22 @@ object IosIconPackManager {
             val d = try { info.getIcon(0) } catch (t: Throwable) { null }
             drawForeign(ctx, c, d, size)
         }
-        return mask(square, size)
+        return mask(styled(square, Prefs.iconStyle, Prefs.iconTint), size)
     }
 
-    fun makeResIcon(ctx: Context, res: Int, size: Int): Bitmap {
+    private fun styled(square: Bitmap, style: Int, tint: Int): Bitmap {
+        val s = IconStyle.apply(square, style, tint)
+        if (s !== square) square.recycle()
+        return s
+    }
+
+    /** [style]/[tint] default to the user's choice; Settings passes others to preview every style. */
+    fun makeResIcon(ctx: Context, res: Int, size: Int, style: Int = Prefs.iconStyle, tint: Int = Prefs.iconTint): Bitmap {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         drawRes(ctx, c, res, size)
         drawLiveFace(c, res, size)
-        return mask(square, size)
+        return mask(styled(square, style, tint), size)
     }
 
     private fun drawRes(ctx: Context, c: Canvas, res: Int, size: Int) {

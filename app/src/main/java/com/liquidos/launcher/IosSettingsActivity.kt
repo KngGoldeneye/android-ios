@@ -28,11 +28,13 @@ import android.widget.TextView
 import android.widget.Toast
 import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.GlassEngine
+import com.liquidos.launcher.core.IconStyle
 import com.liquidos.launcher.core.IosIconPackManager
 import com.liquidos.launcher.core.LauncherNotificationService
 import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.WallpaperFactory
 import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.GlassClockView
 import com.liquidos.launcher.ui.Glyphs
 import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.IosSlider
@@ -255,6 +257,7 @@ class IosSettingsActivity : Activity() {
                 onClick = { push("Appearance", buildAppearance()) })
             row("Wallpaper", Glyphs.G.PHOTO, 0xFF30B0C7.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
             row("Dynamic Island", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
+            row("Lock Screen Clock", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), onClick = { push("Lock Screen Clock", buildLockClock()) })
             row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
@@ -304,6 +307,98 @@ class IosSettingsActivity : Activity() {
     private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
 
     /** Light / Dark phone previews, Automatic switch and the Liquid Glass row, like iOS Settings → Appearance. */
+    private fun checkAccessory(selected: () -> Boolean): View = object : View(this) {
+        init { minimumWidth = dpi(22f); minimumHeight = dpi(22f) }
+        override fun onDraw(c: Canvas) { if (selected()) Glyphs.draw(c, Glyphs.G.CHECK, width / 2f, height / 2f, height * 0.8f, 0xFF007AFF.toInt()) }
+    }
+
+    /** A row of round colour swatches; the one equal to [current] gets a ring. [onPick] gets the colour. */
+    private fun swatchRow(colors: IntArray, current: () -> Int, onPick: (Int) -> Unit): View {
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(10f), dpi(14f), dpi(10f), dpi(14f)) }
+        val views = ArrayList<View>()
+        for (col in colors) {
+            val v = object : View(this) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(c: Canvas) {
+                    val r = width / 2f
+                    p.style = Paint.Style.FILL; p.color = col; c.drawCircle(r, r, r * 0.68f, p)
+                    if (current() == col) { p.style = Paint.Style.STROKE; p.strokeWidth = dp(2f); p.color = 0xFF8E8E93.toInt(); c.drawCircle(r, r, r - dp(1.5f), p) }
+                }
+            }
+            v.setOnClickListener { Haptics.tick(it); onPick(col); views.forEach { x -> x.invalidate() } }
+            views.add(v)
+            wrap.addView(v, LinearLayout.LayoutParams(0, dpi(34f), 1f))
+        }
+        return wrap
+    }
+
+    private fun buildIconStyle(): View = scrollPage {
+        val previews = ArrayList<ImageView>()
+        val ticks = ArrayList<View>()
+        fun render(i: Int) {
+            io.execute {
+                val b = IosIconPackManager.makeResIcon(this@IosSettingsActivity, R.drawable.ic_ios_photos, 160, i, Prefs.iconTint)
+                main.post { previews[i].setImageBitmap(b) }
+            }
+        }
+        section(footer = "Dark dims the artwork, Clear makes it frosted and translucent, Tinted turns every icon into one colour. Colours of third-party icons are approximated.") {
+            val wrap = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(8f), dpi(18f), dpi(8f), dpi(12f)) }
+            IconStyle.names.forEachIndexed { i, name ->
+                val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                val iv = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(0) }
+                previews.add(iv); render(i)
+                col.addView(iv, LinearLayout.LayoutParams(dpi(58f), dpi(58f)))
+                col.addView(TextView(context).apply { text = name; textSize = 13f; setTextColor(0xFF000000.toInt()); setPadding(0, dpi(8f), 0, dpi(8f)) })
+                val tick = object : View(context) {
+                    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                    override fun onDraw(c: Canvas) {
+                        val r = width / 2f - 1f
+                        if (Prefs.iconStyle == i) { p.style = Paint.Style.FILL; p.color = 0xFF007AFF.toInt(); c.drawCircle(width / 2f, height / 2f, r, p)
+                            Glyphs.draw(c, Glyphs.G.CHECK, width / 2f, height / 2f, width * 0.6f, 0xFFFFFFFF.toInt()) }
+                        else { p.style = Paint.Style.STROKE; p.strokeWidth = dp(1.5f); p.color = 0xFFC7C7CC.toInt(); c.drawCircle(width / 2f, height / 2f, r - 1f, p) }
+                    }
+                }
+                ticks.add(tick)
+                col.addView(tick, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+                col.setOnClickListener { Haptics.tick(it); Prefs.iconStyle = i; ticks.forEach { v -> v.invalidate() } }
+                wrap.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            addView(wrap)
+        }
+        section("Tint Colour", "Used by the Tinted style. Picking a colour switches to it.") {
+            addView(swatchRow(IconStyle.tints, { Prefs.iconTint }) { Prefs.iconTint = it; Prefs.iconStyle = IconStyle.TINTED; ticks.forEach { v -> v.invalidate() }; render(IconStyle.TINTED) })
+        }
+    }
+
+    private fun buildLockClock(): View = scrollPage {
+        val preview = FrameLayout(context).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(22f); setColor(0xFF222222.toInt()) }
+            clipToOutline = true
+        }
+        val bg = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        io.execute { val b = WallpaperFactory.render(Prefs.wallpaperId.coerceAtLeast(0), 240, 240); main.post { bg.setImageBitmap(b) } }
+        preview.addView(bg, FrameLayout.LayoutParams(-1, -1))
+        val clock = GlassClockView(context)
+        val pw = resources.displayMetrics.widthPixels - dpi(32f)
+        preview.addView(clock, FrameLayout.LayoutParams(-1, clock.desiredHeight(pw)).apply { topMargin = dpi(10f) })
+        addView(preview, LinearLayout.LayoutParams(-1, clock.desiredHeight(pw) + dpi(28f)).apply { topMargin = dpi(8f) })
+
+        val weights = listOf("Thin", "Light", "Regular", "Medium", "Bold")
+        val all = ArrayList<View>()
+        section("Weight") {
+            weights.forEachIndexed { i, n -> row(n, accessory = checkAccessory { Prefs.clockWeight == i }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockWeight = i; all.forEach { v -> v.invalidate() } }) }
+        }
+        section("Shape") {
+            switchRow("Tall Numerals", null, 0, Prefs.clockTall) { Prefs.clockTall = it }
+        }
+        section("Colour", "Glass is translucent white. Wallpaper tints the clock from the dominant colour of your wallpaper.") {
+            row("Glass", accessory = checkAccessory { Prefs.clockColor == Prefs.CLOCK_GLASS }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockColor = Prefs.CLOCK_GLASS; all.forEach { v -> v.invalidate() } })
+            row("Wallpaper", accessory = checkAccessory { Prefs.clockColor == Prefs.CLOCK_WALLPAPER }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockColor = Prefs.CLOCK_WALLPAPER; all.forEach { v -> v.invalidate() } })
+            addView(swatchRow(intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFD60A.toInt(), 0xFFFF9F0A.toInt(), 0xFFFF375F.toInt(), 0xFFBF5AF2.toInt(), 0xFF64D2FF.toInt(), 0xFF30D158.toInt()),
+                { Prefs.clockColor }) { Prefs.clockColor = it; all.forEach { v -> v.invalidate() } })
+        }
+    }
+
     private fun buildAppearance(): View = scrollPage {
         section {
             val wrap = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(12f), dpi(18f), dpi(12f), dpi(14f)) }
@@ -338,6 +433,9 @@ class IosSettingsActivity : Activity() {
             option("Light", false); option("Dark", true)
             addView(wrap)
             switchRow("Automatic", null, 0, Prefs.autoAppearance) { Prefs.autoAppearance = it; checks.forEach { v -> v.invalidate() } }
+        }
+        section(footer = "Default, Dark, Clear or a single tint colour for every app icon.") {
+            row("Icon Style", value = IconStyle.names[Prefs.iconStyle], onClick = { push("Icon Style", buildIconStyle()) })
         }
         section(footer = "Apple's SF Pro can't be bundled, so Inter is used. Pick your own SF Pro .ttf (variable or regular) to use it everywhere; restart the launcher afterwards.") {
             row("Font", value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",

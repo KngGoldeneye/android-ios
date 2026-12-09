@@ -169,6 +169,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     override fun onWillOpen() {
+        if (width > 0) onSizeChanged(width, height, width, height)   // clock style / size may have changed in Settings
         LauncherNotificationService.add(notifListener)
         SystemStateMonitor.add(stateListener)
         torch.active = SystemStateMonitor.torchOn

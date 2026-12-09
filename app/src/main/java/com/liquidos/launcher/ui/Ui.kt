@@ -70,6 +70,35 @@ object Haptics {
     fun confirm(v: View) { if (Prefs.hapticsEnabled) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
 }
 
+/**
+ * Spring tuning shared by every surface. iOS uses "response/damping-fraction" springs: system sheets settle
+ * critically damped in ~0.45 s with an imperceptible overshoot, touch feedback (press, lift, drop) is
+ * livelier. AndroidX takes stiffness (response = 2π/√stiffness) and a damping ratio.
+ */
+object Springs {
+    /** Overlays and pages: ~0.45 s, ratio 0.88 gives a ~0.3% overshoot that reads as "soft landing". */
+    const val OVERLAY_STIFFNESS = 900f
+    const val OVERLAY_DAMPING = 0.88f
+    /** Pager: a touch stiffer so a flick lands quickly. */
+    const val PAGE_STIFFNESS = 1100f
+    const val PAGE_DAMPING = 0.9f
+    /** Press / lift feedback: fast in, visible bounce back. */
+    const val PRESS_STIFFNESS = 1400f
+    const val PRESS_DAMPING = 0.5f
+    /** Morphs (control expanding into its panel). */
+    const val MORPH_STIFFNESS = 700f
+    const val MORPH_DAMPING = 0.82f
+
+    /**
+     * iOS rubber band: how far the content is shown moved for a finger that went [over] px past the edge, with
+     * [dim] the size of the scrolled area. Approaches but never reaches 55% of [dim].
+     */
+    fun rubber(over: Float, dim: Float): Float {
+        if (over <= 0f || dim <= 0f) return 0f
+        return (1f - 1f / (over * 0.55f / dim + 1f)) * dim
+    }
+}
+
 /** iOS-style critically damped spring (AndroidX DynamicAnimation). */
 fun View.spring(
     property: DynamicAnimation.ViewProperty,

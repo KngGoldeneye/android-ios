@@ -38,13 +38,15 @@ class HomePagerView(context: Context) : ViewGroup(context) {
     private var downX = 0f; private var downY = 0f; private var lastX = 0f
     private var dragging = false
     private var blocked = false
+    /** Finger position as if the pager had no edges; the shown scroll is this passed through [Springs.rubber]. */
+    private var rawScroll = 0f
 
     private val scrollProp = object : FloatPropertyCompat<HomePagerView>("pagerScroll") {
         override fun getValue(o: HomePagerView) = o.scrollX.toFloat()
         override fun setValue(o: HomePagerView, v: Float) { o.scrollTo(v.roundToInt(), 0) }
     }
     private val spring = SpringAnimation(this, scrollProp).also {
-        it.setSpring(SpringForce().setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(SpringForce.STIFFNESS_MEDIUM))
+        it.setSpring(SpringForce().setDampingRatio(Springs.PAGE_DAMPING).setStiffness(Springs.PAGE_STIFFNESS))
     }
 
     val pageCount: Int get() = childCount
@@ -87,13 +89,13 @@ class HomePagerView(context: Context) : ViewGroup(context) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y; lastX = e.x; dragging = false
                 blocked = listener?.shouldBlockIntercept(e.x, e.y) == true
-                if (spring.isRunning) { spring.cancel(); dragging = true; startTracking(e); return true }
+                if (spring.isRunning) { spring.cancel(); dragging = true; startTracking(e); rawScroll = scrollX.toFloat(); return true }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (blocked) return false
                 val dx = e.x - downX; val dy = e.y - downY
                 if (abs(dx) > slop && abs(dx) > abs(dy) * 1.2f) {
-                    dragging = true; lastX = e.x; startTracking(e)
+                    dragging = true; lastX = e.x; startTracking(e); rawScroll = scrollX.toFloat()
                     parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
@@ -117,13 +119,17 @@ class HomePagerView(context: Context) : ViewGroup(context) {
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging) {
                     if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) removeCallbacks(emptyLongPress)
-                    if (abs(e.x - downX) > slop) { dragging = true; lastX = e.x; startTracking(e) } else return true
+                    if (abs(e.x - downX) > slop) { dragging = true; lastX = e.x; startTracking(e); rawScroll = scrollX.toFloat() } else return true
                 }
                 val dx = lastX - e.x
                 lastX = e.x
                 val max = (childCount - 1) * width
-                var nx = scrollX + dx
-                if (nx < 0 || nx > max) nx = scrollX + dx * 0.35f // rubber band
+                rawScroll += dx
+                val nx = when {
+                    rawScroll < 0f -> -Springs.rubber(-rawScroll, width.toFloat())
+                    rawScroll > max -> max + Springs.rubber(rawScroll - max, width.toFloat())
+                    else -> rawScroll
+                }
                 scrollTo(nx.roundToInt(), 0)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
