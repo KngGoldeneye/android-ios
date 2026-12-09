@@ -1,0 +1,17 @@
+<resources>
+    <!-- iOS system palette -->
+    <color name="ios_blue">#FF0A84FF</color>
+    <color name="ios_green">#FF30D158</color>
+    <color name="ios_red">#FFFF3B30</color>
+    <color name="ios_orange">#FFFF9F0A</color>
+    <color name="ios_yellow">#FFFFD60A</color>
+    <color name="ios_gray">#FF8E8E93</color>
+    <color name="ios_gray2">#FFC7C7CC</color>
+    <color name="ios_bg_grouped">#FFF2F2F7</color>
+    <color name="ios_separator">#FFC6C6C8</color>
+    <color name="ios_label">#FF000000</color>
+    <color name="ios_label_secondary">#993C3C43</color>
+    <!-- Liquid Glass rim (sampled from reference) -->
+    <color name="glass_rim_start">#4DFFFFFF</color>
+    <color name="glass_rim_end">#0DFFFFFF</color>
+</resources>

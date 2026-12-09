@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS-style system icon (original artwork, full-bleed; masked to a squircle at runtime by IosIconPackManager) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M0,0h100v100h-100z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="50" android:startY="0" android:endX="50" android:endY="100"
+                android:startColor="#FFFFFFFF" android:endColor="#FFF4F4F6" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF0A84FF" android:pathData="M19,28a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFF3B30" android:pathData="M19,50a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFF9F0A" android:pathData="M19,72a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M22.5,28a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M22.5,50a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M22.5,72a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0z" />
+    <path android:fillColor="#FFC7C7CC" android:pathData="M40,26.6h44v2.8h-44zM40,48.6h44v2.8h-44zM40,70.6h44v2.8h-44z" />
+</vector>

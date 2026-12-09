@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS Settings shell: status bar · navigation bar · pushed pages · home indicator -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ios_bg_grouped">
+
+    <FrameLayout
+        android:id="@+id/settings_pages"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="58dp" />
+
+    <LinearLayout
+        android:id="@+id/settings_top"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:background="#F2F2F2F7"
+        android:orientation="vertical">
+
+        <com.liquidos.launcher.ui.StatusBarView
+            android:id="@+id/settings_status"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            app:sbDarkContent="true" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp">
+
+            <TextView
+                android:id="@+id/settings_back"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="start"
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/ios_blue"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/settings_title"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:textColor="@color/ios_label"
+                android:textSize="15sp" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="0.5dp"
+            android:background="@color/ios_separator" />
+    </LinearLayout>
+
+    <com.liquidos.launcher.ui.HomeIndicatorView
+        android:id="@+id/settings_indicator"
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:layout_gravity="bottom" />
+</FrameLayout>

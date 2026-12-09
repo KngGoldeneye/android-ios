@@ -1,0 +1,9 @@
+<resources>
+    <item name="spring_tx" type="id" />
+    <item name="spring_ty" type="id" />
+    <item name="spring_sx" type="id" />
+    <item name="spring_sy" type="id" />
+    <item name="spring_alpha" type="id" />
+    <item name="spring_rot" type="id" />
+    <item name="spring_other" type="id" />
+</resources>

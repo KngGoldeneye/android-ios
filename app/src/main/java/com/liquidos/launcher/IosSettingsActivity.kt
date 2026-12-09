@@ -1,0 +1,425 @@
+package com.liquidos.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.liquidos.launcher.core.AppRepository
+import com.liquidos.launcher.core.GlassEngine
+import com.liquidos.launcher.core.IosIconPackManager
+import com.liquidos.launcher.core.LauncherNotificationService
+import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.core.WallpaperFactory
+import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.Glyphs
+import com.liquidos.launcher.ui.Haptics
+import com.liquidos.launcher.ui.IosSlider
+import com.liquidos.launcher.ui.IosSwitch
+import com.liquidos.launcher.ui.LiquidGlassView
+import com.liquidos.launcher.ui.PinPadView
+import com.liquidos.launcher.ui.WallpaperView
+import com.liquidos.launcher.ui.dp
+import com.liquidos.launcher.ui.dpi
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * The launcher's own iOS "Settings" app: wallpaper, Liquid Glass translucency, grid size,
+ * lock screen, PIN-protected Digital-Detox app hider, permissions and quick links into Android.
+ */
+class IosSettingsActivity : Activity() {
+
+    private lateinit var pages: FrameLayout
+    private lateinit var titleView: TextView
+    private lateinit var backView: TextView
+    private val stack = ArrayList<Pair<String, View>>()
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    private var pinUnlocked = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        setContentView(R.layout.activity_settings)
+        immersive()
+        pages = findViewById(R.id.settings_pages)
+        titleView = findViewById(R.id.settings_title)
+        backView = findViewById(R.id.settings_back)
+        backView.setOnClickListener { pop() }
+        setupHomeSwipe()
+        push("Settings", buildMain(), animate = false)
+    }
+
+    override fun onResume() { super.onResume(); immersive(); refreshTop() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
+
+    @Suppress("DEPRECATION")
+    private fun immersive() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+    }
+
+    /** Swipe up from the home indicator returns to the home screen, like iOS. */
+    @Suppress("ClickableViewAccessibility")
+    private fun setupHomeSwipe() {
+        var startY = 0f
+        findViewById<View>(R.id.settings_indicator).setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> startY = e.rawY
+                MotionEvent.ACTION_UP -> if (startY - e.rawY > dp(30f)) goHome()
+            }
+            true
+        }
+    }
+
+    private fun goHome() {
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        finish()
+    }
+
+    @Deprecated("iOS navigation semantics")
+    override fun onBackPressed() {
+        val pin = (window.decorView.findViewById<FrameLayout>(R.id.settings_root)).findViewWithTag<View>("pin")
+        if (pin != null) { (pin.parent as ViewGroup).removeView(pin); return }
+        if (stack.size > 1) pop() else goHome()
+    }
+
+    // ------------------------------------------------------------------ navigation
+    private fun push(title: String, page: View, animate: Boolean = true) {
+        val prev = stack.lastOrNull()?.second
+        stack.add(title to page)
+        pages.addView(page, FrameLayout.LayoutParams(-1, -1))
+        if (animate && prev != null) {
+            page.translationX = pages.width.toFloat()
+            page.animate().translationX(0f).setDuration(280).start()
+            prev.animate().translationX(-pages.width * 0.3f).setDuration(280).withEndAction { prev.visibility = View.GONE }.start()
+        }
+        refreshTop()
+    }
+
+    private fun pop() {
+        if (stack.size <= 1) { goHome(); return }
+        val (_, page) = stack.removeAt(stack.lastIndex)
+        val prev = stack.last().second
+        prev.visibility = View.VISIBLE
+        prev.animate().translationX(0f).setDuration(260).start()
+        page.animate().translationX(pages.width.toFloat()).setDuration(260).withEndAction { pages.removeView(page) }.start()
+        refreshTop()
+        if (stack.size == 1) { pages.removeView(prev); val m = buildMain(); stack[0] = "Settings" to m; pages.addView(m, 0) }
+    }
+
+    private fun refreshTop() {
+        titleView.text = if (stack.size > 1) stack.last().first else ""
+        backView.text = if (stack.size > 1) "‹ " + stack[stack.size - 2].first else ""
+    }
+
+    // ------------------------------------------------------------------ building blocks
+    private fun scrollPage(largeTitle: String? = null, build: LinearLayout.() -> Unit): View {
+        val sv = ScrollView(this)
+        sv.isFillViewport = true
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(14f), dpi(4f), dpi(14f), dpi(40f)) }
+        if (largeTitle != null) col.addView(TextView(this).apply {
+            text = largeTitle; textSize = 26f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(2f), dpi(4f), 0, dpi(8f))
+        })
+        col.build()
+        sv.addView(col)
+        sv.setBackgroundColor(0xFFF2F2F7.toInt())
+        return sv
+    }
+
+    private fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
+        if (header != null) addView(TextView(context).apply {
+            text = header.uppercase(Locale.getDefault()); textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(14f), 0, dpi(5f))
+        })
+        val group = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(10f) }
+            clipToOutline = true
+        }
+        group.rows()
+        // separators between rows
+        val n = group.childCount
+        for (i in n - 1 downTo 1) group.addView(View(context).apply {
+            setBackgroundColor(0xFFC6C6C8.toInt())
+            layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(50f) }
+        }, i)
+        addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(18f) else 0 })
+        if (footer != null) addView(TextView(context).apply {
+            text = footer; textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(5f), dpi(14f), 0)
+        })
+    }
+
+    private fun iconView(glyph: Glyphs.G?, color: Int, bitmap: Bitmap? = null): View = object : View(this) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: Canvas) {
+            if (bitmap != null) { c.drawBitmap(bitmap, null, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), p); return }
+            p.color = color
+            val path = IosIconPackManager.squircle(width.toFloat())
+            c.drawPath(path, p)
+            glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.62f, 0xFFFFFFFF.toInt()) }
+        }
+    }
+
+    private fun LinearLayout.row(title: String, glyph: Glyphs.G? = null, color: Int = 0xFF8E8E93.toInt(), value: String? = null,
+                                 chevron: Boolean = true, titleColor: Int = 0xFF000000.toInt(), bitmap: Bitmap? = null,
+                                 accessory: View? = null, onClick: (() -> Unit)? = null): TextView {
+        val r = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dpi(42f); setPadding(dpi(12f), 0, dpi(12f), 0)
+            if (onClick != null) { setBackgroundResource(android.R.drawable.list_selector_background); setOnClickListener { onClick() } }
+        }
+        if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(26f), dpi(26f)).apply { rightMargin = dpi(12f) })
+        val t = TextView(context).apply { text = title; textSize = 14f; setTextColor(titleColor); maxLines = 2 }
+        r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        val v = TextView(context).apply { text = value ?: ""; textSize = 13f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
+        r.addView(v)
+        if (accessory != null) r.addView(accessory)
+        else if (chevron && onClick != null) r.addView(object : View(context) {
+            override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.CHEVRON_RIGHT, width / 2f, height / 2f, height.toFloat(), 0xFFC4C4C7.toInt())
+        }, LinearLayout.LayoutParams(dpi(14f), dpi(14f)).apply { leftMargin = dpi(6f) })
+        addView(r, LinearLayout.LayoutParams(-1, -2))
+        return v
+    }
+
+    private fun LinearLayout.switchRow(title: String, glyph: Glyphs.G?, color: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val sw = IosSwitch(context).apply { setCheckedImmediate(checked); this.onChange = onChange }
+        row(title, glyph, color, chevron = false, accessory = sw)
+    }
+
+    private fun open(intent: Intent) {
+        try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: ActivityNotFoundException) { Toast.makeText(this, "Not available on this device", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    // ------------------------------------------------------------------ pages
+    private fun buildMain(): View = scrollPage("Settings") {
+        section {
+            row("Wallpaper", Glyphs.G.PHOTO, 0xFF32ADE6.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
+            row("Liquid Glass", Glyphs.G.SUN, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+            row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
+                onClick = { push("Home Screen", buildHome()) })
+        }
+        section {
+            switchRow("iOS Lock Screen", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockScreenEnabled) { Prefs.lockScreenEnabled = it }
+            switchRow("Block Android Pull-Down Shade", Glyphs.G.HAND, 0xFFFF3B30.toInt(), Prefs.blockSystemShade) { Prefs.blockSystemShade = it }
+            switchRow("Haptics", Glyphs.G.BELL, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+        }
+        section {
+            row("Digital Detox · Hidden Apps", Glyphs.G.KEY, 0xFF34C759.toInt(), value = Prefs.hiddenApps.size.takeIf { it > 0 }?.toString(),
+                onClick = { requirePin { push("Hidden Apps", buildHidden()) } })
+        }
+        section("Permissions") {
+            row("Notification Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(), value = if (LauncherNotificationService.isEnabled(context)) "On" else "Off",
+                onClick = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) })
+            row("Modify System Settings", Glyphs.G.SUN, 0xFF007AFF.toInt(), value = if (Settings.System.canWrite(context)) "On" else "Off",
+                onClick = { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) })
+            row("Location (Weather)", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "On" else "Off",
+                onClick = { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1) })
+            row("Contacts (Search)", Glyphs.G.SEARCH, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
+                onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2) })
+            row("Calendars (Widgets)", Glyphs.G.TIMER, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
+                onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 3) })
+        }
+        section("Device") {
+            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
+            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
+            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
+            row("Sounds", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
+            row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
+            row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
+            row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
+            row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
+        }
+        section("About", "Liquid Home ${versionName()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})") {
+            row("Model", value = Build.MODEL, chevron = false)
+            row("Screen", value = "${GlassEngine.screenW}×${GlassEngine.screenH}", chevron = false)
+        }
+    }
+
+    private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
+
+    private fun glassName(v: Float) = when {
+        v < 0.2f -> "Clear"
+        v < 0.6f -> "Balanced"
+        else -> "Tinted"
+    }
+
+    private fun buildWallpaper(): View = scrollPage {
+        val grid = LinearLayout(this@IosSettingsActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val thumbW = (resources.displayMetrics.widthPixels - dpi(28f)) / 4 - dpi(8f)
+        val thumbH = (thumbW * GlassEngine.screenH / GlassEngine.screenW.toFloat()).toInt()
+        val views = ArrayList<ImageView>()
+        WallpaperFactory.specs.forEachIndexed { i, spec ->
+            val col = LinearLayout(this@IosSettingsActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val iv = ImageView(this@IosSettingsActivity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10f); setColor(0xFFDDDDDD.toInt())
+                    if (Prefs.wallpaperId == i) setStroke(dpi(2.5f), 0xFF007AFF.toInt())
+                }
+                clipToOutline = true
+                setPadding(dpi(2f), dpi(2f), dpi(2f), dpi(2f))
+                setOnClickListener {
+                    Haptics.tick(this); Prefs.wallpaperId = i
+                    if (Prefs.alsoSetSystemWallpaper) GlassEngine.applySystemWallpaperAsync()
+                    Toast.makeText(context, "${spec.name} applied", Toast.LENGTH_SHORT).show()
+                    pop()
+                }
+            }
+            views.add(iv)
+            col.addView(iv, LinearLayout.LayoutParams(thumbW, thumbH))
+            col.addView(TextView(this@IosSettingsActivity).apply { text = spec.name; textSize = 9f; setTextColor(0xFF3C3C43.toInt()); gravity = Gravity.CENTER })
+            grid.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        addView(grid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(16f) })
+        io.execute {
+            val thumbs = WallpaperFactory.specs.indices.map { WallpaperFactory.render(it, thumbW.coerceAtLeast(40), thumbH.coerceAtLeast(70)) }
+            main.post { thumbs.forEachIndexed { i, b -> views[i].setImageBitmap(b) } }
+        }
+        section {
+            row("Choose from Photos…", Glyphs.G.PHOTO, 0xFFFF9500.toInt(), onClick = {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 42) }
+                catch (e: ActivityNotFoundException) { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 42) }
+            })
+            switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
+        }
+    }
+
+    @Deprecated("Activity result API not used (no AndroidX activity dependency)")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 42 && resultCode == RESULT_OK) data?.data?.let { uri ->
+            Toast.makeText(this, "Applying wallpaper…", Toast.LENGTH_SHORT).show()
+            GlassEngine.importCustom(uri) { ok -> Toast.makeText(this, if (ok) "Wallpaper set" else "Couldn't open that picture", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private fun buildGlass(): View = scrollPage {
+        // live preview: wallpaper + a glass dock sample
+        val preview = FrameLayout(this@IosSettingsActivity).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(14f); setColor(0xFF000000.toInt()) }
+            clipToOutline = true
+        }
+        preview.addView(WallpaperView(this@IosSettingsActivity), FrameLayout.LayoutParams(-1, -1))
+        val sample = LiquidGlassView(this@IosSettingsActivity).apply { cornerRadius = dp(22f) }
+        sample.addView(TextView(this@IosSettingsActivity).apply {
+            text = "Liquid Glass"; setTextColor(0xFFFFFFFF.toInt()); textSize = 15f; typeface = Fonts.medium; gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(-1, -1))
+        preview.addView(sample, FrameLayout.LayoutParams(-1, dpi(64f), Gravity.CENTER).apply { setMargins(dpi(24f), 0, dpi(24f), 0) })
+        addView(preview, LinearLayout.LayoutParams(-1, dpi(170f)).apply { topMargin = dpi(16f) })
+
+        section("Translucency", "Updates the dock, folders, widgets, Control Center and every glass panel instantly.") {
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(14f), dpi(10f), dpi(14f), dpi(10f)) }
+            val labels = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            labels.addView(TextView(context).apply { text = "Clear Glass"; textSize = 11f; setTextColor(0xFF8A8A8E.toInt()) }, LinearLayout.LayoutParams(0, -2, 1f))
+            labels.addView(TextView(context).apply { text = "Tinted Frosted"; textSize = 11f; setTextColor(0xFF8A8A8E.toInt()) })
+            box.addView(labels)
+            box.addView(IosSlider(context).apply { value = Prefs.glassLevel; onChange = { v -> Prefs.glassLevel = v } })
+            addView(box)
+        }
+    }
+
+    private fun buildHome(): View = scrollPage {
+        section("Grid", "4×4 fits more apps; 3×4 uses larger icons that are easier to tap on a 3\" screen.") {
+            val seg = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(dpi(12f), dpi(10f), dpi(12f), dpi(10f))
+            }
+            val bg = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = GradientDrawable().apply { cornerRadius = dp(8f); setColor(0xFFEEEEEF.toInt()) }
+                setPadding(dpi(2f), dpi(2f), dpi(2f), dpi(2f))
+            }
+            val opts = listOf(4 to "4 × 4", 3 to "3 × 4")
+            val tvs = ArrayList<TextView>()
+            fun paint() = tvs.forEachIndexed { i, tv ->
+                val sel = opts[i].first == Prefs.gridCols
+                tv.background = if (sel) GradientDrawable().apply { cornerRadius = dp(7f); setColor(0xFFFFFFFF.toInt()) } else null
+                tv.typeface = if (sel) Fonts.medium else Fonts.regular
+            }
+            opts.forEach { (cols, label) ->
+                val tv = TextView(context).apply {
+                    text = label; textSize = 13f; gravity = Gravity.CENTER; setTextColor(0xFF000000.toInt()); minHeight = dpi(28f)
+                    setOnClickListener { Prefs.gridCols = cols; Haptics.tick(this); paint() }
+                }
+                tvs.add(tv); bg.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            paint()
+            seg.addView(bg, LinearLayout.LayoutParams(-1, -2))
+            addView(seg)
+        }
+        section {
+            switchRow("Show App Labels", null, 0, Prefs.showLabels) { Prefs.showLabels = it }
+        }
+    }
+
+    private fun requirePin(then: () -> Unit) {
+        if (pinUnlocked) { then(); return }
+        val root = findViewById<FrameLayout>(R.id.settings_root)
+        val mode = if (Prefs.hasPin) PinPadView.Mode.VERIFY else PinPadView.Mode.SET
+        lateinit var pad: PinPadView
+        pad = PinPadView(this, mode) { ok -> root.removeView(pad); immersive(); if (ok) { pinUnlocked = true; then() } }
+        pad.tag = "pin"
+        root.addView(pad, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun buildHidden(): View = scrollPage {
+        addView(TextView(this@IosSettingsActivity).apply {
+            text = "Hidden apps disappear from the Home Screen, App Library and Spotlight. They stay installed. Protected by your passcode."
+            textSize = 11f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(14f), dpi(14f), 0)
+        })
+        val hidden = Prefs.hiddenApps
+        section("Apps") {
+            AppRepository.apps.values.filter { it.packageName != packageName }.sortedBy { it.label.lowercase(Locale.getDefault()) }.forEach { a ->
+                val sw = IosSwitch(context).apply {
+                    setCheckedImmediate(a.key in hidden)
+                    onChange = { on -> AppRepository.setHidden(a.key, on) }
+                }
+                row(a.label, bitmap = a.icon, chevron = false, accessory = sw)
+            }
+        }
+        section {
+            row("Change Passcode", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = {
+                lateinit var pad: PinPadView
+                val root = findViewById<FrameLayout>(R.id.settings_root)
+                pad = PinPadView(this@IosSettingsActivity, PinPadView.Mode.SET) { root.removeView(pad); immersive() }
+                pad.tag = "pin"; root.addView(pad, FrameLayout.LayoutParams(-1, -1))
+            })
+            row("Turn Passcode Off", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+                Prefs.setPin(null); pinUnlocked = false; Toast.makeText(context, "Passcode removed", Toast.LENGTH_SHORT).show(); pop()
+            })
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (stack.size == 1) { pages.removeAllViews(); stack.clear(); push("Settings", buildMain(), animate = false) }
+    }
+}

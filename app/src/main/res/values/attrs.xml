@@ -1,0 +1,15 @@
+<resources>
+    <declare-styleable name="LiquidGlassView">
+        <attr name="lgCornerRadius" format="dimension" />
+        <attr name="lgStyle" format="enum">
+            <enum name="light" value="0" />
+            <enum name="dark" value="1" />
+            <enum name="chrome" value="2" />
+        </attr>
+        <attr name="lgSquircle" format="boolean" />
+        <attr name="lgCircle" format="boolean" />
+    </declare-styleable>
+    <declare-styleable name="StatusBarView">
+        <attr name="sbDarkContent" format="boolean" />
+    </declare-styleable>
+</resources>

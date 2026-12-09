@@ -1,0 +1,145 @@
+# Liquid Home: an iOS-style "Liquid Glass" launcher for Android 9
+
+A lightweight home-screen replacement for Android 9 (API 28) phones with small screens (built for a
+3.0" 480×854 FWVGA phone with a quad-core CPU and 1–2 GB RAM). It's written in Kotlin with native
+Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
+
+| Area | What you get |
+|---|---|
+| Home | 4×4 (default) or 3×4 grid, 8sp labels, floating Liquid Glass dock (4 icons), "Search" page pill that turns into page dots while you swipe, spring paging (`SpringAnimation`, `DAMPING_RATIO_NO_BOUNCY` / `STIFFNESS_MEDIUM`) |
+| Icons | Every icon is masked to a continuous-curvature squircle with a specular rim. Phone, Messages, Camera, Settings, Gallery, Browser, Clock, Calculator, Play Store, Mail, Calendar (shows the live date), Music, Contacts, Files, Maps, Notes and Weather use the bundled `res/drawable/ic_ios_*.xml` artwork |
+| Edit mode | Long-press an icon or empty space. Icons wobble ±2.2° on staggered sine waves, show "–" badges (Remove from Home / Delete App / App Info), and can be dragged across pages and into the dock. Drop one app on another to make a folder (2×2 or 3×3 preview). "+" opens the widget gallery |
+| Widgets | Clock (analog, live second hand), Weather (real data from open-meteo, no API key), Battery ring, Calendar (next event), and an extra-large 4×2 Dashboard |
+| Liquid Glass | `LiquidGlassView` samples the wallpaper behind itself (sharp and pre-blurred layers via `BitmapShader`), adds a tint, refraction gradients and a 1px `#4DFFFFFF → #0DFFFFFF` rim. The blur is done once per wallpaper (RenderScript, with a StackBlur fallback), never per frame |
+| Status bar | Drawn by the launcher: bold tabular clock, cellular bars, Wi-Fi fan, and a capsule battery with the percentage inside (green when charging, yellow in Low Power, red when low) |
+| Gestures | Swipe down at top-right: **Control Center**. Swipe down at top-left/centre: **Lock Screen / Notification Center**. Swipe down mid-screen: **Spotlight**. Swipe left past the last page: **App Library**. Swipe up from the home indicator: **Home**. Swipe up and hold: **App Switcher**. Swipe right from the left edge: back |
+| Control Center | Airplane / Cellular / Wi-Fi / Bluetooth square, Now Playing, vertical brightness and volume sliders, flashlight, rotation lock, silent, Do Not Disturb, timer, calculator, camera, settings |
+| Lock Screen | Tall glass clock, date, compact glass widgets, notification stack (swipe to dismiss), flashlight and camera buttons, Face ID pill animation |
+| Settings app | Wallpaper (4 built-in Liquid Glass wallpapers drawn in code, plus a gallery picker), Liquid Glass translucency slider (Clear Glass to Tinted Frosted, applied live everywhere), grid size, PIN-protected Digital-Detox app hider, permissions and quick links into Android settings |
+
+## What Android 9 doesn't allow (and what the launcher does instead)
+
+* **Airplane mode and mobile data can't be switched by third-party apps.** Those buttons open the
+  matching Android settings screen. Wi-Fi, Bluetooth, flashlight, brightness, volume, silent mode and
+  rotation lock do switch directly.
+* **The real Android status bar can only be hidden, not removed.** The launcher hides it with
+  immersive-sticky mode. A swipe from the very top edge still briefly shows Android's own bars. With
+  *Settings → Block Android Pull-Down Shade* on (the default), the launcher closes Android's
+  notification shade as soon as it opens (uses `EXPAND_STATUS_BAR`). Inside other apps, Android's own
+  bars and navigation come back. Only the launcher's screens are fully iOS-styled.
+* **App Switcher**: a launcher can't read other apps' task snapshots on Android 9, so the cards show
+  each app's glass tile, taken from the launcher's own launch history.
+* **Lock Screen**: the iOS lock screen appears when the screen turns off while the launcher is open.
+  If you set an Android PIN or pattern, swiping up calls `KeyguardManager.requestDismissKeyguard`, so
+  your real PIN is still required and security isn't weakened. The Face ID pill plays when Android
+  reports the unlock.
+* **Fonts and artwork**: Apple's SF Pro font and Apple's icon artwork are licensed to Apple and can't
+  be bundled. The launcher uses Android's Roboto family with tabular figures, and its own
+  iOS-style vector icons.
+
+## Build the APK
+
+Requirements: Android Studio Koala or newer (or the command-line SDK), JDK 17+, and Android SDK
+Platform 34 + Build-Tools 34.
+
+```bash
+git clone <this repo> && cd android-ios
+```
+
+```bash
+./gradlew assembleRelease
+```
+
+The APK is written to `app/build/outputs/apk/release/app-release.apk`. It's signed with the debug
+key so it installs immediately; use your own signing config if you'll distribute it. For a debug
+build, run `./gradlew assembleDebug`, which writes `app/build/outputs/apk/debug/app-debug.apk`.
+
+In Android Studio, use **File → Open**, choose the folder, wait for Gradle sync, then run
+**Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
+
+## Install on the Android 9 phone
+
+**Over ADB** (enable *Settings → About phone → tap Build number 7×*, then *Developer options → USB debugging*):
+
+```bash
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+**With a file manager:** copy the APK to the phone, open it, and allow *Install unknown apps* for the
+file manager when Android asks.
+
+## Grant permissions (one time)
+
+Open the new **Settings** icon on the home screen and go to **Permissions**:
+
+1. **Notification Access**: needed for Notification Center, icon badges and Now Playing.
+2. **Modify System Settings**: needed for system-wide brightness and rotation lock.
+3. **Location (Weather)**, **Contacts (Search)** and **Calendars (Widgets)**: tap each one to grant it.
+
+Or grant them over ADB:
+
+```bash
+adb shell cmd notification allow_listener com.liquidos.launcher/com.liquidos.launcher.core.LauncherNotificationService
+```
+
+```bash
+adb shell appops set com.liquidos.launcher WRITE_SETTINGS allow
+```
+
+```bash
+adb shell pm grant com.liquidos.launcher android.permission.ACCESS_COARSE_LOCATION
+```
+
+```bash
+adb shell pm grant com.liquidos.launcher android.permission.READ_CONTACTS
+```
+
+```bash
+adb shell pm grant com.liquidos.launcher android.permission.READ_CALENDAR
+```
+
+## Make it the permanent Home app
+
+Press the Home button, choose **Liquid Home**, then **Always**. Or go to *Android Settings → Apps &
+notifications → Default apps → Home app → Liquid Home* (the launcher's *Settings → Default Home App*
+row opens this screen). Over ADB:
+
+```bash
+adb shell cmd package set-home-activity com.liquidos.launcher/.MainActivity
+```
+
+To undo, choose another launcher in the same Default apps screen, or uninstall:
+
+```bash
+adb uninstall com.liquidos.launcher
+```
+
+## Project layout
+
+```
+app/src/main/
+├─ AndroidManifest.xml               HOME/DEFAULT launcher, Settings app, notification listener
+├─ java/com/liquidos/launcher/
+│  ├─ MainActivity.kt                immersive host, gesture router, Home/Back interceptor, lock flow
+│  ├─ IosSettingsActivity.kt         built-in iOS Settings app
+│  ├─ LauncherApp.kt
+│  ├─ core/                          Prefs, DeviceProfile (proportions from the iOS reference), AppRepository,
+│  │                                 IosIconPackManager, GlassEngine, BlurUtil, WallpaperFactory,
+│  │                                 SystemStateMonitor, WeatherRepository, LauncherNotificationService
+│  ├─ ui/                            LiquidGlassView, StatusBarView, HomePagerView/Adapter, IconGridLayout,
+│  │                                 IconView, HomeScreenController (jiggle + drag + folders),
+│  │                                 GestureRootLayout, Glyphs, Control/Lock views, PinPadView, widgets/
+│  └─ overlay/                       ControlCenterOverlay, LockScreenOverlay, SpotlightOverlay,
+│                                    AppLibraryOverlay, FolderOverlay, AppSwitcherOverlay, ActionSheetOverlay
+└─ res/                              ic_ios_* vector icons, layouts, theme (Theme.NoTitleBar.Fullscreen)
+```
+
+## Performance notes
+
+* No Compose, no AppCompat, no Material. The only libraries are core-ktx, recyclerview,
+  dynamicanimation and Glide (used only to decode gallery wallpapers, with a LOW memory category).
+* Home-screen metrics are proportions of the screen width, so the layout matches the reference
+  whether the phone reports hdpi or xhdpi.
+* There's one wallpaper bitmap and one ¼-scale blurred copy. Each glass panel is a single shader
+  draw, and icons are pre-masked once and cached at icon size.
+* Overlays are created only when first opened. System receivers are registered once per process.

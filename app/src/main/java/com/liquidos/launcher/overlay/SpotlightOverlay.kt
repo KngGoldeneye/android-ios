@@ -1,0 +1,252 @@
+package com.liquidos.launcher.overlay
+
+import android.Manifest
+import android.app.SearchManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.ContactsContract
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.liquidos.launcher.R
+import com.liquidos.launcher.core.AppInfo
+import com.liquidos.launcher.core.AppRepository
+import com.liquidos.launcher.core.IosIconPackManager
+import com.liquidos.launcher.ui.AppTileView
+import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.Glyphs
+import com.liquidos.launcher.ui.LiquidGlassView
+import com.liquidos.launcher.ui.WallpaperView
+import com.liquidos.launcher.ui.dp
+import com.liquidos.launcher.ui.dpi
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/** iOS Spotlight: floating Liquid Glass search field, Siri Suggestions row, live app + contact results. */
+class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(context, host) {
+
+    override val dismissDirection = Dismiss.UP
+    override val dismissDistance: Float get() = height * 0.3f
+
+    private val backdrop = WallpaperView(context).apply { blurred = true; dim = 0.35f }
+    private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val field = LiquidGlassView(context)
+    private val input = EditText(context)
+    private val cancel = TextView(context)
+    private val suggestTitle = TextView(context)
+    private val suggestRow = LinearLayout(context)
+    private val results = RecyclerView(context)
+    private val adapter = ResultAdapter()
+    private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var queryToken = 0
+
+    sealed class Row {
+        class Header(val title: String) : Row()
+        class App(val app: AppInfo) : Row()
+        class Contact(val name: String, val uri: Uri, val photo: Bitmap?) : Row()
+        class Action(val title: String, val run: () -> Unit) : Row()
+    }
+
+    init {
+        addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val pad = dpi(10f)
+        column.setPadding(pad, host.profile.statusBarH + dpi(8f), pad, 0)
+
+        // search field
+        val fieldRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val glass = object : View(context) {
+            override fun onDraw(c: android.graphics.Canvas) = Glyphs.draw(c, Glyphs.G.SEARCH, width / 2f, height / 2f, height * 0.8f, 0xCCFFFFFF.toInt())
+        }
+        field.cornerRadius = dp(18f)
+        field.glassStyle = LiquidGlassView.STYLE_LIGHT
+        val inner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(10f), 0, dpi(10f), 0) }
+        inner.addView(glass, LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
+        input.background = null
+        input.hint = "Search"
+        input.setHintTextColor(0x99FFFFFF.toInt()); input.setTextColor(0xFFFFFFFF.toInt())
+        input.textSize = 13f; input.isSingleLine = true
+        input.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        input.setPadding(dpi(6f), 0, 0, 0)
+        inner.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        field.addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        fieldRow.addView(field, LinearLayout.LayoutParams(0, dpi(34f), 1f))
+        cancel.text = context.getString(R.string.cancel); cancel.setTextColor(0xFFFFFFFF.toInt()); cancel.textSize = 13f
+        cancel.setPadding(dpi(10f), dpi(6f), dpi(2f), dpi(6f))
+        cancel.setOnClickListener { close() }
+        fieldRow.addView(cancel)
+        column.addView(fieldRow)
+
+        suggestTitle.text = "Siri Suggestions"; suggestTitle.setTextColor(0xB3FFFFFF.toInt()); suggestTitle.textSize = 11f
+        suggestTitle.typeface = Fonts.medium; suggestTitle.setPadding(dpi(4f), dpi(14f), 0, dpi(6f))
+        column.addView(suggestTitle)
+        val suggestCard = LiquidGlassView(context).apply { cornerRadius = dp(18f) }
+        suggestRow.orientation = LinearLayout.HORIZONTAL
+        suggestRow.setPadding(dpi(4f), dpi(6f), dpi(4f), dpi(2f))
+        suggestCard.addView(suggestRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        column.addView(suggestCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        results.layoutManager = LinearLayoutManager(context)
+        results.adapter = adapter
+        results.overScrollMode = View.OVER_SCROLL_NEVER
+        column.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dpi(8f) })
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) = search(s?.toString().orEmpty())
+        })
+        input.setOnEditorActionListener { _, action, ev ->
+            if (action == EditorInfo.IME_ACTION_SEARCH || ev?.keyCode == KeyEvent.KEYCODE_ENTER) {
+                adapter.rows.firstOrNull { it is Row.App }?.let { host.launch((it as Row.App).app, null); close() } ?: webSearch(input.text.toString())
+                true
+            } else false
+        }
+    }
+
+    override fun applyProgress(p: Float) {
+        val c = p.coerceIn(0f, 1f)
+        backdrop.alpha = c
+        column.alpha = c
+        column.translationY = -(1f - c) * dp(28f)
+    }
+
+    override fun onWillOpen() {
+        input.setText("")
+        buildSuggestions()
+        search("")
+    }
+
+    override fun onOpened() {
+        input.requestFocus()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    override fun onWillClose() {
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
+        input.clearFocus()
+    }
+
+    override fun canStartDismiss(x: Float, y: Float): Boolean = !(y > results.top && results.canScrollVertically(-1))
+
+    override fun onBackgroundTap(x: Float, y: Float) { if (input.text.isEmpty()) close() }
+
+    private fun buildSuggestions() {
+        suggestRow.removeAllViews()
+        val tileH = (host.profile.screenW * 0.2f).toInt()
+        for (a in AppRepository.suggestedApps(4)) {
+            val t = AppTileView(context)
+            t.app = a
+            t.setOnClickListener { host.launch(a, t); close() }
+            suggestRow.addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
+        }
+    }
+
+    private fun search(q: String) {
+        val query = q.trim().lowercase(Locale.getDefault())
+        val token = ++queryToken
+        val rows = ArrayList<Row>()
+        suggestTitle.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+        (suggestRow.parent as View).visibility = suggestTitle.visibility
+        if (query.isEmpty()) {
+            val recent = AppRepository.recentApps().take(5)
+            if (recent.isNotEmpty()) { rows.add(Row.Header("Recent")); recent.forEach { rows.add(Row.App(it)) } }
+            adapter.set(rows); return
+        }
+        val apps = AppRepository.visibleApps().filter {
+            val l = it.label.lowercase(Locale.getDefault())
+            l.startsWith(query) || l.split(' ').any { w -> w.startsWith(query) } || (query.length > 2 && l.contains(query))
+        }.sortedBy { if (it.label.lowercase(Locale.getDefault()).startsWith(query)) 0 else 1 }.take(8)
+        if (apps.isNotEmpty()) { rows.add(Row.Header("Applications")); apps.forEach { rows.add(Row.App(it)) } }
+        rows.add(Row.Header("Search the Web"))
+        rows.add(Row.Action("Search “$q”") { webSearch(q) })
+        adapter.set(rows)
+
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            rows.add(Row.Header("Contacts"))
+            rows.add(Row.Action("Allow Contacts in Search") { host.requestPermission(Manifest.permission.READ_CONTACTS) })
+            adapter.set(rows)
+            return
+        }
+        val cr = context.contentResolver
+        io.execute {
+            val found = ArrayList<Row>()
+            try {
+                val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q.trim()))
+                cr.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                    null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC")?.use { c ->
+                    while (c.moveToNext() && found.size < 6) {
+                        val lookup = ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
+                        found.add(Row.Contact(c.getString(2) ?: "", lookup, null))
+                    }
+                }
+            } catch (_: Exception) { }
+            main.post {
+                if (token != queryToken || found.isEmpty()) return@post
+                val idx = rows.indexOfFirst { it is Row.Header && it.title == "Search the Web" }.coerceAtLeast(0)
+                val merged = ArrayList(rows)
+                merged.addAll(idx, listOf(Row.Header("Contacts")) + found)
+                adapter.set(merged)
+            }
+        }
+    }
+
+    private fun webSearch(q: String) {
+        val i = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)
+        if (i.resolveActivity(context.packageManager) != null) host.startIntentSafely(i)
+        else host.startIntentSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(q))))
+        close()
+    }
+
+    private inner class ResultAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        var rows: List<Row> = emptyList()
+        fun set(r: List<Row>) { rows = ArrayList(r); notifyDataSetChanged() }
+        override fun getItemCount() = rows.size
+        override fun getItemViewType(position: Int) = if (rows[position] is Row.Header) 0 else 1
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inf = LayoutInflater.from(parent.context)
+            val v = if (viewType == 0) inf.inflate(R.layout.item_section_header, parent, false) else inf.inflate(R.layout.item_app_row, parent, false)
+            return object : RecyclerView.ViewHolder(v) {}
+        }
+        override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
+            when (val r = rows[pos]) {
+                is Row.Header -> (h.itemView as TextView).text = r.title
+                is Row.App -> bindRow(h.itemView, r.app.icon, r.app.label, r.app.category.title) { host.launch(r.app, h.itemView); close() }
+                is Row.Contact -> bindRow(h.itemView, contactIcon(), r.name, "Contact") {
+                    host.startIntentSafely(Intent(Intent.ACTION_VIEW, r.uri)); close()
+                }
+                is Row.Action -> bindRow(h.itemView, null, r.title, "") { r.run() }
+            }
+        }
+        private fun bindRow(v: View, icon: Bitmap?, title: String, sub: String, click: () -> Unit) {
+            val iv = v.findViewById<ImageView>(R.id.row_icon)
+            if (icon != null) { iv.visibility = View.VISIBLE; iv.setImageBitmap(icon) } else { iv.visibility = View.VISIBLE; iv.setImageBitmap(searchIcon()) }
+            v.findViewById<TextView>(R.id.row_title).text = title
+            v.findViewById<TextView>(R.id.row_subtitle).text = sub
+            v.setOnClickListener { click() }
+        }
+    }
+
+    private var contactBmp: Bitmap? = null
+    private fun contactIcon(): Bitmap = contactBmp ?: IosIconPackManager.makeResIcon(context, R.drawable.ic_ios_contacts, dpi(30f)).also { contactBmp = it }
+    private var searchBmp: Bitmap? = null
+    private fun searchIcon(): Bitmap = searchBmp ?: IosIconPackManager.makeResIcon(context, R.drawable.ic_ios_browser, dpi(30f)).also { searchBmp = it }
+}

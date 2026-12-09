@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Home window. Z-order (bottom → top):
+  wallpaper · home content (status bar, pager, page pill, Liquid Glass dock, home indicator) · system overlays · drag layer
+  Metrics are applied at runtime from DeviceProfile (proportions measured from the iOS reference).
+-->
+<com.liquidos.launcher.ui.GestureRootLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:clipChildren="false">
+
+    <com.liquidos.launcher.ui.WallpaperView
+        android:id="@+id/wallpaper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <FrameLayout
+        android:id="@+id/home_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <FrameLayout
+            android:id="@+id/pager_container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:clipChildren="false" />
+
+        <FrameLayout
+            android:id="@+id/indicator_container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp" />
+
+        <com.liquidos.launcher.ui.LiquidGlassView
+            android:id="@+id/dock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:clipChildren="false"
+            app:lgCornerRadius="30dp"
+            app:lgStyle="light" />
+
+        <com.liquidos.launcher.ui.StatusBarView
+            android:id="@+id/status_bar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp" />
+
+        <FrameLayout
+            android:id="@+id/jiggle_bar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:visibility="gone">
+
+            <com.liquidos.launcher.ui.LiquidGlassView
+                android:id="@+id/jiggle_add"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="12dp"
+                app:lgCircle="true"
+                app:lgStyle="light">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="+"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="20sp" />
+            </com.liquidos.launcher.ui.LiquidGlassView>
+
+            <com.liquidos.launcher.ui.LiquidGlassView
+                android:id="@+id/jiggle_done"
+                android:layout_width="64dp"
+                android:layout_height="30dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="12dp"
+                app:lgCornerRadius="15dp"
+                app:lgStyle="light">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="Done"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13sp" />
+            </com.liquidos.launcher.ui.LiquidGlassView>
+        </FrameLayout>
+
+        <com.liquidos.launcher.ui.HomeIndicatorView
+            android:id="@+id/home_indicator"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_gravity="bottom" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/overlay_layer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false" />
+
+    <FrameLayout
+        android:id="@+id/drag_layer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false" />
+</com.liquidos.launcher.ui.GestureRootLayout>

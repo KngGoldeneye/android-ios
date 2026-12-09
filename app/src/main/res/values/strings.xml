@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Liquid Home</string>
+    <string name="settings_label">Settings</string>
+    <string name="search">Search</string>
+    <string name="app_library">App Library</string>
+    <string name="cancel">Cancel</string>
+</resources>

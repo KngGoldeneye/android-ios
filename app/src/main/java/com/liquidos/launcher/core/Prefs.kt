@@ -1,0 +1,91 @@
+package com.liquidos.launcher.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArraySet
+
+/** All launcher settings. Listeners fire on the main thread when a key changes. */
+object Prefs {
+    const val KEY_GRID = "grid_cols"
+    const val KEY_GLASS = "glass_level"
+    const val KEY_WALLPAPER = "wallpaper_id"
+    const val KEY_HIDDEN = "hidden_apps"
+    const val KEY_LOCK = "lock_enabled"
+
+    private lateinit var sp: SharedPreferences
+    private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
+    private val spListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != null) listeners.forEach { it(key) }
+    }
+
+    fun init(ctx: Context) {
+        sp = ctx.getSharedPreferences("liquid_launcher", Context.MODE_PRIVATE)
+        sp.registerOnSharedPreferenceChangeListener(spListener)
+    }
+
+    fun addListener(l: (String) -> Unit) { listeners.add(l) }
+    fun removeListener(l: (String) -> Unit) { listeners.remove(l) }
+
+    /** 4 = 4x4 grid (default), 3 = 3x4 grid. Rows are always 4. */
+    var gridCols: Int
+        get() = sp.getInt(KEY_GRID, 4)
+        set(v) = sp.edit().putInt(KEY_GRID, v.coerceIn(3, 4)).apply()
+    val gridRows: Int get() = 4
+
+    /** 0 = Clear Glass … 1 = Tinted Frosted. */
+    var glassLevel: Float
+        get() = sp.getFloat(KEY_GLASS, 0.45f)
+        set(v) = sp.edit().putFloat(KEY_GLASS, v.coerceIn(0f, 1f)).apply()
+
+    /** 0..3 bundled wallpapers, -1 = custom picture from the gallery. */
+    var wallpaperId: Int
+        get() = sp.getInt(KEY_WALLPAPER, 0)
+        set(v) = sp.edit().putInt(KEY_WALLPAPER, v).apply()
+
+    var alsoSetSystemWallpaper: Boolean
+        get() = sp.getBoolean("sys_wallpaper", true)
+        set(v) = sp.edit().putBoolean("sys_wallpaper", v).apply()
+
+    var lockScreenEnabled: Boolean
+        get() = sp.getBoolean(KEY_LOCK, true)
+        set(v) = sp.edit().putBoolean(KEY_LOCK, v).apply()
+
+    var blockSystemShade: Boolean
+        get() = sp.getBoolean("block_shade", true)
+        set(v) = sp.edit().putBoolean("block_shade", v).apply()
+
+    var hapticsEnabled: Boolean
+        get() = sp.getBoolean("haptics", true)
+        set(v) = sp.edit().putBoolean("haptics", v).apply()
+
+    var showLabels: Boolean
+        get() = sp.getBoolean("labels", true)
+        set(v) = sp.edit().putBoolean("labels", v).apply()
+
+    var hiddenApps: Set<String>
+        get() = sp.getStringSet(KEY_HIDDEN, emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet(KEY_HIDDEN, v.toSet()).apply()
+
+    var layoutJson: String?
+        get() = sp.getString("layout", null)
+        set(v) = sp.edit().putString("layout", v).apply()
+
+    var usageJson: String?
+        get() = sp.getString("usage", null)
+        set(v) = sp.edit().putString("usage", v).apply()
+
+    var weatherCache: String?
+        get() = sp.getString("weather", null)
+        set(v) = sp.edit().putString("weather", v).apply()
+
+    // ---------- Digital-detox PIN ----------
+    val hasPin: Boolean get() = sp.getString("pin", null) != null
+    fun setPin(pin: String?) = sp.edit().putString("pin", pin?.let { hash(it) }).apply()
+    fun checkPin(pin: String): Boolean = sp.getString("pin", null) == hash(pin)
+
+    private fun hash(s: String): String {
+        val d = MessageDigest.getInstance("SHA-256").digest(("liquid$" + s).toByteArray())
+        return d.joinToString("") { "%02x".format(it) }
+    }
+}

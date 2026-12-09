@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS-style system icon (original artwork, full-bleed; masked to a squircle at runtime by IosIconPackManager) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M0,0h100v100h-100z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="50" android:startY="0" android:endX="50" android:endY="100"
+                android:startColor="#FFE9E9EE" android:endColor="#FFB4B4BA" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF8E8E93" android:pathData="M16,50a34,34 0 1,0 68,0a34,34 0 1,0 -68,0z" />
+    <path android:fillColor="#FFF2F2F7" android:pathData="M38,41a12,12 0 1,0 24,0a12,12 0 1,0 -24,0z" />
+    <path android:fillColor="#FFF2F2F7" android:pathData="M27.5,72.5C30.5,63 39.5,57.5 50,57.5C60.5,57.5 69.5,63 72.5,72.5C66.6,79 58.7,84 50,84C41.3,84 33.4,79 27.5,72.5Z" />
+</vector>

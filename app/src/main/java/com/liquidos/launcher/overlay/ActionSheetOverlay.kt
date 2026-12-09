@@ -1,0 +1,76 @@
+package com.liquidos.launcher.overlay
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.LiquidGlassView
+import com.liquidos.launcher.ui.dp
+import com.liquidos.launcher.ui.dpi
+
+/** iOS action sheet in Liquid Glass (remove app / delete app / add widget …). */
+class ActionSheetOverlay(context: Context, host: OverlayHost) : SystemOverlay(context, host) {
+    data class Action(val label: String, val destructive: Boolean = false, val run: () -> Unit)
+
+    override val dismissDirection = Dismiss.DOWN
+    override val dismissDistance: Float get() = dp(240f)
+    override val zLevel = 4
+
+    private val scrim = View(context).apply { setBackgroundColor(0x66000000) }
+    private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val group = LiquidGlassView(context).apply { glassStyle = LiquidGlassView.STYLE_CHROME; cornerRadius = dp(16f) }
+    private val groupList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val cancel = LiquidGlassView(context).apply { glassStyle = LiquidGlassView.STYLE_CHROME; cornerRadius = dp(16f) }
+
+    init {
+        addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val m = dpi(8f)
+        addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(m, 0, m, m) })
+        group.addView(groupList)
+        column.addView(group)
+        val cancelLabel = row("Cancel", false, bold = true) { close() }
+        cancel.addView(cancelLabel)
+        column.addView(cancel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = m })
+    }
+
+    fun show(title: String?, actions: List<Action>) {
+        groupList.removeAllViews()
+        if (!title.isNullOrEmpty()) {
+            val t = TextView(context)
+            t.text = title; t.textSize = 11f; t.setTextColor(0xFF8A8A8E.toInt()); t.gravity = Gravity.CENTER
+            t.setPadding(dpi(14f), dpi(10f), dpi(14f), dpi(10f))
+            groupList.addView(t)
+            groupList.addView(divider())
+        }
+        actions.forEachIndexed { i, a ->
+            groupList.addView(row(a.label, a.destructive) { close(); a.run() })
+            if (i < actions.lastIndex) groupList.addView(divider())
+        }
+        open()
+    }
+
+    private fun divider() = View(context).apply {
+        setBackgroundColor(0x33000000)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxOf(1, dpi(0.5f)))
+    }
+
+    private fun row(label: String, destructive: Boolean, bold: Boolean = false, click: () -> Unit) = TextView(context).apply {
+        text = label; textSize = 15f; gravity = Gravity.CENTER
+        typeface = if (bold) Fonts.medium else Fonts.regular
+        setTextColor(if (destructive) 0xFFFF3B30.toInt() else 0xFF0A84FF.toInt())
+        minHeight = dpi(44f)
+        setBackgroundResource(android.R.drawable.list_selector_background)
+        setOnClickListener { click() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    override fun applyProgress(p: Float) {
+        val c = p.coerceIn(0f, 1f)
+        scrim.alpha = c
+        column.translationY = (1f - p) * (column.height + dpi(16f)).coerceAtLeast(dpi(200f))
+    }
+
+    override fun onBackgroundTap(x: Float, y: Float) = close()
+}
