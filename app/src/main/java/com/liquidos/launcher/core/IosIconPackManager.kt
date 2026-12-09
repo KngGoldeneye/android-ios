@@ -10,12 +10,9 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import com.liquidos.launcher.R
-import com.liquidos.launcher.ui.Fonts
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
@@ -42,7 +39,7 @@ object IosIconPackManager {
         val msg = Replacement(R.drawable.ic_ios_messages, "Messages")
         val cam = Replacement(R.drawable.ic_ios_camera, "Camera")
         val photos = Replacement(R.drawable.ic_ios_photos, "Photos")
-        val browser = Replacement(R.drawable.ic_ios_browser, "Browser")
+        val browser = Replacement(R.drawable.ic_ios_browser, "Safari")
         val clock = Replacement(R.drawable.ic_ios_clock, "Clock")
         val calc = Replacement(R.drawable.ic_ios_calculator, "Calculator")
         val store = Replacement(R.drawable.ic_ios_store, "Store")
@@ -133,27 +130,38 @@ object IosIconPackManager {
         return path
     }
 
-    /** Builds the final masked icon bitmap. Runs on a worker thread. */
+    /** Builds the final icon bitmap. Runs on a worker thread. */
     fun makeIcon(ctx: Context, info: LauncherActivityInfo, size: Int): Bitmap {
         val rep = replacementFor(ctx, info.componentName.packageName, info.componentName.className)
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         if (rep != null) {
             drawRes(ctx, c, rep.res, size)
-            drawLiveFace(c, rep.res, size)
         } else {
             val d = try { info.getIcon(0) } catch (t: Throwable) { null }
             drawForeign(ctx, c, d, size)
         }
-        return mask(square, size)
+        return finish(square)
     }
 
     fun makeResIcon(ctx: Context, res: Int, size: Int): Bitmap {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         drawRes(ctx, c, res, size)
-        drawLiveFace(c, res, size)
-        return mask(square, size)
+        return finish(square)
+    }
+
+    /** Real pack art already has a squircle alpha. Don't recolor or re-mask it. */
+    private fun finish(square: Bitmap): Bitmap = if (shaped(square)) square else mask(square, square.width)
+
+    private fun shaped(bmp: Bitmap): Boolean {
+        val s = bmp.width
+        val inset = (s * 0.04f).toInt().coerceAtLeast(1)
+        fun a(x: Int, y: Int) = Color.alpha(bmp.getPixel(x, y))
+        return a(inset, inset) < 24 &&
+            a(s - 1 - inset, inset) < 24 &&
+            a(inset, s - 1 - inset) < 24 &&
+            a(s - 1 - inset, s - 1 - inset) < 24
     }
 
     private fun drawRes(ctx: Context, c: Canvas, res: Int, size: Int) {
@@ -193,14 +201,9 @@ object IosIconPackManager {
         tmp.recycle()
     }
 
-    private fun drawLiveFace(c: Canvas, res: Int, size: Int) {
-        if (res == R.drawable.ic_ios_calendar) drawCalendarFace(c, size)
-        // Clock hands are drawn live by IconView, every second.
-    }
-
-    /** Hour/minute hands and orange second hand for the current time. */
-    fun isClock(ctx: Context, cn: android.content.ComponentName) =
-        replacementFor(ctx, cn.packageName, cn.className)?.res == R.drawable.ic_ios_clock
+    /** Pack artwork already includes the clock face, so live hands would double up. */
+    @Suppress("UNUSED_PARAMETER")
+    fun isClock(ctx: Context, cn: android.content.ComponentName): Boolean = false
 
     fun drawClockHands(c: Canvas, size: Int) {
         val now = Calendar.getInstance()
@@ -221,24 +224,6 @@ object IosIconPackManager {
         hand(now.get(Calendar.SECOND) * 6f, 0.40f, 0.013f, 0xFFFF6A00.toInt(), 0.09f)
         p.clearShadowLayer(); p.color = 0xFFFF6A00.toInt(); c.drawCircle(cx, cx, size * 0.028f, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cx, size * 0.011f, p)
-    }
-
-    /** Live calendar face over the white-body artwork: red weekday above a big light date numeral. */
-    private fun drawCalendarFace(c: Canvas, size: Int) {
-        val now = Calendar.getInstance()
-        val day = SimpleDateFormat("EEE", Locale.getDefault()).format(now.time).uppercase(Locale.getDefault())
-        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-        p.textAlign = Paint.Align.CENTER
-        p.color = 0xFFFF3B30.toInt()
-        p.typeface = Fonts.bold
-        p.textSize = size * 0.14f
-        p.letterSpacing = 0.04f
-        c.drawText(day, size / 2f, size * 0.255f, p)
-        p.letterSpacing = -0.03f
-        p.color = 0xFF1C1C1E.toInt()
-        p.typeface = Fonts.light
-        p.textSize = size * 0.56f
-        c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.83f, p)
     }
 
     /** Applies the squircle mask plus the subtle Liquid Glass specular rim. */
