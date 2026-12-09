@@ -225,7 +225,7 @@ document.getElementById('p0').innerHTML =
   ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
 document.getElementById('p1').innerHTML =
   `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
-     <div><div class="wt">Battery</div><div class="big">80%</div><div class="sub">Charging off</div></div>
+     <div><div class="wt">Battery</div><div class="big" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
      <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br><span data-live="monthday"></span></div></div></div>` +
   ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
@@ -264,6 +264,22 @@ function refreshWeather(){ loadWeather(...wxPos); }
 refreshWeather(); setInterval(refreshWeather, 15 * 60 * 1000);
 if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
   p => { wxPos = [p.coords.latitude.toFixed(3), p.coords.longitude.toFixed(3), 'My Location']; refreshWeather(); }, () => {}, { timeout: 8000, maximumAge: 3600000 });
+
+// Live battery via the Battery Status API (Chrome/Edge/Android browsers). Others keep the sample value.
+function showBattery(b){
+  const pct = Math.round(b.level * 100);
+  document.querySelectorAll('[data-bat="pct"]').forEach(e=>e.textContent = pct + '%');
+  document.querySelectorAll('[data-bat="state"]').forEach(e=>e.textContent =
+    b.charging ? (b.level >= 1 ? 'Fully charged' : 'Charging') : 'Not charging');
+  const fill = document.querySelector('.batt i');
+  fill.style.width = Math.max(4, pct) + '%';
+  fill.style.background = b.charging ? '#30d158' : pct <= 20 ? '#ff3b30' : '#fff';
+}
+if (navigator.getBattery) navigator.getBattery().then(b => {
+  showBattery(b);
+  ['levelchange','chargingchange'].forEach(ev => b.addEventListener(ev, () => showBattery(b)));
+}).catch(() => {});
+else document.querySelectorAll('[data-bat="state"]').forEach(e=>e.textContent='Sample (browser has no battery API)');
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
