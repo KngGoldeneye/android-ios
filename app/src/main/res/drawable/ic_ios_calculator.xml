@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original vector artwork: crisp at any icon size / density. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+  <path android:pathData="M0,0h100v100h-100z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="0" android:endY="100" android:type="linear"><item android:offset="0" android:color="#ff4b4b50"/><item android:offset="1" android:color="#ff1c1c1e"/></gradient></aapt:attr></path>
+  <path android:fillColor="#ff2c2c2e" android:pathData="M15.5,13h69a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-69a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffa5a5a5" android:pathData="M15.5,34h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffa5a5a5" android:pathData="M36.5,34h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffa5a5a5" android:pathData="M57.5,34h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffff9f0a" android:pathData="M78.5,34h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M15.5,53h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M36.5,53h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M57.5,53h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffff9f0a" android:pathData="M78.5,53h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M15.5,72h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M36.5,72h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ff5b5b60" android:pathData="M57.5,72h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+  <path android:fillColor="#ffff9f0a" android:pathData="M78.5,72h6a5,5 0 0,1 5,5v5a5,5 0 0,1 -5,5h-6a5,5 0 0,1 -5,-5v-5a5,5 0 0,1 5,-5z"/>
+</vector>

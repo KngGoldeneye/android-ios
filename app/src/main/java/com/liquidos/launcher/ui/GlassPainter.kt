@@ -39,6 +39,7 @@ class GlassPainter(private val view: View) {
             c.drawPath(path, blurPaint)
         } ?: run { fill.color = 0xFF3A4660.toInt(); c.drawPath(path, fill) }
         fill.color = if (dark) Color.argb((255 * (0.18f + 0.32f * level + extraTint)).toInt().coerceIn(0, 255), 20, 20, 24)
+        else if (Appearance.dark()) Color.argb((255 * (0.14f + 0.30f * level + extraTint)).toInt().coerceIn(0, 255), 52, 52, 60)
         else Color.argb((255 * (0.10f + 0.30f * level + extraTint)).toInt().coerceIn(0, 255), 255, 255, 255)
         c.drawPath(path, fill)
         if (rimH != height) {

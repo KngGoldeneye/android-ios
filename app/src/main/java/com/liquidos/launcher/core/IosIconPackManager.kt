@@ -223,20 +223,22 @@ object IosIconPackManager {
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cx, size * 0.011f, p)
     }
 
-    /** Live calendar face over the blank-body artwork: white weekday on the red header + big date numeral. */
+    /** Live calendar face over the white-body artwork: red weekday above a big light date numeral. */
     private fun drawCalendarFace(c: Canvas, size: Int) {
         val now = Calendar.getInstance()
         val day = SimpleDateFormat("EEE", Locale.getDefault()).format(now.time).uppercase(Locale.getDefault())
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         p.textAlign = Paint.Align.CENTER
-        p.color = 0xFFFFFFFF.toInt()
-        p.typeface = Fonts.medium
-        p.textSize = size * 0.105f
-        c.drawText(day, size / 2f, size * 0.178f, p)
+        p.color = 0xFFFF3B30.toInt()
+        p.typeface = Fonts.bold
+        p.textSize = size * 0.14f
+        p.letterSpacing = 0.04f
+        c.drawText(day, size / 2f, size * 0.255f, p)
+        p.letterSpacing = -0.03f
         p.color = 0xFF1C1C1E.toInt()
         p.typeface = Fonts.light
-        p.textSize = size * 0.5f
-        c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.8f, p)
+        p.textSize = size * 0.56f
+        c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.83f, p)
     }
 
     /** Applies the squircle mask plus the subtle Liquid Glass specular rim. */
@@ -247,6 +249,11 @@ object IosIconPackManager {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         p.shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         c.drawPath(path, p)
+        // top gloss + faint bottom shade (same as the preview's icon sheen)
+        val gloss = Paint(Paint.ANTI_ALIAS_FLAG)
+        gloss.shader = LinearGradient(0f, 0f, 0f, size.toFloat(), intArrayOf(0x42FFFFFF, 0x00FFFFFF, 0x00000000, 0x0F000000),
+            floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawPath(path, gloss)
         // specular rim: brighter top-left, fading bottom-right
         val rim = Paint(Paint.ANTI_ALIAS_FLAG)
         rim.style = Paint.Style.STROKE

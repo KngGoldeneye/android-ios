@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original vector artwork: crisp at any icon size / density. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+  <path android:pathData="M0,0h100v100h-100z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="0" android:endY="100" android:type="linear"><item android:offset="0" android:color="#ffdcdce1"/><item android:offset="1" android:color="#ff8e8e95"/></gradient></aapt:attr></path>
+  <path android:fillColor="#ff1c1c1e" android:pathData="M36,33l4,-7h20l4,7z"/>
+  <path android:fillColor="#ff1c1c1e" android:pathData="M28,32h44a9,9 0 0,1 9,9v24a9,9 0 0,1 -9,9h-44a9,9 0 0,1 -9,-9v-24a9,9 0 0,1 9,-9z"/>
+  <path android:fillColor="#ffd0d0d5" android:pathData="M36,53a14,14 0 1,0 28,0a14,14 0 1,0 -28,0z"/>
+  <path android:fillColor="#ff3a3a3e" android:pathData="M40,53a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z"/>
+  <path android:fillColor="#8cffffff" android:pathData="M43.9,49.5a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z"/>
+  <path android:fillColor="#ffffd60a" android:pathData="M68.4,40a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z"/>
+</vector>
