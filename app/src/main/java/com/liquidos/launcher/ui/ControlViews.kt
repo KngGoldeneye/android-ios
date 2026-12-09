@@ -22,6 +22,8 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     var label: String? = null
     /** iOS 27 style: a rounded-square tile with the glyph on an inner disc that fills when active. */
     var innerDisc = false
+    /** Glyph size as a fraction of the button (lock-screen buttons use a bigger glyph). */
+    var glyphScale = 0.42f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -44,7 +46,7 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
             if (circle) path.addOval(0f, 0f, w, h, Path.Direction.CW) else path.addRoundRect(RectF(0f, 0f, w, h), cornerRadius, cornerRadius, Path.Direction.CW)
             canvas.drawPath(path, p)
         }
-        Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * 0.42f, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
+        Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * glyphScale, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
     }
 }
 

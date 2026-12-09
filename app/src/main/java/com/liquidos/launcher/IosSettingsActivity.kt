@@ -245,6 +245,7 @@ class IosSettingsActivity : Activity() {
             row("Appearance", Glyphs.G.MOON, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
                 onClick = { push("Appearance", buildAppearance()) })
             row("Wallpaper", Glyphs.G.PHOTO, 0xFF32ADE6.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
+            row("Dynamic Island", Glyphs.G.PLUS, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
             row("Liquid Glass", Glyphs.G.SUN, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
@@ -325,8 +326,42 @@ class IosSettingsActivity : Activity() {
             addView(wrap)
             switchRow("Automatic", null, 0, Prefs.autoAppearance) { Prefs.autoAppearance = it; checks.forEach { v -> v.invalidate() } }
         }
+        section(footer = "Apple's SF Pro can't be bundled, so Inter is used. Pick your own SF Pro .ttf (variable or regular) to use it everywhere; restart the launcher afterwards.") {
+            row("Font", value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
+                onClick = { push("Font", buildFont()) })
+        }
         section(footer = "Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.") {
             row("Liquid Glass", value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+        }
+    }
+
+    private fun buildFont(): View = scrollPage {
+        section(footer = "Choose a font file from your phone (e.g. SF-Pro.ttf). It is copied into the launcher and used for all text after a restart.") {
+            row("Choose Font File…", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 43) }
+                catch (e: ActivityNotFoundException) { Toast.makeText(context, "No file picker available", Toast.LENGTH_SHORT).show() }
+            })
+            row("Use Inter (default)", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+                com.liquidos.launcher.ui.Fonts.customFile(context).delete()
+                Toast.makeText(context, "Restart the launcher to apply", Toast.LENGTH_LONG).show(); pop()
+            })
+        }
+    }
+
+    private fun buildIsland(): View = scrollPage {
+        section(footer = "Nudge or resize the black pill until it sits exactly over your camera hole. Changes show on the Home Screen the next time it opens.") {
+            fun slider(title: String, get: () -> Float, set: (Float) -> Unit, lo: Float, hi: Float) {
+                val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+                box.addView(TextView(context).apply { text = title; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+                box.addView(IosSlider(context).apply { value = ((get() - lo) / (hi - lo)).coerceIn(0f, 1f); onChange = { v -> set(lo + v * (hi - lo)) } })
+                addView(box)
+            }
+            slider("Horizontal", { Prefs.islandDx }, { Prefs.islandDx = it }, -0.1f, 0.1f)
+            slider("Vertical", { Prefs.islandDy }, { Prefs.islandDy = it }, -0.06f, 0.06f)
+            slider("Size", { Prefs.islandScale }, { Prefs.islandScale = it }, 0.6f, 1.6f)
+            row("Reset", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+                Prefs.islandDx = 0f; Prefs.islandDy = 0f; Prefs.islandScale = 1f; pop()
+            })
         }
     }
 
@@ -337,6 +372,13 @@ class IosSettingsActivity : Activity() {
     }
 
     private fun buildWallpaper(): View = scrollPage {
+        section {
+            row("Add Your Own Photo…", Glyphs.G.PHOTO, 0xFFFF9500.toInt(), onClick = {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 42) }
+                catch (e: ActivityNotFoundException) { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 42) }
+            })
+            switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
+        }
         val grid = LinearLayout(this@IosSettingsActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val thumbW = (resources.displayMetrics.widthPixels - dpi(28f)) / 4 - dpi(8f)
         val thumbH = (thumbW * GlassEngine.screenH / GlassEngine.screenW.toFloat()).toInt()
@@ -368,18 +410,21 @@ class IosSettingsActivity : Activity() {
             val thumbs = WallpaperFactory.specs.indices.map { WallpaperFactory.render(it, thumbW.coerceAtLeast(40), thumbH.coerceAtLeast(70)) }
             main.post { thumbs.forEachIndexed { i, b -> views[i].setImageBitmap(b) } }
         }
-        section {
-            row("Choose from Photos…", Glyphs.G.PHOTO, 0xFFFF9500.toInt(), onClick = {
-                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 42) }
-                catch (e: ActivityNotFoundException) { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 42) }
-            })
-            switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
-        }
     }
 
     @Deprecated("Activity result API not used (no AndroidX activity dependency)")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43 && resultCode == RESULT_OK) data?.data?.let { uri ->
+            io.execute {
+                val ok = try {
+                    contentResolver.openInputStream(uri)?.use { input -> com.liquidos.launcher.ui.Fonts.customFile(this).outputStream().use { input.copyTo(it) } }
+                    android.graphics.Typeface.Builder(com.liquidos.launcher.ui.Fonts.customFile(this)).build() != null
+                } catch (t: Throwable) { false }
+                if (!ok) com.liquidos.launcher.ui.Fonts.customFile(this).delete()
+                main.post { Toast.makeText(this, if (ok) "Font added. Restart the launcher to apply." else "That file isn't a usable font", Toast.LENGTH_LONG).show() }
+            }
+        }
         if (requestCode == 42 && resultCode == RESULT_OK) data?.data?.let { uri ->
             Toast.makeText(this, "Applying wallpaper…", Toast.LENGTH_SHORT).show()
             GlassEngine.importCustom(uri) { ok -> Toast.makeText(this, if (ok) "Wallpaper set" else "Couldn't open that picture", Toast.LENGTH_SHORT).show() }

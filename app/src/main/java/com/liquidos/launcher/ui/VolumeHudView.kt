@@ -14,11 +14,13 @@ import android.view.View
 class VolumeHudView(context: Context) : LiquidGlassView(context) {
     var level = 0.5f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    /** Called while the user drags the pill. */
+    var onLevel: ((Float) -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val hide = Runnable { animate().alpha(0f).translationX(-width * 0.4f).setDuration(220).withEndAction { visibility = View.GONE }.start() }
 
-    init { glassStyle = STYLE_DARK; visibility = View.GONE; alpha = 0f; isClickable = false }
+    init { glassStyle = STYLE_DARK; visibility = View.GONE; alpha = 0f; isClickable = true }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         cornerRadius = w * 0.5f
@@ -34,6 +36,20 @@ class VolumeHudView(context: Context) : LiquidGlassView(context) {
         animate().alpha(1f).translationX(0f).setDuration(160).start()
         invalidateGlass()
         postDelayed(hide, 1600)
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                removeCallbacks(hide)
+                parent?.requestDisallowInterceptTouchEvent(true)
+                level = 1f - e.y / height
+                onLevel?.invoke(level)
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> postDelayed(hide, 1600)
+        }
+        return true
     }
 
     override fun onDraw(c: Canvas) {

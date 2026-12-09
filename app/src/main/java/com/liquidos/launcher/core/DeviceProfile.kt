@@ -29,7 +29,7 @@ class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
 
     // Reference ratios (pt / 393)
     /** 36pt, or taller when the camera hole needs it, so the clock/indicators flank the island on any phone. */
-    val statusBarH = maxOf(w(0.0917f), com.liquidos.launcher.ui.Island.cutoutBottom + w(0.016f))
+    val statusBarH = maxOf(w(0.0917f), if (com.liquidos.launcher.ui.Island.cutout != null) com.liquidos.launcher.ui.Island.rect(screenW.toFloat()).bottom.toInt() + w(0.016f) else 0)
     val sidePadding = w(0.068f)               // 27pt grid inset
     val dockSideMargin = w(0.033f)            // 13pt
     val dockBottomMargin = w(0.034f)          // dock floats above the home indicator

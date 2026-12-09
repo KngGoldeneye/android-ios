@@ -257,8 +257,9 @@ class HomeScreenController(
 
         grid.getLocationOnScreen(tmpLoc)
         val lx = rawX - tmpLoc[0]; val ly = rawY - tmpLoc[1]
-        val cell = (if (inDock) grid.cellAt(lx.coerceIn(grid.originX() + 1f, (grid.originX() + grid.cols * grid.cellW - 1).toFloat()),
-            ly.coerceIn(1f, grid.cellH - 1f)) else grid.cellAt(lx, ly))
+        // clamp into the grid so dragging above/below/between grids still targets the nearest cell
+        val gw = grid.cols * grid.cellW; val gh = grid.cellH * grid.rows
+        val cell = grid.cellAt(lx.coerceIn(grid.originX() + 1f, (grid.originX() + gw - 1).toFloat()), ly.coerceIn(1f, gh - 1f))
         if (cell == null) { clearMerge(); return }
         val occupant = grid.itemAtCell(cell.first, cell.second)?.item
         val dragged = AppRepository.model.locate(id)?.let { it.first[it.second] }
@@ -295,7 +296,19 @@ class HomeScreenController(
         val (src, srcIdx) = model.locate(id) ?: return
         val dst = if (toDock) model.dock else model.pages.getOrNull(pageIndex) ?: return
         val item = src[srcIdx]
-        if (toDock && (item is WidgetItem || (dst !== src && dst.size >= 4))) return
+        if (toDock && item is WidgetItem) return
+        // dock full: swap with the dock icon at the drop position so the dragged icon takes its place
+        if (toDock && dst !== src && dst.size >= 4) {
+            val at = targetIndex.coerceIn(0, dst.size - 1)
+            val displaced = dst[at]
+            if (displaced is WidgetItem) return
+            src[srcIdx] = displaced
+            dst[at] = item
+            AppRepository.commit(notify = false, keepEmptyPages = true)
+            adapter.bind(model, animate = true)
+            applyJiggleFlags()
+            return
+        }
         var idx = targetIndex
         if (src === dst) {
             if (idx == srcIdx) return

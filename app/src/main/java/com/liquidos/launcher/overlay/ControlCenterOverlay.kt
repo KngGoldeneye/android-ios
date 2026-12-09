@@ -84,10 +84,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
             }))
         }
         brightness.onChange = { v, done -> setBrightness(v, done) }
-        volume.onChange = { v, _ ->
-            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max), 0)
-        }
+        volume.onChange = { v, _ -> com.liquidos.launcher.ui.VolumeControl.set(audio, com.liquidos.launcher.ui.VolumeControl.stream(audio), v) }
         flashlight.setOnClickListener { toggleTorch() }
         rotation.setOnClickListener { toggleRotation() }
         mirror.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) }
@@ -168,7 +165,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         updateMedia()
         val cur = try { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
         brightness.value = cur / 255f
-        volume.value = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
+        volume.value = com.liquidos.launcher.ui.VolumeControl.level(audio)
     }
 
     override fun onClosed() {

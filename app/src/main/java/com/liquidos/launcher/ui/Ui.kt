@@ -29,15 +29,38 @@ object Fonts {
     var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); private set
     var condensed: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); private set
 
+    /** Font file the user supplied (e.g. their own SF Pro); Apple's font can't be bundled, so Inter is the default. */
+    fun customFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, "custom_font.ttf")
+
     fun init(ctx: android.content.Context) {
         try {
-            regular = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_regular)
-            medium = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_medium)
-            bold = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_bold)
-            light = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_light)
-            thin = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_thin)
+            val f = customFile(ctx)
+            fun custom(w: Int): Typeface? = if (!f.exists()) null else try {
+                Typeface.Builder(f).setWeight(w).setFontVariationSettings("'wght' $w").build()
+            } catch (_: Throwable) { null }
+            regular = custom(400) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_regular)
+            medium = custom(500) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_medium)
+            bold = custom(700) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_bold)
+            light = custom(300) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_light)
+            thin = custom(200) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_thin)
             condensed = bold
         } catch (_: Exception) { /* keep system fonts */ }
+    }
+}
+
+/** Which stream the volume HUD / Control Center slider drives: media while something plays, otherwise the ringer. */
+object VolumeControl {
+    fun stream(am: android.media.AudioManager): Int =
+        if (am.isMusicActive || am.getStreamMaxVolume(android.media.AudioManager.STREAM_RING) <= 0) android.media.AudioManager.STREAM_MUSIC
+        else android.media.AudioManager.STREAM_RING
+
+    fun level(am: android.media.AudioManager, stream: Int = stream(am)): Float =
+        am.getStreamVolume(stream) / am.getStreamMaxVolume(stream).coerceAtLeast(1).toFloat()
+
+    fun set(am: android.media.AudioManager, stream: Int, v: Float) {
+        val max = am.getStreamMaxVolume(stream)
+        try { am.setStreamVolume(stream, Math.round(v.coerceIn(0f, 1f) * max), 0) }
+        catch (_: SecurityException) { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v.coerceIn(0f, 1f) * am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
     }
 }
 

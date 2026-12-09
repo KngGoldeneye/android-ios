@@ -52,24 +52,76 @@ class StatusBarView @JvmOverloads constructor(
         val s = SystemStateMonitor
         val fg = if (darkContent) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
         val dimFg = if (darkContent) 0x4D000000 else 0x59FFFFFF
-        val cy = h * 0.54f
+        // everything is sized from the screen WIDTH (like iOS points) so a tall camera-hole status bar can't blow it up,
+        // and centred on the Dynamic Island so the clock / indicators sit in the two "ears" either side of it
+        val isl = Island.rect(w)
+        val cy = if (isl.centerY() > h) h * 0.5f else isl.centerY()
+        val earL = isl.left / 2f
+        val earR = (isl.right + w) / 2f
+        val ts = w * 0.0465f     // clock text
+        val bh = w * 0.034f      // battery height
+        val bw = bh * 2.1f
+        val capW = bh * 0.14f
+        val gap = w * 0.014f
 
-        // ---- clock
+        // ---- clock (left ear)
         if (showClock) {
             cal.timeInMillis = System.currentTimeMillis()
             val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
-            p.color = fg; p.textSize = h * 0.53f; p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.bold
-            p.letterSpacing = -0.01f
+            p.color = fg; p.textSize = ts; p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.bold; p.letterSpacing = -0.01f
             val fm = p.fontMetrics
-            c.drawText(time, w * 0.1875f, cy - (fm.ascent + fm.descent) / 2f, p)
+            c.drawText(time, earL, cy - (fm.ascent + fm.descent) / 2f, p)
         }
 
-        // ---- battery capsule (right aligned)
-        val bh = h * 0.47f
-        val bw = bh * 2.05f
-        val capW = h * 0.06f
-        val right = w - w * 0.045f - capW
-        val left = right - bw
+        // ---- right ear group: cellular · Wi-Fi · battery, measured then centred
+        val barW = w * 0.0105f; val barGap = w * 0.0055f; val maxH = w * 0.03f
+        val cellW = barW * 4 + barGap * 3
+        val fanH = w * 0.032f
+        val wifiW = fanH * 1.5f
+        val boltW = if (s.charging) bh * 0.8f else 0f
+        val total = cellW + gap + wifiW + gap + boltW + bw + capW
+        var x = (earR - total / 2f).coerceAtLeast(isl.right + gap)
+        // cellular / airplane
+        if (s.airplaneOn) {
+            p.color = fg; p.textSize = bh * 1.1f; p.textAlign = Paint.Align.LEFT; p.typeface = Fonts.regular
+            c.drawText("✈", x, cy + bh * 0.4f, p)
+        } else {
+            for (i in 0..3) {
+                val bhh = maxH * (0.34f + 0.22f * i)
+                p.style = Paint.Style.FILL
+                p.color = if (s.hasSim && s.cellularLevel > i) fg else dimFg
+                r.set(x + i * (barW + barGap), cy + maxH / 2 - bhh, x + i * (barW + barGap) + barW, cy + maxH / 2)
+                c.drawRoundRect(r, barW * 0.35f, barW * 0.35f, p)
+            }
+        }
+        x += cellW + gap
+        // Wi-Fi fan
+        val fanCx = x + wifiW / 2f
+        val fanBottom = cy + fanH * 0.5f
+        arc.strokeWidth = fanH * 0.2f
+        for (i in 0..2) {
+            val radius = fanH * (0.42f + 0.29f * i)
+            val active = s.wifiLevel >= i + 1 || (s.wifiLevel >= 0 && i == 0)
+            arc.color = if (active) fg else dimFg
+            r.set(fanCx - radius, fanBottom - radius, fanCx + radius, fanBottom + radius)
+            c.drawArc(r, -135f, 90f, false, arc)
+        }
+        p.style = Paint.Style.FILL
+        p.color = if (s.wifiLevel >= 0) fg else dimFg
+        r.set(fanCx - fanH * 0.27f, fanBottom - fanH * 0.27f, fanCx + fanH * 0.27f, fanBottom + fanH * 0.27f)
+        c.drawArc(r, -135f, 90f, true, p)
+        x += wifiW + gap
+        // charging bolt
+        if (s.charging) {
+            val bs = bh * 0.9f; val bx = x + boltW * 0.55f
+            bolt.reset()
+            bolt.moveTo(bx + bs * 0.1f, cy - bs * 0.55f); bolt.lineTo(bx - bs * 0.3f, cy + bs * 0.08f); bolt.lineTo(bx - bs * 0.05f, cy + bs * 0.08f)
+            bolt.lineTo(bx - bs * 0.17f, cy + bs * 0.55f); bolt.lineTo(bx + bs * 0.25f, cy - bs * 0.1f); bolt.lineTo(bx - bs * 0.01f, cy - bs * 0.1f); bolt.close()
+            p.color = fg; c.drawPath(bolt, p)
+            x += boltW
+        }
+        // battery capsule with the percentage inside
+        val left = x; val right = x + bw
         r.set(left, cy - bh / 2, right, cy + bh / 2)
         val rad = bh * 0.32f
         val level = s.batteryLevel.coerceIn(0, 100)
@@ -79,76 +131,18 @@ class StatusBarView @JvmOverloads constructor(
             level <= 20 -> 0xFFFF3B30.toInt()
             else -> fg
         }
-        p.color = dimFg; p.style = Paint.Style.FILL
-        c.drawRoundRect(r, rad, rad, p)
-        // cap
         p.color = dimFg
-        c.drawRoundRect(right + h * 0.015f, cy - bh * 0.18f, right + capW, cy + bh * 0.18f, capW, capW, p)
-        // level fill
-        val fillRight = left + bw * level / 100f
-        c.save()
-        c.clipRect(left, 0f, fillRight, h)
-        p.color = fillColor
         c.drawRoundRect(r, rad, rad, p)
-        c.restore()
-        // percentage inside: contrasting colour over the fill, foreground colour elsewhere
-        p.textSize = bh * 0.78f; p.typeface = Fonts.bold; p.textAlign = Paint.Align.CENTER; p.letterSpacing = -0.03f
+        c.drawRoundRect(right + bh * 0.06f, cy - bh * 0.18f, right + capW, cy + bh * 0.18f, capW, capW, p)
+        val fillRight = left + bw * level / 100f
+        c.save(); c.clipRect(left, 0f, fillRight, h); p.color = fillColor; c.drawRoundRect(r, rad, rad, p); c.restore()
+        p.textSize = bh * 0.74f; p.typeface = Fonts.bold; p.textAlign = Paint.Align.CENTER; p.letterSpacing = -0.03f
         val fm = p.fontMetrics
         val ty = cy - (fm.ascent + fm.descent) / 2f
         val label = level.toString()
         val onFill = if (fillColor == fg) (if (darkContent) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()) else 0xFFFFFFFF.toInt()
         c.save(); c.clipRect(left, 0f, fillRight, h); p.color = onFill; c.drawText(label, r.centerX(), ty, p); c.restore()
         c.save(); c.clipRect(fillRight, 0f, w, h); p.color = fg; c.drawText(label, r.centerX(), ty, p); c.restore()
-        var x = left - h * 0.22f
-        if (s.charging) {
-            val bs = bh * 0.9f
-            bolt.reset()
-            bolt.moveTo(x - bs * 0.15f, cy - bs * 0.55f)
-            bolt.lineTo(x - bs * 0.55f, cy + bs * 0.08f)
-            bolt.lineTo(x - bs * 0.3f, cy + bs * 0.08f)
-            bolt.lineTo(x - bs * 0.42f, cy + bs * 0.55f)
-            bolt.lineTo(x, cy - bs * 0.1f)
-            bolt.lineTo(x - bs * 0.26f, cy - bs * 0.1f)
-            bolt.close()
-            p.color = fg; c.drawPath(bolt, p)
-            x -= bs * 0.75f
-        }
-
-        // ---- Wi-Fi fan
-        val fanH = h * 0.42f
-        val fanCx = x - fanH * 0.7f
-        val fanBottom = cy + fanH * 0.5f
-        val stroke = fanH * 0.2f
-        arc.strokeWidth = stroke
-        for (i in 0..2) {
-            val radius = fanH * (0.42f + 0.29f * i) + 0f
-            val active = s.wifiLevel >= i + 1 || (s.wifiLevel >= 0 && i == 0)
-            arc.color = if (active) fg else dimFg
-            r.set(fanCx - radius, fanBottom - radius, fanCx + radius, fanBottom + radius)
-            c.drawArc(r, -135f, 90f, false, arc)
-        }
-        p.color = if (s.wifiLevel >= 0) fg else dimFg
-        r.set(fanCx - fanH * 0.27f, fanBottom - fanH * 0.27f, fanCx + fanH * 0.27f, fanBottom + fanH * 0.27f)
-        c.drawArc(r, -135f, 90f, true, p)
-        x = fanCx - fanH * 1.05f
-        if (!s.wifiEnabled || s.wifiLevel < 0) x = fanCx - fanH * 1.05f
-
-        // ---- cellular bars / airplane
-        if (s.airplaneOn) {
-            p.color = fg; p.textSize = h * 0.5f; p.textAlign = Paint.Align.RIGHT; p.typeface = Fonts.regular
-            c.drawText("✈", x, ty, p)
-        } else {
-            val barW = h * 0.1f
-            val gap = h * 0.055f
-            val maxH = h * 0.4f
-            var bx = x - (barW * 4 + gap * 3)
-            for (i in 0..3) {
-                val bhh = maxH * (0.34f + 0.22f * i)
-                p.color = if (s.hasSim && s.cellularLevel > i) fg else dimFg
-                r.set(bx, cy + maxH / 2 - bhh, bx + barW, cy + maxH / 2)
-                c.drawRoundRect(r, barW * 0.35f, barW * 0.35f, p)
-                bx += barW + gap
-            }
-        }
+        p.letterSpacing = 0f
     }
 }

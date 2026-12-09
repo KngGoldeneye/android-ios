@@ -76,6 +76,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         elevation = 32f * context.resources.displayMetrics.density
         translationZ = 32f * context.resources.displayMetrics.density
         hint.gravity = Gravity.CENTER
+        padlock.visibility = View.GONE
+        torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
         addView(wallpaper, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         listOf(status, padlock, clock, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
@@ -115,13 +117,11 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             (v.layoutParams as LayoutParams).apply { leftMargin = l; topMargin = t; width = ww; height = hh; gravity = Gravity.TOP or Gravity.START }
             v.requestLayout()
         }
-        // TOP: status bar → Face ID glyph (8dp below) → date + clock
+        // TOP: status bar → date + huge glass clock (no padlock: Face ID plays in the island)
         lp(status, 0, 0, w, pr.statusBarH)
-        val lockS = dp(18f)
-        val lockTop = pr.statusBarH + dp(6f)
-        lp(padlock, (w - lockS) / 2, lockTop, lockS, lockS)
-        val clockTop = lockTop + lockS + dp(6f)
-        val clockH = clock.desiredHeight()
+        lp(padlock, 0, 0, 1, 1)
+        val clockTop = pr.statusBarH + dp(2f)
+        val clockH = clock.desiredHeight(w)
         lp(clock, 0, clockTop, w, clockH)
         // BELOW CLOCK: compact single-row glass widget strip
         val wTop = clockTop + clockH + dp(12f)
@@ -129,8 +129,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         val wW = minOf(w - dp(32f), dp(220f))
         lp(widgets, (w - wW) / 2, wTop, wW, wH)
         // BOTTOM: flashlight 40dp left, camera 40dp right, hint between, home indicator pinned
-        val btn = dp(40f)
-        val side = dp(24f)
+        val btn = maxOf(dp(46f), (w * 0.135f).toInt())
+        val side = (w * 0.075f).toInt()
         val bottomBtnTop = h - pr.homeIndicatorZone - btn - dp(10f)
         lp(torch, side, bottomBtnTop, btn, btn)
         lp(camera, w - side - btn, bottomBtnTop, btn, btn)
@@ -185,8 +185,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private fun updateEmpty() {
         emptyHint.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
-        emptyHint.text = if (LauncherNotificationService.isEnabled(context)) "No Older Notifications"
-        else "Allow Notification access in Settings to see notifications"
+        emptyHint.text = if (LauncherNotificationService.isEnabled(context)) "No Older Notifications" else ""
     }
 
     override fun canStartDismiss(x: Float, y: Float): Boolean {

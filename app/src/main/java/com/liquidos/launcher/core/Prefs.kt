@@ -75,6 +75,17 @@ object Prefs {
         return h >= 19 || h < 7
     }
 
+    /** Dynamic Island fine-tuning (Settings → Dynamic Island): offsets are fractions of the screen width. */
+    var islandDx: Float
+        get() = sp.getFloat("island_dx", 0f)
+        set(v) = sp.edit().putFloat("island_dx", v.coerceIn(-0.1f, 0.1f)).apply()
+    var islandDy: Float
+        get() = sp.getFloat("island_dy", 0f)
+        set(v) = sp.edit().putFloat("island_dy", v.coerceIn(-0.06f, 0.06f)).apply()
+    var islandScale: Float
+        get() = sp.getFloat("island_scale", 1f)
+        set(v) = sp.edit().putFloat("island_scale", v.coerceIn(0.6f, 1.6f)).apply()
+
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)
         set(v) = sp.edit().putBoolean("labels", v).apply()

@@ -230,15 +230,18 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         return super.onKeyUp(keyCode, event)
     }
 
-    /** Volume keys drive the iOS-style HUD instead of Android's volume panel. */
+    private var hudStream = AudioManager.STREAM_MUSIC
+
+    /** Volume keys drive the iOS-style HUD instead of Android's volume panel; the HUD itself is draggable. */
     private fun adjustVolume(direction: Int) {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val stream = if (am.isMusicActive) AudioManager.STREAM_MUSIC else AudioManager.STREAM_RING
-        try { am.adjustStreamVolume(stream, direction, 0) } catch (_: SecurityException) { // Do Not Disturb policy access
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
+        hudStream = com.liquidos.launcher.ui.VolumeControl.stream(am)
+        try { am.adjustStreamVolume(hudStream, direction, 0) } catch (_: SecurityException) {
+            hudStream = AudioManager.STREAM_MUSIC
+            am.adjustStreamVolume(hudStream, direction, 0)
         }
-        val s = if (am.isMusicActive || stream == AudioManager.STREAM_MUSIC) AudioManager.STREAM_MUSIC else stream
-        volumeHud.show(am.getStreamVolume(s) / am.getStreamMaxVolume(s).toFloat())
+        volumeHud.onLevel = { v -> com.liquidos.launcher.ui.VolumeControl.set(am, hudStream, v) }
+        volumeHud.show(com.liquidos.launcher.ui.VolumeControl.level(am, hudStream))
     }
 
     // =================================================================== layout

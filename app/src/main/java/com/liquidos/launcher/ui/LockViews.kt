@@ -19,35 +19,61 @@ import com.liquidos.launcher.core.WeatherRepository
 import java.util.Calendar
 import java.util.Locale
 
-/** iOS 27.2.1 lock-screen date + clock: 13sp medium date above a 64sp heavy white clock with a soft drop shadow. */
+/**
+ * iOS 27 lock-screen date + clock: a small date line above huge, tall Liquid Glass numerals that span almost the
+ * whole width (translucent white fill, soft rim and shadow).
+ */
 class GlassClockView(context: Context) : View(context), SystemStateMonitor.Listener {
     private val date = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    private val time = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
-    private fun sp(v: Float) = v * resources.displayMetrics.scaledDensity.coerceAtMost(resources.displayMetrics.density * 1.15f)
+    private val stretch = 1.55f
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SystemStateMonitor.add(this) }
     override fun onDetachedFromWindow() { SystemStateMonitor.remove(this); super.onDetachedFromWindow() }
     override fun onSystemStateChanged() = invalidate()
 
-    /** Height this view needs (px) so date and clock never overlap anything below. */
-    fun desiredHeight(): Int = (sp(13f) * 1.3f + dp(4f) + sp(64f) * 0.86f + dp(10f)).toInt()
+    private fun timeText(): String {
+        cal.timeInMillis = System.currentTimeMillis()
+        return DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
+    }
+
+    /** Text size that makes the current time span ~88% of [w]. */
+    private fun clockSize(w: Float): Float {
+        fill.typeface = Fonts.medium; fill.textSize = 100f; fill.letterSpacing = -0.02f
+        return 100f * (w * 0.88f) / fill.measureText(timeText()).coerceAtLeast(1f)
+    }
+
+    /** Height this view needs (px) for a screen [w] px wide. */
+    fun desiredHeight(w: Int): Int {
+        val ds = w * 0.043f
+        return (ds * 1.5f + clockSize(w.toFloat()) * 0.73f * stretch + w * 0.05f).toInt()
+    }
 
     override fun onDraw(c: Canvas) {
-        cal.timeInMillis = System.currentTimeMillis()
         val w = width.toFloat()
-        date.color = 0xFFFFFFFF.toInt(); date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
-        date.textSize = sp(13f); date.alpha = 235
-        date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x40000000)
-        val dateBase = sp(13f) * 1.05f
-        c.drawText(DateFormat.format("EEEE, MMMM d", cal).toString(), w / 2, dateBase, date)
+        val ds = w * 0.043f
+        date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
+        date.textSize = ds; date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
+        val dateBase = ds * 1.05f
+        c.drawText(DateFormat.format("EEE MMM d", Calendar.getInstance()).toString(), w / 2, dateBase, date)
 
-        val t = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
-        time.color = 0xFFFFFFFF.toInt(); time.typeface = Fonts.bold; time.textAlign = Paint.Align.CENTER
-        time.textSize = sp(64f); time.letterSpacing = -0.02f
-        time.setShadowLayer(dp(6f), 0f, dp(2f), 0x40000000)
-        val base = dateBase + dp(4f) + sp(64f) * 0.74f
-        c.drawText(t, w / 2, base, time)
+        val size = clockSize(w)
+        val text = timeText()
+        val capH = size * 0.73f
+        val base = dateBase + ds * 0.5f + capH * stretch
+        listOf(fill, rim).forEach { it.typeface = Fonts.medium; it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
+        fill.style = Paint.Style.FILL
+        fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF5FFFFFF.toInt(), 0x8CFFFFFF.toInt(), Shader.TileMode.CLAMP)
+        fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1f, dp(0.9f))
+        rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
+        c.save(); c.scale(1f, stretch, w / 2, base)
+        c.drawText(text, w / 2, base, fill)
+        fill.clearShadowLayer()
+        c.drawText(text, w / 2, base, rim)
+        c.restore()
     }
 }
 
