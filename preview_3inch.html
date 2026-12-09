@@ -36,7 +36,7 @@
 
   /* Home */
   #home { position: absolute; inset: 34px 0 0 0; transition: transform .35s cubic-bezier(.2,.9,.3,1.15), filter .3s; }
-  #pages { display: flex; width: 1440px; height: 640px; transition: transform .4s cubic-bezier(.2,.9,.3,1.1); }
+  #pages { display: flex; width: 1920px; height: 640px; transition: transform .4s cubic-bezier(.2,.9,.3,1.1); }
   .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 4px; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
@@ -94,6 +94,19 @@
   .rem-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rem-add { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 10px; height: 28px; padding: 0 10px; font-size: 13px; outline: none; }
   .rem-add::placeholder { color: rgba(255,255,255,.7); }
+#msgw { padding: 12px 14px; display: flex; flex-direction: column; }
+  .msg-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .msg-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+  .msg { max-width: 75%; padding: 6px 11px; border-radius: 17px; font-size: 14px; line-height: 1.3; word-wrap: break-word;
+         -webkit-user-select: text; user-select: text; }
+  .msg.me { align-self: flex-end; background: linear-gradient(#3b9bff, #0a7cff); border-bottom-right-radius: 5px; }
+  .msg.them { align-self: flex-start; background: rgba(255,255,255,.85); color: #1c1c1e; border-bottom-left-radius: 5px; }
+  .msg-time { align-self: center; font-size: 10px; opacity: .6; margin: 4px 0 1px; }
+  .msg-form { display: flex; gap: 6px; margin-top: 6px; }
+  .msg-in { flex: 1; height: 32px; border-radius: 16px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.15);
+            color: #fff; padding: 0 12px; font-size: 14px; outline: none; }
+  .msg-in::placeholder { color: rgba(255,255,255,.65); }
+  .msg-form button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -181,8 +194,8 @@
   </div>
 
   <div id="home" style="visibility:hidden">
-    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div></div>
-    <div id="dots"><span class="pill glass"><i class="on"></i><i></i><i></i></span></div>
+    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div><div class="page" id="p3"></div></div>
+    <div id="dots"><span class="pill glass"><i class="on"></i><i></i><i></i><i></i></span></div>
     <div id="dock" class="glass"></div>
     <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
   </div>
@@ -314,6 +327,12 @@ document.getElementById('p2').innerHTML =
      <div class="rem-head"><span class="rem-count" data-rem="count">0</span><span class="wt">Reminders</span></div>
      <div class="rem-list"></div>
      <input class="rem-add" placeholder="+ New Reminder" maxlength="80"></div>`;
+document.getElementById('p3').innerHTML =
+  `<div class="widget wide glass" id="msgw" style="grid-row:span 3">
+     <div class="msg-head"><span class="wt">Messages</span><span class="sub" data-msg="who"></span></div>
+     <div class="msg-list"></div>
+     <form class="msg-form"><input class="msg-in" placeholder="Message" maxlength="300"><button type="submit">↑</button></form></div>` +
+  ['messages','phone','contacts','mail'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -535,11 +554,38 @@ remw.addEventListener('pointerdown', e => e.stopPropagation());
 window.addEventListener('storage', e => { if (e.key === 'previewReminders') { reminders = JSON.parse(e.newValue || '[]'); renderRem(); } });
 reminders = reminders.filter(r => !r.done); saveRem(); renderRem();
 
+// Messages: a web page can't read SMS, so this is a real live chat between preview tabs/windows on this device.
+// Open the preview in a second tab and the two tabs talk to each other instantly (BroadcastChannel + localStorage).
+const msgw = document.getElementById('msgw'), msgList = msgw.querySelector('.msg-list'), msgIn = msgw.querySelector('.msg-in');
+const myId = sessionStorage.getItem('previewMsgId') || (sessionStorage.setItem('previewMsgId', Math.random().toString(36).slice(2, 8)), sessionStorage.getItem('previewMsgId'));
+let msgs = (() => { try { return JSON.parse(localStorage.getItem('previewMsgs') || '[]'); } catch (e) { return []; } })();
+const msgChan = 'BroadcastChannel' in window ? new BroadcastChannel('preview-messages') : null;
+function renderMsgs(){
+  const esc = t => t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  let last = 0, html = '';
+  for (const m of msgs.slice(-60)) {
+    if (m.at - last > 15 * 60000) html += `<div class="msg-time">${new Date(m.at).toDateString() === new Date().toDateString() ? 'Today' : new Date(m.at).toLocaleDateString()} ${hm(new Date(m.at))}</div>`;
+    last = m.at; html += `<div class="msg ${m.from === myId ? 'me' : 'them'}">${esc(m.text)}</div>`;
+  }
+  msgList.innerHTML = html || '<div class="sub" style="margin:auto;text-align:center">No messages yet.<br>Open this preview in another tab to chat between them.</div>';
+  msgList.scrollTop = msgList.scrollHeight;
+  msgw.querySelector('[data-msg="who"]').textContent = `This tab: ${myId}`;
+}
+msgw.querySelector('.msg-form').addEventListener('submit', e => {
+  e.preventDefault(); const text = msgIn.value.trim(); if (!text) return;
+  const m = { from: myId, text, at: Date.now() }; msgs.push(m); msgs = msgs.slice(-200);
+  localStorage.setItem('previewMsgs', JSON.stringify(msgs)); msgChan && msgChan.postMessage(m); msgIn.value = ''; renderMsgs();
+});
+if (msgChan) msgChan.onmessage = e => { msgs.push(e.data); renderMsgs(); };
+else window.addEventListener('storage', e => { if (e.key === 'previewMsgs') { msgs = JSON.parse(e.newValue || '[]'); renderMsgs(); } });
+msgw.addEventListener('pointerdown', e => e.stopPropagation());
+renderMsgs();
+
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
 
 const home = document.getElementById('home'), pages = document.getElementById('pages');
-let page = 0; const NPAGES = 3;
+let page = 0; const NPAGES = 4;
 function setPage(p){ page=Math.max(0,Math.min(NPAGES-1,p)); pages.style.transform=`translateX(${-480*page}px)`;
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('on',i===page)); }
 function setJiggle(on){ home.classList.toggle('jiggle', on); }
