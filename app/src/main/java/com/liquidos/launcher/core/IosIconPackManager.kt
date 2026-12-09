@@ -185,11 +185,14 @@ object IosIconPackManager {
 
     private fun drawLiveFace(c: Canvas, res: Int, size: Int) {
         if (res == R.drawable.ic_ios_calendar) drawCalendarFace(c, size)
-        else if (res == R.drawable.ic_ios_clock) drawClockHands(c, size)
+        // Clock hands are drawn live by IconView, every second.
     }
 
-    /** Hour/minute hands and orange second hand, set to the time the icon is built. */
-    private fun drawClockHands(c: Canvas, size: Int) {
+    /** Hour/minute hands and orange second hand for the current time. */
+    fun isClock(ctx: Context, cn: android.content.ComponentName) =
+        replacementFor(ctx, cn.packageName, cn.className)?.res == R.drawable.ic_ios_clock
+
+    fun drawClockHands(c: Canvas, size: Int) {
         val now = Calendar.getInstance()
         val cx = size / 2f
         val m = now.get(Calendar.MINUTE) + now.get(Calendar.SECOND) / 60f

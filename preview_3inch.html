@@ -45,6 +45,14 @@
           transition: transform .15s; position: relative; overflow: hidden; }
   .icon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.35), transparent 45%); }
   .icon svg { width: 54%; height: 54%; position: relative; z-index: 1; }
+.icon.png { background: none; box-shadow: 0 4px 10px rgba(0,0,0,.22); }
+  .icon.png::after { display: none; }
+  .icon.png img { width: 100%; height: 100%; display: block; }
+  .icon .cal-day, .icon .cal-num { position: absolute; left: 0; right: 0; text-align: center; color: #ff3b30; font-weight: 600; }
+  .icon .cal-day { top: 12%; font-size: 15px; letter-spacing: .5px; }
+  .icon .cal-num { top: 30%; font-size: 44px; font-weight: 300; color: #1c1c1e; line-height: 1; }
+  .icon svg.hands { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 .6px .8px rgba(0,0,0,.35)); }
+  .hands line { stroke-linecap: round; } .hands .h { stroke: #1c1c1e; stroke-width: 3.5; } .hands .m { stroke: #1c1c1e; stroke-width: 2.5; } .hands .s { stroke: #ff6a00; stroke-width: 1.1; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -196,33 +204,13 @@
 </div>
 
 <script>
-const G = {
-  phone:'<path fill="#fff" d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 013 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>',
-  browser:'<circle cx="12" cy="12" r="9" fill="none" stroke="#1a8cff" stroke-width="1.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#ff3b30"/><path d="M8.5 15.5l2-5 3 3z" fill="#fff" stroke="#8e8e93" stroke-width=".5"/>',
-  messages:'<path fill="#fff" d="M12 3.5c5 0 9 3.3 9 7.4s-4 7.4-9 7.4c-.9 0-1.8-.1-2.6-.3L5 20l1-3.8C4.2 14.9 3 13 3 10.9 3 6.8 7 3.5 12 3.5z"/>',
-  music:'<path fill="#fff" d="M9 17.5V6l11-2.5v11.8"/><circle cx="7" cy="17.5" r="2.6" fill="#fff"/><circle cx="18" cy="15.3" r="2.6" fill="#fff"/>',
-  mail:'<rect x="2.5" y="5.5" width="19" height="13" rx="2" fill="#fff"/><path d="M3 6.5l9 6.5 9-6.5" fill="none" stroke="#1a8cff" stroke-width="1.4"/>',
-  calendar:'<text x="12" y="8.5" font-size="5" text-anchor="middle" fill="#ff3b30" font-weight="700" font-family="sans-serif">WED</text><text x="12" y="20" font-size="12" text-anchor="middle" fill="#111" font-family="sans-serif">9</text>',
-  photos:[['#ff9f0a',0],['#ffd60a',45],['#30d158',90],['#64d2ff',135],['#0a84ff',180],['#bf5af2',225],['#ff375f',270],['#ff3b30',315]].map(([c,r])=>`<ellipse cx="12" cy="7" rx="2.6" ry="4.6" fill="${c}" opacity=".85" transform="rotate(${r} 12 12)"/>`).join(''),
-  camera:'<rect x="2.5" y="7" width="19" height="12" rx="2.5" fill="#3a3a3c"/><path d="M8.5 7l1.5-2.5h4L15.5 7" fill="#3a3a3c"/><circle cx="12" cy="13" r="4" fill="#1c1c1e" stroke="#8e8e93" stroke-width="1.2"/>',
-  maps:'<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z" fill="#9be15d"/><path d="M15 5v16" stroke="#fff" stroke-width="2.4"/><circle cx="9" cy="10" r="2.6" fill="#0a84ff" stroke="#fff"/>',
-  weather:'<circle cx="9" cy="9" r="4" fill="#ffd60a"/><path fill="#fff" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.5A3.3 3.3 0 0117 19z"/>',
-  clock:'<circle cx="12" cy="12" r="9.5" fill="#fff"/><path d="M12 6v6l4 2" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M12 12l-3 5" stroke="#ff9f0a" stroke-width="1"/>',
-  notes:'<rect x="4" y="3" width="16" height="18" rx="2" fill="#fff"/><rect x="4" y="3" width="16" height="4.5" rx="2" fill="#ffd60a"/><path d="M7 11h10M7 14h10M7 17h7" stroke="#c7c7cc"/>',
-  reminders:'<circle cx="6" cy="7" r="1.6" fill="#0a84ff"/><circle cx="6" cy="12" r="1.6" fill="#ff3b30"/><circle cx="6" cy="17" r="1.6" fill="#ff9f0a"/><path d="M10 7h10M10 12h10M10 17h10" stroke="#c7c7cc" stroke-width="1.4"/>',
-  settings:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-dasharray="2.2 1.8"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#fff"/>',
-  store:'<path d="M9.5 5l6 10.5M14.5 5l-6 10.5M6 15.5h12M8 19l1-2M16 19l-1-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
-  calculator:'<g fill="#a5a5a5"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/></g><circle cx="18" cy="6" r="2" fill="#ff9f0a"/><g fill="#505050"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/></g><circle cx="18" cy="12" r="2" fill="#ff9f0a"/><circle cx="18" cy="18" r="2" fill="#ff9f0a"/>',
-  files:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="#64b5ff"/><path d="M3 10h18" stroke="#fff" stroke-width=".8"/>',
-  contacts:'<circle cx="12" cy="9" r="3.6" fill="#8e8e93"/><path d="M5 19c1-3.6 4-5 7-5s6 1.4 7 5" fill="#8e8e93"/>',
-};
-const BG = { phone:'linear-gradient(#5df57a,#29c443)', browser:'linear-gradient(#fff,#e6e6eb)', messages:'linear-gradient(#5df57a,#29c443)',
-  music:'linear-gradient(#ff6782,#fa233b)', mail:'linear-gradient(#45b4ff,#1a7cf5)', calendar:'#fff', photos:'#fff', camera:'linear-gradient(#e5e5ea,#aeaeb2)',
-  maps:'linear-gradient(#f2efe6,#e2dcc9)', weather:'linear-gradient(#4fb3ff,#1c6fd6)', clock:'#111', notes:'linear-gradient(#fffbe6,#fff2b3)', reminders:'#fff',
-  settings:'linear-gradient(#a3a3a8,#6e6e73)', store:'linear-gradient(#26c4ff,#1572f0)', calculator:'#1c1c1e', files:'#fff', contacts:'linear-gradient(#e5e5ea,#c7c7cc)' };
+const G = Object.fromEntries(['phone','browser','messages','music','mail','calendar','photos','camera','maps','weather','clock','notes','reminders','settings','store','calculator','files','contacts'].map(k=>[k,1]));
 const NAMES = { browser:'Browser', store:'Store' };
 const name = k => NAMES[k] || k[0].toUpperCase() + k.slice(1);
-const icon = k => `<div class="icon" style="background:${BG[k]}"><svg viewBox="0 0 24 24">${G[k]}</svg></div>`;
+const ICON_DIR = 'app/src/main/res/drawable-nodpi/';
+const icon = k => `<div class="icon png"><img src="${ICON_DIR}ic_ios_${k}.png" alt="" draggable="false">${
+  k==='calendar' ? '<span class="cal-day"></span><span class="cal-num"></span>' :
+  k==='clock' ? '<svg class="hands" viewBox="0 0 100 100"><line class="h" x1="50" y1="50" x2="50" y2="30"/><line class="m" x1="50" y1="50" x2="50" y2="19"/><line class="s" x1="50" y1="57" x2="50" y2="16"/><circle cx="50" cy="50" r="2.8" fill="#ff6a00"/><circle cx="50" cy="50" r="1.1" fill="#fff"/></svg>' : ''}</div>`;
 const app = k => `<div class="app" data-k="${k}"><span class="badge">–</span>${icon(k)}<span class="label">${name(k)}</span></div>`;
 
 const now = new Date();
@@ -249,7 +237,14 @@ document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages',
 
 function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
   ldate.textContent=`${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`; }
-tick(); setInterval(tick, 10000);
+function faces(){ const d=new Date();
+  document.querySelectorAll('.cal-day').forEach(e=>e.textContent=days[d.getDay()].slice(0,3).toUpperCase());
+  document.querySelectorAll('.cal-num').forEach(e=>e.textContent=d.getDate());
+  const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
+  document.querySelectorAll('svg.hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
+    v.querySelector('.m').setAttribute('transform',`rotate(${m*6} 50 50)`); v.querySelector('.s').setAttribute('transform',`rotate(${s*6} 50 50)`); }); }
+function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
+everySecond();
 
 const home = document.getElementById('home'), pages = document.getElementById('pages');
 let page = 0;

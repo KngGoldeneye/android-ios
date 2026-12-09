@@ -37,7 +37,7 @@ class IconView(context: Context) : View(context) {
     }
 
     var item: HomeItem? = null
-        set(v) { field = v; label = resolveLabel(); invalidate() }
+        set(v) { field = v; label = resolveLabel(); isClock = (v as? AppItem)?.let { AppRepository.get(it.key) }?.let { IosIconPackManager.isClock(context, it.component) } == true; invalidate() }
     var callback: Callback? = null
     var iconSize = 96
     var labelSizePx = 24f
@@ -51,6 +51,10 @@ class IconView(context: Context) : View(context) {
         set(v) { if (field != v) { field = v; if (!v) rotation = 0f; invalidate() } }
 
     private var label = ""
+    private var isClock = false
+    private val tick = Runnable { invalidate() }
+
+    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER; typeface = Fonts.medium
@@ -126,7 +130,14 @@ class IconView(context: Context) : View(context) {
 
     private fun drawIconContent(c: Canvas) {
         when (val i = item) {
-            is AppItem -> AppRepository.get(i.key)?.icon?.let { drawBitmap(c, it, 0f, 0f, iconSize.toFloat()) }
+            is AppItem -> {
+                AppRepository.get(i.key)?.icon?.let { drawBitmap(c, it, 0f, 0f, iconSize.toFloat()) }
+                if (isClock) {
+                    IosIconPackManager.drawClockHands(c, iconSize)
+                    removeCallbacks(tick)
+                    if (isAttachedToWindow) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
+                }
+            }
             is FolderItem -> drawFolder(c, i)
             else -> {}
         }
