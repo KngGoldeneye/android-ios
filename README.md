@@ -6,16 +6,16 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 
 | Area | What you get |
 |---|---|
-| Home | 4×4 (default) or 3×4 grid, 8sp labels, floating Liquid Glass dock (4 icons), "Search" page pill that turns into page dots while you swipe, spring paging (`SpringAnimation`, `DAMPING_RATIO_NO_BOUNCY` / `STIFFNESS_MEDIUM`) |
-| Icons | Every icon is masked to a continuous-curvature squircle with a specular rim. Phone, Messages, Camera, Settings, Gallery, Browser, Clock, Calculator, Play Store, Mail, Calendar (shows the live date), Music, Contacts, Files, Maps, Notes and Weather use the bundled `res/drawable/ic_ios_*.xml` artwork |
+| Home | 4×4 (default) or 3×4 grid (taller phones get extra rows automatically), 8sp labels, floating Liquid Glass dock (4 icons), "Search" page pill that turns into page dots while you swipe, spring paging (`SpringAnimation`, `DAMPING_RATIO_NO_BOUNCY` / `STIFFNESS_MEDIUM`) |
+| Icons | Every icon is masked to a continuous-curvature squircle with a specular rim. Phone, Messages, Camera, Settings, Gallery, Browser, Clock, Calculator, Play Store, Mail, Calendar (shows the live date), Music, Contacts, Files, Maps, Notes, Weather and more use the bundled `res/drawable-nodpi/ic_ios_*.png` artwork; other apps get the generic tile |
 | Edit mode | Long-press an icon or empty space. Icons wobble ±2.2° on staggered sine waves, show "–" badges (Remove from Home / Delete App / App Info), and can be dragged across pages and into the dock. Drop one app on another to make a folder (2×2 or 3×3 preview). "+" opens the widget gallery |
 | Widgets | Clock (analog, live second hand), Weather (real data from open-meteo, no API key), Battery ring, Calendar (next event), and an extra-large 4×2 Dashboard |
 | Liquid Glass | `LiquidGlassView` samples the wallpaper behind itself (sharp and pre-blurred layers via `BitmapShader`), adds a tint, refraction gradients and a 1px `#4DFFFFFF → #0DFFFFFF` rim. The blur is done once per wallpaper (RenderScript, with a StackBlur fallback), never per frame |
-| Status bar | Drawn by the launcher: bold tabular clock, cellular bars, Wi-Fi fan, and a capsule battery with the percentage inside (green when charging, yellow in Low Power, red when low) |
+| Status bar & Dynamic Island | Drawn by the launcher: bold tabular clock, cellular bars, Wi-Fi fan, and a capsule battery with the percentage inside (green when charging, yellow in Low Power, red when low). A black Dynamic Island pill sits over the camera hole (nudge and resize it in *Settings → Dynamic Island*) and plays the Face ID animation on unlock. An iOS-style volume HUD appears when you press the volume keys and can be dragged |
 | Gestures | Swipe down at top-right: **Control Center**. Swipe down at top-left/centre: **Lock Screen / Notification Center**. Swipe down mid-screen: **Spotlight**. Swipe left past the last page: **App Library**. Swipe up from the home indicator: **Home**. Swipe up and hold: **App Switcher**. Swipe right from the left edge: back |
-| Control Center | Airplane / Cellular / Wi-Fi / Bluetooth square, Now Playing, vertical brightness and volume sliders, flashlight, rotation lock, silent, Do Not Disturb, timer, calculator, camera, settings |
-| Lock Screen | Tall glass clock, date, compact glass widgets, notification stack (swipe to dismiss), flashlight and camera buttons, Face ID pill animation |
-| Settings app | Wallpaper (4 built-in Liquid Glass wallpapers drawn in code, plus a gallery picker), Liquid Glass translucency slider (Clear Glass to Tinted Frosted, applied live everywhere), grid size, PIN-protected Digital-Detox app hider, permissions and quick links into Android settings |
+| Control Center | Round connectivity buttons (Airplane / Cellular / Wi-Fi / Bluetooth), Now Playing, screen mirroring and Focus tiles, tall vertical brightness and volume sliders, flashlight, rotation lock, silent, Do Not Disturb, timer, calculator, camera, QR scanner, settings |
+| Lock Screen | Tall regular-weight glass clock, date, compact glass widgets, notification stack (swipe to dismiss), flashlight and camera buttons, Face ID animation that starts when you release the swipe and finishes when Android confirms the unlock |
+| Settings app | iOS-style grouped pages with gradient icon tiles: Appearance (Light / Dark / Automatic, custom font), Wallpaper (4 built-in Liquid Glass wallpapers drawn in code, plus a gallery picker), Dynamic Island, Liquid Glass translucency slider (Clear Glass to Tinted Frosted, applied live everywhere), Home Screen & App Library (grid size), iOS Lock Screen, Haptics, PIN-protected Digital-Detox app hider, permissions, and live Wi-Fi / Bluetooth / Mobile Data / Display & Brightness / Sounds & Haptics / Battery pages with quick links into Android settings |
 
 ## What Android 9 doesn't allow (and what the launcher does instead)
 
@@ -27,15 +27,23 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
   *Settings → Block Android Pull-Down Shade* on (the default), the launcher closes Android's
   notification shade as soon as it opens (uses `EXPAND_STATUS_BAR`). Inside other apps, Android's own
   bars and navigation come back. Only the launcher's screens are fully iOS-styled.
-* **App Switcher**: a launcher can't read other apps' task snapshots on Android 9, so the cards show
-  each app's glass tile, taken from the launcher's own launch history.
+* **App Switcher**: a launcher can't read other apps' task snapshots on Android 9. Instead, each time
+  you open an app the launcher keeps a small picture of *its own* screen at that moment (home page,
+  folder, Spotlight...) and shows it on that app's card, with the app's icon and name above it. Until
+  an app has been opened once from the launcher, its card shows the icon on a dark tile. The
+  thumbnails are sized to the screen (60% scale, at most 720 px on the long side), kept in an
+  LRU memory cache plus JPEGs in the app's cache folder, and deleted when a card is swiped away or
+  drops out of the 12-app history. Cards size themselves from the window's aspect ratio, so they fit
+  a 3" 480×854 phone and a tall modern one alike.
 * **Lock Screen**: the iOS lock screen appears when the screen turns off while the launcher is open.
   If you set an Android PIN or pattern, swiping up calls `KeyguardManager.requestDismissKeyguard`, so
   your real PIN is still required and security isn't weakened. The Face ID pill plays when Android
   reports the unlock.
 * **Fonts and artwork**: Apple's SF Pro font and Apple's icon artwork are licensed to Apple and can't
-  be bundled. The launcher uses Android's Roboto family with tabular figures, and its own
-  iOS-style vector icons.
+  be bundled. The launcher bundles Inter (SIL OFL, the closest free match to SF Pro) in five weights
+  (`res/font/inter_*.ttf`) and falls back to Android's Roboto if loading fails. To use SF Pro on your own
+  phone, pick your `.ttf` under *Settings → Appearance → Font* (it's copied into the launcher's private
+  storage and applied after a restart). The icons are the launcher's own iOS-style artwork.
 
 ## Build the APK
 
@@ -125,13 +133,15 @@ app/src/main/
 │  ├─ LauncherApp.kt
 │  ├─ core/                          Prefs, DeviceProfile (proportions from the iOS reference), AppRepository,
 │  │                                 IosIconPackManager, GlassEngine, BlurUtil, WallpaperFactory,
-│  │                                 SystemStateMonitor, WeatherRepository, LauncherNotificationService
+│  │                                 Background (shared thread pool), SwitcherSnapshots (App Switcher
+│  │                                 thumbnails), SystemStateMonitor, WeatherRepository, LauncherNotificationService
 │  ├─ ui/                            LiquidGlassView, StatusBarView, HomePagerView/Adapter, IconGridLayout,
 │  │                                 IconView, HomeScreenController (jiggle + drag + folders),
-│  │                                 GestureRootLayout, Glyphs, Control/Lock views, PinPadView, widgets/
+│  │                                 GestureRootLayout, Island, VolumeHudView, Glyphs, Control/Lock views,
+│  │                                 PinPadView, widgets/
 │  └─ overlay/                       ControlCenterOverlay, LockScreenOverlay, SpotlightOverlay,
 │                                    AppLibraryOverlay, FolderOverlay, AppSwitcherOverlay, ActionSheetOverlay
-└─ res/                              ic_ios_* vector icons, layouts, theme (Theme.NoTitleBar.Fullscreen)
+└─ res/                              ic_ios_* PNG icons, Inter fonts, layouts, theme (Theme.NoTitleBar.Fullscreen)
 ```
 
 ## Performance notes
@@ -143,3 +153,9 @@ app/src/main/
 * There's one wallpaper bitmap and one ¼-scale blurred copy. Each glass panel is a single shader
   draw, and icons are pre-masked once and cached at icon size.
 * Overlays are created only when first opened. System receivers are registered once per process.
+* All background work (icon masking, wallpaper blur, weather, calendar, contact search, wallpaper
+  thumbnails, App Switcher JPEGs) shares one pool of at most 2 threads (3 on 5+ core devices) in
+  `core/Background.kt`. Threads are daemon threads, are created on demand and exit after 20 s idle, so
+  an idle launcher holds none. Work that must stay in order uses `Background.serial()`, a queue
+  that borrows pool threads instead of owning one.
+* The App Switcher thumbnails are bounded by an LRU budget of 1/32 of the Java heap (3–12 MB).

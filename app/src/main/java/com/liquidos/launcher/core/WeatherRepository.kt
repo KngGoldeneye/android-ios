@@ -13,7 +13,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.Executors
 
 /**
  * Real weather with no API key: coarse last-known location → open-meteo.com.
@@ -24,7 +23,7 @@ object WeatherRepository {
         val condition: String get() = describe(code)
     }
 
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     var current: Weather? = null; private set

@@ -11,50 +11,53 @@
         android:id="@+id/settings_pages"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="58dp" />
+        android:layout_marginTop="88dp" />
 
     <LinearLayout
         android:id="@+id/settings_top"
         android:layout_width="match_parent"
-        android:layout_height="58dp"
-        android:background="#F2F2F2F7"
+        android:layout_height="88dp"
+        android:background="#FFF2F2F7"
         android:orientation="vertical">
 
         <com.liquidos.launcher.ui.StatusBarView
             android:id="@+id/settings_status"
             android:layout_width="match_parent"
-            android:layout_height="20dp"
+            android:layout_height="44dp"
             app:sbDarkContent="true" />
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="38dp">
+            android:layout_height="44dp">
 
             <TextView
                 android:id="@+id/settings_back"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:layout_gravity="start"
+                android:fontFamily="@font/inter_regular"
                 android:gravity="center_vertical"
-                android:paddingStart="8dp"
+                android:paddingStart="14dp"
                 android:paddingEnd="12dp"
                 android:textColor="@color/ios_blue"
-                android:textSize="15sp" />
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/settings_title"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:layout_gravity="center"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="@font/inter_medium"
                 android:gravity="center"
                 android:textColor="@color/ios_label"
-                android:textSize="15sp" />
+                android:textSize="17sp" />
         </FrameLayout>
 
         <View
+            android:id="@+id/settings_sep"
             android:layout_width="match_parent"
             android:layout_height="0.5dp"
+            android:alpha="0"
             android:background="@color/ios_separator" />
     </LinearLayout>
 

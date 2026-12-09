@@ -17,13 +17,51 @@ fun View.dp(v: Float): Float = context.dp(v)
 fun View.dpi(v: Float): Int = context.dpi(v)
 
 /** Bundled-free typography: Android's Roboto family, tuned with tabular figures to read like SF Pro. */
+/**
+ * Inter is bundled as the closest freely licensable match to Apple's SF Pro (which cannot be redistributed).
+ * [init] swaps the system fallbacks for the bundled weights at app start.
+ */
 object Fonts {
-    val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    val light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    val thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
-    val condensed: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+    var regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL); private set
+    var medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); private set
+    var bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD); private set
+    var light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); private set
+    var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); private set
+    var condensed: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); private set
+
+    /** Font file the user supplied (e.g. their own SF Pro); Apple's font can't be bundled, so Inter is the default. */
+    fun customFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, "custom_font.ttf")
+
+    fun init(ctx: android.content.Context) {
+        try {
+            val f = customFile(ctx)
+            fun custom(w: Int): Typeface? = if (!f.exists()) null else try {
+                Typeface.Builder(f).setWeight(w).setFontVariationSettings("'wght' $w").build()
+            } catch (_: Throwable) { null }
+            regular = custom(400) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_regular)
+            medium = custom(500) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_medium)
+            bold = custom(700) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_bold)
+            light = custom(300) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_light)
+            thin = custom(200) ?: ctx.resources.getFont(com.liquidos.launcher.R.font.inter_thin)
+            condensed = bold
+        } catch (_: Exception) { /* keep system fonts */ }
+    }
+}
+
+/** Which stream the volume HUD / Control Center slider drives: media while something plays, otherwise the ringer. */
+object VolumeControl {
+    fun stream(am: android.media.AudioManager): Int =
+        if (am.isMusicActive || am.getStreamMaxVolume(android.media.AudioManager.STREAM_RING) <= 0) android.media.AudioManager.STREAM_MUSIC
+        else android.media.AudioManager.STREAM_RING
+
+    fun level(am: android.media.AudioManager, stream: Int = stream(am)): Float =
+        am.getStreamVolume(stream) / am.getStreamMaxVolume(stream).coerceAtLeast(1).toFloat()
+
+    fun set(am: android.media.AudioManager, stream: Int, v: Float) {
+        val max = am.getStreamMaxVolume(stream)
+        try { am.setStreamVolume(stream, Math.round(v.coerceIn(0f, 1f) * max), 0) }
+        catch (_: SecurityException) { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v.coerceIn(0f, 1f) * am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
+    }
 }
 
 object Haptics {

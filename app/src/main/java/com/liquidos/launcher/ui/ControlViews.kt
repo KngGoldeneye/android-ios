@@ -20,6 +20,12 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     var active = false
         set(v) { field = v; invalidate() }
     var label: String? = null
+    /** iOS 27 style: a rounded-square tile with the glyph on an inner disc that fills when active. */
+    var innerDisc = false
+    /** Glyph size as a fraction of the button (lock-screen buttons use a bigger glyph). */
+    var glyphScale = 0.42f
+    /** A solid brand colour behind the glyph (iOS: red Calculator, blue Camera). */
+    var baseColor = 0
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -30,18 +36,28 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
+        if (baseColor != 0 && !active) {
+            p.color = baseColor
+            canvas.drawOval(0f, 0f, w, h, p)
+        }
+        if (innerDisc) {
+            p.color = if (active) onColor else 0x33FFFFFF
+            canvas.drawCircle(w / 2, h / 2, minOf(w, h) * 0.34f, p)
+            Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * 0.34f, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
+            return
+        }
         if (active) {
             p.color = onColor
             path.reset()
             if (circle) path.addOval(0f, 0f, w, h, Path.Direction.CW) else path.addRoundRect(RectF(0f, 0f, w, h), cornerRadius, cornerRadius, Path.Direction.CW)
             canvas.drawPath(path, p)
         }
-        Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * 0.42f, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
+        Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * glyphScale, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
     }
 }
 
 /** iOS vertical pill slider (brightness / volume): glass track with a white fill that rises. */
-class GlassSlider(context: Context, val glyph: Glyphs.G) : LiquidGlassView(context) {
+class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8E8E93.toInt()) : LiquidGlassView(context) {
     var value = 0.5f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     var onChange: ((Float, Boolean) -> Unit)? = null
@@ -66,7 +82,7 @@ class GlassSlider(context: Context, val glyph: Glyphs.G) : LiquidGlassView(conte
         canvas.drawRect(0f, h * (1f - value), w, h, p)
         canvas.restore()
         val gy = h - w * 0.5f
-        Glyphs.draw(canvas, glyph, w / 2, gy, w * 0.38f, if (value * h > h - gy + w * 0.2f) 0xFF8E8E93.toInt() else 0xFFFFFFFF.toInt())
+        Glyphs.draw(canvas, glyph, w / 2, gy, w * 0.38f, if (value * h > h - gy + w * 0.2f) accent else 0xFFFFFFFF.toInt())
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -245,5 +261,30 @@ class IosSlider(context: Context) : android.view.View(context) {
         value = (e.x - r) / (width - r * 2)
         onChange?.invoke(value)
         return true
+    }
+}
+
+
+/** Wide "Focus" tile: moon on an inner disc plus its label. */
+class FocusTile(context: Context) : LiquidGlassView(context) {
+    var active = false
+        set(v) { field = v; invalidate() }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+
+    init { glassStyle = STYLE_DARK; isClickable = true }
+
+    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); highlight = if (pressed) 0.6f else 0f; scaleX = if (pressed) 0.97f else 1f; scaleY = scaleX }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val h = height.toFloat()
+        val d = h * 0.34f
+        val cx = h * 0.5f
+        p.color = if (active) 0xFF5E5CE6.toInt() else 0x33FFFFFF
+        canvas.drawCircle(cx, h / 2, d, p)
+        Glyphs.draw(canvas, Glyphs.G.MOON, cx, h / 2, d * 1.1f, 0xFFFFFFFF.toInt())
+        tp.color = 0xFFFFFFFF.toInt(); tp.typeface = Fonts.medium; tp.textSize = h * 0.2f
+        canvas.drawText("Focus", cx + d + h * 0.12f, h / 2 + tp.textSize * 0.35f, tp)
     }
 }

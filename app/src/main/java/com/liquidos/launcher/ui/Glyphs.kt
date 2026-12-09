@@ -11,7 +11,7 @@ import android.graphics.RectF
  */
 object Glyphs {
     enum class G { AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, ROTATION_LOCK, BELL, CALCULATOR, CAMERA, TIMER, SUN, SPEAKER,
-        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY }
+        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR, HALF, ISLAND, DROP, LOCATION, PERSON, CALENDAR }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -158,6 +158,78 @@ object Glyphs {
                 path.addCircle(cx, cy, s * 0.36f, Path.Direction.CW)
                 val cut = Path().apply { addCircle(cx + s * 0.2f, cy - s * 0.16f, s * 0.3f, Path.Direction.CW) }
                 path.op(cut, Path.Op.DIFFERENCE); c.drawPath(path, p)
+            }
+            G.MIRROR -> {   // two overlapping rounded rectangles (rectangle.on.rectangle)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.08f, cy - s * 0.34f, cx + s * 0.4f, cy + s * 0.1f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                r.set(cx - s * 0.4f, cy - s * 0.1f, cx + s * 0.08f, cy + s * 0.34f)
+                p.style = Paint.Style.FILL; p.color = 0x33000000
+                c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                p.color = color; p.style = Paint.Style.STROKE; c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+            }
+            G.QR -> {       // viewfinder corners with three finder squares
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f
+                val k = s * 0.14f; val h = s * 0.42f
+                for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
+                    path.reset(); path.moveTo(cx + sx * h, cy + sy * (h - k)); path.lineTo(cx + sx * h, cy + sy * h); path.lineTo(cx + sx * (h - k), cy + sy * h)
+                    c.drawPath(path, p)
+                }
+                p.style = Paint.Style.FILL
+                val q = s * 0.1f
+                r.set(cx - s * 0.2f, cy - s * 0.2f, cx - s * 0.2f + q, cy - s * 0.2f + q); c.drawRect(r, p)
+                r.set(cx + s * 0.1f, cy - s * 0.2f, cx + s * 0.1f + q, cy - s * 0.2f + q); c.drawRect(r, p)
+                r.set(cx - s * 0.2f, cy + s * 0.1f, cx - s * 0.2f + q, cy + s * 0.1f + q); c.drawRect(r, p)
+                r.set(cx + s * 0.08f, cy + s * 0.08f, cx + s * 0.08f + q, cy + s * 0.08f + q); c.drawRect(r, p)
+            }
+            G.HALF -> {      // Appearance: circle, right half filled
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                c.drawCircle(cx, cy, s * 0.36f, p)
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.36f, cy - s * 0.36f, cx + s * 0.36f, cy + s * 0.36f); c.drawArc(r, -90f, 180f, true, p)
+            }
+            G.ISLAND -> {
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.42f, cy - s * 0.12f, cx + s * 0.42f, cy + s * 0.12f); c.drawRoundRect(r, s * 0.12f, s * 0.12f, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.7f
+                r.set(cx - s * 0.2f, cy - s * 0.3f, cx + s * 0.2f, cy + s * 0.3f); c.drawRoundRect(r, s * 0.14f, s * 0.14f, p)
+            }
+            G.DROP -> {      // Liquid Glass
+                p.style = Paint.Style.FILL
+                path.moveTo(cx, cy - s * 0.42f); path.cubicTo(cx + s * 0.1f, cy - s * 0.2f, cx + s * 0.34f, cy, cx + s * 0.34f, cy + s * 0.16f)
+                path.cubicTo(cx + s * 0.34f, cy + s * 0.36f, cx + s * 0.18f, cy + s * 0.44f, cx, cy + s * 0.44f)
+                path.cubicTo(cx - s * 0.18f, cy + s * 0.44f, cx - s * 0.34f, cy + s * 0.36f, cx - s * 0.34f, cy + s * 0.16f)
+                path.cubicTo(cx - s * 0.34f, cy, cx - s * 0.1f, cy - s * 0.2f, cx, cy - s * 0.42f); path.close()
+                c.drawPath(path, p)
+            }
+            G.LOCATION -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(cx + s * 0.4f, cy - s * 0.4f); path.lineTo(cx - s * 0.36f, cy - s * 0.06f); path.lineTo(cx - s * 0.04f, cy + s * 0.06f)
+                path.lineTo(cx + s * 0.08f, cy + s * 0.38f); path.close()
+                c.drawPath(path, p)
+            }
+            G.PERSON -> {
+                p.style = Paint.Style.FILL
+                c.drawCircle(cx, cy - s * 0.16f, s * 0.17f, p)
+                r.set(cx - s * 0.32f, cy + s * 0.06f, cx + s * 0.32f, cy + s * 0.46f); c.drawRoundRect(r, s * 0.3f, s * 0.3f, p)
+            }
+            G.CALENDAR -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.36f, cy - s * 0.3f, cx + s * 0.36f, cy + s * 0.4f); c.drawRoundRect(r, s * 0.1f, s * 0.1f, p)
+                c.drawLine(cx - s * 0.36f, cy - s * 0.1f, cx + s * 0.36f, cy - s * 0.1f, p)
+                c.drawLine(cx - s * 0.18f, cy - s * 0.4f, cx - s * 0.18f, cy - s * 0.2f, p); c.drawLine(cx + s * 0.18f, cy - s * 0.4f, cx + s * 0.18f, cy - s * 0.2f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy + s * 0.14f, s * 0.07f, p)
+            }
+            G.POWER -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.3f, cy - s * 0.26f, cx + s * 0.3f, cy + s * 0.34f); c.drawArc(r, -60f, 300f, false, p)
+                c.drawLine(cx, cy - s * 0.4f, cx, cy - s * 0.04f, p)
+            }
+            G.HEADPHONES -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.36f, cy - s * 0.36f, cx + s * 0.36f, cy + s * 0.36f); c.drawArc(r, 180f, 180f, false, p)
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.42f, cy - s * 0.04f, cx - s * 0.2f, cy + s * 0.34f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                r.set(cx + s * 0.2f, cy - s * 0.04f, cx + s * 0.42f, cy + s * 0.34f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
             }
             G.GEAR -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.14f

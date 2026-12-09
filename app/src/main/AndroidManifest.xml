@@ -78,6 +78,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets the Lock Screen button really lock the phone (DevicePolicyManager.lockNow). -->
+        <receiver
+            android:name=".core.LockAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Notification Center + Now Playing (needs "Notification access"). -->
         <service
             android:name=".core.LauncherNotificationService"

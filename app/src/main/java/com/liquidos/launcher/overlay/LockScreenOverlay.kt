@@ -71,6 +71,13 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     init {
+        // Opaque, full-screen, above the home layer: nothing from the Home Screen can bleed through.
+        setBackgroundColor(0xFF10131C.toInt())
+        elevation = 32f * context.resources.displayMetrics.density
+        translationZ = 32f * context.resources.displayMetrics.density
+        hint.gravity = Gravity.CENTER
+        padlock.visibility = View.GONE
+        torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
         addView(wallpaper, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         listOf(status, padlock, clock, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
@@ -96,7 +103,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }).attachToRecyclerView(list)
 
         emptyHint.setTextColor(0xB3FFFFFF.toInt()); emptyHint.textSize = 11f; emptyHint.gravity = Gravity.CENTER
-        hint.setTextColor(0xCCFFFFFF.toInt()); hint.textSize = 10f; hint.gravity = Gravity.CENTER; hint.typeface = Fonts.medium
+        hint.setTextColor(0xCCFFFFFF.toInt()); hint.textSize = 10f; hint.typeface = Fonts.medium
         torch.setOnClickListener { toggleTorch() }
         camera.setOnClickListener { openCamera() }
     }
@@ -104,31 +111,40 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         val pr = host.profile
+        val d = context.resources.displayMetrics.density
+        fun dp(v: Float) = (v * d).toInt()
         fun lp(v: View, l: Int, t: Int, ww: Int, hh: Int) {
             (v.layoutParams as LayoutParams).apply { leftMargin = l; topMargin = t; width = ww; height = hh; gravity = Gravity.TOP or Gravity.START }
             v.requestLayout()
         }
+        // TOP: status bar → date + huge glass clock (no padlock: Face ID plays in the island)
         lp(status, 0, 0, w, pr.statusBarH)
-        val lockS = (w * 0.05f).toInt()
-        lp(padlock, (w - lockS) / 2, (pr.statusBarH * 1.05f).toInt(), lockS, lockS)
-        val clockTop = (pr.statusBarH * 1.6f).toInt() + lockS
-        val clockH = (w * 0.42f).toInt()
+        lp(padlock, 0, 0, 1, 1)
+        val clockTop = pr.statusBarH + dp(2f)
+        val clockH = clock.desiredHeight(w)
         lp(clock, 0, clockTop, w, clockH)
-        val wTop = clockTop + clockH + (w * 0.03f).toInt()
-        val wH = (w * 0.15f).toInt()
-        lp(widgets, 0, wTop, w, wH)
-        val btn = (w * 0.13f).toInt()
-        val bottomBtnTop = h - btn - (w * 0.1f).toInt()
-        val listTop = wTop + wH + (w * 0.05f).toInt()
-        val margin = (w * 0.035f).toInt()
-        lp(list, margin, listTop, w - margin * 2, bottomBtnTop - listTop - (w * 0.03f).toInt())
-        lp(emptyHint, 0, listTop + (w * 0.12f).toInt(), w, (w * 0.08f).toInt())
-        lp(torch, (w * 0.12f).toInt(), bottomBtnTop, btn, btn)
-        lp(camera, w - (w * 0.12f).toInt() - btn, bottomBtnTop, btn, btn)
-        lp(hint, 0, h - (w * 0.13f).toInt(), w, (w * 0.06f).toInt())
+        // BELOW CLOCK: compact single-row glass widget strip
+        val wTop = clockTop + clockH + dp(12f)
+        val wH = dp(44f)
+        val wW = minOf(w - dp(32f), dp(220f))
+        lp(widgets, (w - wW) / 2, wTop, wW, wH)
+        // BOTTOM: flashlight 40dp left, camera 40dp right, hint between, home indicator pinned
+        val btn = maxOf(dp(46f), (w * 0.135f).toInt())
+        val side = (w * 0.075f).toInt()
+        val bottomBtnTop = h - pr.homeIndicatorZone - btn - dp(10f)
+        lp(torch, side, bottomBtnTop, btn, btn)
+        lp(camera, w - side - btn, bottomBtnTop, btn, btn)
+        val hintW = w - 2 * (side + btn + dp(8f))
+        lp(hint, side + btn + dp(8f), bottomBtnTop, hintW, btn)
+        // MIDDLE: empty wallpaper, or notification cards between widgets and buttons
+        val listTop = wTop + wH + dp(12f)
+        val listH = (bottomBtnTop - dp(12f) - listTop).coerceAtLeast(0)
+        val margin = dp(12f)
+        lp(list, margin, listTop, w - margin * 2, listH)
+        lp(emptyHint, 0, listTop + dp(8f), w, dp(24f))
         lp(indicator, 0, h - pr.homeIndicatorZone, w, pr.homeIndicatorZone)
         indicator.pillWidth = pr.homeIndicatorW.toFloat(); indicator.pillHeight = pr.homeIndicatorH.toFloat(); indicator.bottomGap = pr.homeIndicatorBottom.toFloat()
-        (faceId.layoutParams as LayoutParams).height = (w * 0.4f).toInt()
+        (faceId.layoutParams as LayoutParams).height = (pr.statusBarH + w * 0.2f).toInt()
         faceId.requestLayout()
     }
 
@@ -146,7 +162,10 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         // slides down from the top edge like iOS
         val c = p.coerceIn(0f, 1f)
         translationY = -(1f - c) * (if (height > 0) height else host.profile.screenH)
-        content.alpha = 0.4f + 0.6f * c
+        // content stays fully opaque while locked; on unlock it gently scales/fades as the cover slides up
+        content.alpha = if (c >= 1f) 1f else 0.5f + 0.5f * c
+        val sc = 0.96f + 0.04f * c
+        content.scaleX = sc; content.scaleY = sc
     }
 
     override fun onWillOpen() {
@@ -166,8 +185,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private fun updateEmpty() {
         emptyHint.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
-        emptyHint.text = if (LauncherNotificationService.isEnabled(context)) "No Older Notifications"
-        else "Allow Notification access in Settings to see notifications"
+        emptyHint.text = if (LauncherNotificationService.isEnabled(context)) "No Older Notifications" else ""
     }
 
     override fun canStartDismiss(x: Float, y: Float): Boolean {
@@ -177,24 +195,32 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     /** Intercept the release of the dismiss drag: when locked, unlock instead of just closing. */
-    override fun onWillClose() {
-        if (!locked) return
-        locked = false
+    private var unlocking = false
+
+    /**
+     * Swiping the locked cover up must NOT reveal the Home Screen: it springs back to fully covering the screen,
+     * Android's authentication runs over it, and only after success (and the Face ID animation) does it slide away.
+     */
+    override fun onCloseRequested(): Boolean {
+        if (!locked) return false
+        if (unlocking) { open(); return true }
+        unlocking = true
+        open()
+        faceId.startScan()                       // scan starts the instant the swipe is released
         host.requestUnlock { ok ->
-            if (ok) {
-                padlock.open = true; padlock.invalidate()
-                Haptics.confirm(this)
-            } else {
-                // keyguard refused/cancelled: put the lock screen back
-                locked = true; openImmediately()
-            }
+            unlocking = false
+            if (ok) locked = false
+            if (ok) Haptics.confirm(this)
+            faceId.finish(ok) { if (ok && !locked) close() }   // check → collapse → then slide the cover away
         }
+        return true
     }
 
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */
     fun playFaceId(success: Boolean) {
+        if (faceId.scanning) return              // the swipe-release scan already owns the animation
         faceId.playUnlock(success) {}
-        if (success) { padlock.open = true; padlock.invalidate(); hint.text = "Swipe up to open" }
+        if (success) postDelayed({ padlock.open = true; padlock.invalidate() }, 1000)
     }
 
     private fun toggleTorch() {

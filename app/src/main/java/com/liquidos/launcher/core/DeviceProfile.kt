@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  * iOS reference (393 pt wide). This keeps the 480x854 FWVGA layout identical in proportion
  * whatever density the OEM picked (hdpi 1.5 or xhdpi 2.0 are both common on 3.0" phones).
  */
-class DeviceProfile(ctx: Context, val cols: Int, val rows: Int) {
+class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
     val screenW: Int
     val screenH: Int
     val density: Float
@@ -28,7 +28,8 @@ class DeviceProfile(ctx: Context, val cols: Int, val rows: Int) {
     private fun w(f: Float) = (screenW * f).roundToInt()
 
     // Reference ratios (pt / 393)
-    val statusBarH = w(0.0640f)              // 25pt
+    /** 36pt, or taller when the camera hole needs it, so the clock/indicators flank the island on any phone. */
+    val statusBarH = maxOf(w(0.0917f), if (com.liquidos.launcher.ui.Island.cutout != null) com.liquidos.launcher.ui.Island.rect(screenW.toFloat()).bottom.toInt() + w(0.016f) else 0)
     val sidePadding = w(0.068f)               // 27pt grid inset
     val dockSideMargin = w(0.033f)            // 13pt
     val dockBottomMargin = w(0.034f)          // dock floats above the home indicator
@@ -49,9 +50,22 @@ class DeviceProfile(ctx: Context, val cols: Int, val rows: Int) {
     val cellW: Int = (screenW - sidePadding * 2) / cols
     val gridTop: Int = statusBarH + w(0.03f)
     val gridBottom: Int = screenH - homeIndicatorZone - dockBottomMargin - dockH - pageDotsH
-    val cellH: Int = min((gridBottom - gridTop) / rows, (iconSize * 1.95f).roundToInt())
+    /** Taller phones get more rows instead of a big empty gap above the dock. */
+    val rows: Int = autoRows(screenW, screenH, cols, statusBarH).coerceAtLeast(rowsHint.coerceAtMost(4))
+    val cellH: Int = min((gridBottom - gridTop) / rows, (iconSize * 2.2f).roundToInt())
     val iconCorner = iconSize * 0.225f
 
     val folderPanelCorner = w(0.1f).toFloat()
     val glassCorner = w(0.06f).toFloat()
+
+    companion object {
+        /** Number of icon rows that fit the screen (4 on a 480x854, 5-6 on tall 20:9 phones). */
+        fun autoRows(screenW: Int, screenH: Int, cols: Int, statusBarH: Int): Int {
+            fun w(f: Float) = (screenW * f).roundToInt()
+            val icon = if (cols >= 4) w(0.155f) else w(0.19f)
+            val dockH = w(0.155f) + w(0.09f)
+            val avail = screenH - (statusBarH + w(0.03f)) - w(0.075f) - w(0.034f) - dockH - w(0.052f)
+            return (avail / (icon * 2.05f)).roundToInt().coerceIn(4, 6)
+        }
+    }
 }

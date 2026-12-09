@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import com.liquidos.launcher.R
+import com.liquidos.launcher.ui.Fonts
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -75,7 +76,16 @@ object IosIconPackManager {
             "com.android.filemanager" to files,
             "com.google.android.apps.maps" to maps, "com.google.android.apps.mapslite" to maps,
             "com.google.android.keep" to notes, "com.android.notes" to notes,
-            "com.google.android.apps.tasks" to reminders
+            "com.google.android.apps.tasks" to reminders,
+            "com.google.android.apps.tachyon" to Replacement(R.drawable.ic_ios_facetime, "FaceTime"),
+            "com.google.android.videos" to Replacement(R.drawable.ic_ios_tv, "TV"),
+            "com.google.android.apps.podcasts" to Replacement(R.drawable.ic_ios_podcasts, "Podcasts"),
+            "com.android.soundrecorder" to Replacement(R.drawable.ic_ios_voice_memos, "Voice Memos"),
+            "com.google.android.apps.recorder" to Replacement(R.drawable.ic_ios_voice_memos, "Voice Memos"),
+            "com.google.android.apps.magazines" to Replacement(R.drawable.ic_ios_news, "News"),
+            "com.google.android.apps.books" to Replacement(R.drawable.ic_ios_books, "Books"),
+            "com.google.android.apps.walletnfcrel" to Replacement(R.drawable.ic_ios_passwords, "Wallet"),
+            "com.google.android.apps.chromecast.app" to Replacement(R.drawable.ic_ios_home, "Home")
         )
     }
 
@@ -206,27 +216,27 @@ object IosIconPackManager {
             val sx = Math.sin(a).toFloat(); val cy = -Math.cos(a).toFloat()
             c.drawLine(cx - sx * size * tail, cx - cy * size * tail, cx + sx * size * len, cx + cy * size * len, p)
         }
-        hand(h, 0.2f, 0.035f, 0xFF1C1C1E.toInt())
-        hand(m * 6f, 0.31f, 0.025f, 0xFF1C1C1E.toInt())
-        hand(now.get(Calendar.SECOND) * 6f, 0.34f, 0.011f, 0xFFFF6A00.toInt(), 0.07f)
+        hand(h, 0.25f, 0.04f, 0xFF1C1C1E.toInt())
+        hand(m * 6f, 0.37f, 0.03f, 0xFF1C1C1E.toInt())
+        hand(now.get(Calendar.SECOND) * 6f, 0.40f, 0.013f, 0xFFFF6A00.toInt(), 0.09f)
         p.clearShadowLayer(); p.color = 0xFFFF6A00.toInt(); c.drawCircle(cx, cx, size * 0.028f, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cx, size * 0.011f, p)
     }
 
-    /** Live calendar face: red weekday + big date numeral. */
+    /** Live calendar face over the blank-body artwork: white weekday on the red header + big date numeral. */
     private fun drawCalendarFace(c: Canvas, size: Int) {
         val now = Calendar.getInstance()
         val day = SimpleDateFormat("EEE", Locale.getDefault()).format(now.time).uppercase(Locale.getDefault())
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         p.textAlign = Paint.Align.CENTER
-        p.color = 0xFFFF3B30.toInt()
-        p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        p.textSize = size * 0.17f
-        c.drawText(day, size / 2f, size * 0.29f, p)
+        p.color = 0xFFFFFFFF.toInt()
+        p.typeface = Fonts.medium
+        p.textSize = size * 0.105f
+        c.drawText(day, size / 2f, size * 0.178f, p)
         p.color = 0xFF1C1C1E.toInt()
-        p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        p.textSize = size * 0.56f
-        c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.79f, p)
+        p.typeface = Fonts.light
+        p.textSize = size * 0.5f
+        c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.8f, p)
     }
 
     /** Applies the squircle mask plus the subtle Liquid Glass specular rim. */

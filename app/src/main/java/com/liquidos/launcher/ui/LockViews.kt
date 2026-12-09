@@ -19,61 +19,69 @@ import com.liquidos.launcher.core.WeatherRepository
 import java.util.Calendar
 import java.util.Locale
 
-/** The iOS 27 lock-screen clock: tall numerals made of Liquid Glass (refracted wallpaper + specular rim). */
-class GlassClockView(context: Context) : View(context), GlassSampler, SystemStateMonitor.Listener {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+/**
+ * iOS 27 lock-screen date + clock: a small date line above huge, tall Liquid Glass numerals that span almost the
+ * whole width (translucent white fill, soft rim and shadow).
+ */
+class GlassClockView(context: Context) : View(context), SystemStateMonitor.Listener {
     private val date = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    private val m = Matrix()
-    private val loc = IntArray(2)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
+    private val stretch = 1.6f
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SystemStateMonitor.add(this) }
     override fun onDetachedFromWindow() { SystemStateMonitor.remove(this); super.onDetachedFromWindow() }
     override fun onSystemStateChanged() = invalidate()
 
-    override fun onDraw(c: Canvas) {
+    private fun timeText(): String {
         cal.timeInMillis = System.currentTimeMillis()
-        val w = width.toFloat(); val h = height.toFloat()
-        // date line (above the clock, like iOS)
-        date.color = 0xF2FFFFFF.toInt(); date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
-        date.textSize = h * 0.11f
-        date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
-        c.drawText(DateFormat.format("EEE d MMMM", cal).toString(), w / 2, h * 0.13f, date)
+        return DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
+    }
 
-        val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
-        val size = h * 0.62f
-        listOf(fill, tint, rim).forEach { it.textSize = size; it.typeface = Fonts.medium; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
-        rim.strokeWidth = maxOf(1f, dp(1.1f))
-        val baseline = h * 0.86f
-        val stretch = 1.22f
-        c.save()
-        c.scale(1f, stretch, w / 2, baseline)
-        // glass body: the sharp wallpaper, offset (refraction) and brightened
-        GlassEngine.wallpaper?.takeIf { !it.isRecycled }?.let { wp ->
-            getLocationOnScreen(loc)
-            val sh = BitmapShader(wp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            m.setTranslate(-loc[0].toFloat() - dp(6f), -loc[1].toFloat() - dp(10f))
-            m.postScale(1f, 1f / stretch, 0f, baseline)
-            sh.setLocalMatrix(m)
-            fill.shader = sh
-            c.drawText(time, w / 2, baseline, fill)
-        }
-        tint.shader = android.graphics.LinearGradient(0f, baseline - size, 0f, baseline, 0x80FFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
-        c.drawText(time, w / 2, baseline, tint)
-        rim.shader = android.graphics.LinearGradient(0f, baseline - size, 0f, baseline, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
-        c.drawText(time, w / 2, baseline, rim)
+    /** Text size that makes the current time span ~88% of [w]. */
+    private fun clockSize(w: Float): Float {
+        fill.typeface = Fonts.regular; fill.textSize = 100f; fill.letterSpacing = -0.02f
+        return 100f * (w * 0.88f) / fill.measureText(timeText()).coerceAtLeast(1f)
+    }
+
+    /** Height this view needs (px) for a screen [w] px wide. */
+    fun desiredHeight(w: Int): Int {
+        val ds = w * 0.043f
+        return (ds * 1.5f + clockSize(w.toFloat()) * 0.73f * stretch + w * 0.05f).toInt()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val ds = w * 0.043f
+        date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.regular; date.textAlign = Paint.Align.CENTER
+        date.textSize = ds; date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
+        val dateBase = ds * 1.05f
+        c.drawText(DateFormat.format("EEE MMM d", Calendar.getInstance()).toString(), w / 2, dateBase, date)
+
+        val size = clockSize(w)
+        val text = timeText()
+        val capH = size * 0.73f
+        val base = dateBase + ds * 0.5f + capH * stretch
+        listOf(fill, rim).forEach { it.typeface = Fonts.regular; it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
+        fill.style = Paint.Style.FILL
+        fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF5FFFFFF.toInt(), 0x8CFFFFFF.toInt(), Shader.TileMode.CLAMP)
+        fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f))
+        rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
+        c.save(); c.scale(1f, stretch, w / 2, base)
+        c.drawText(text, w / 2, base, fill)
+        fill.clearShadowLayer()
+        c.drawText(text, w / 2, base, rim)
         c.restore()
     }
 }
 
-/** Three compact circular glass widgets: battery ring, temperature, date. */
+/** One compact glass capsule strip: Weather temperature (left) and Calendar summary (right). */
 class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemStateMonitor.Listener {
     private val glass = GlassPainter(this)
     private val path = Path()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rect = RectF()
     private val wl: () -> Unit = { invalidate() }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SystemStateMonitor.add(this); WeatherRepository.add(wl) }
@@ -81,49 +89,39 @@ class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemState
     override fun onSystemStateChanged() = invalidate()
 
     override fun onDraw(c: Canvas) {
-        val d = height * 0.9f
-        val gap = d * 0.28f
-        var x = width / 2f - d * 1.5f - gap
-        val cy = height / 2f
-        for (i in 0..2) {
-            path.reset(); path.addCircle(x + d / 2, cy, d / 2, Path.Direction.CW)
-            glass.draw(c, path, height.toFloat())
-            val cx = x + d / 2
-            p.textAlign = Paint.Align.CENTER; p.color = 0xFFFFFFFF.toInt(); p.style = Paint.Style.FILL
-            when (i) {
-                0 -> {
-                    val s = SystemStateMonitor
-                    p.style = Paint.Style.STROKE; p.strokeWidth = d * 0.08f; p.strokeCap = Paint.Cap.ROUND
-                    p.color = 0x40FFFFFF; c.drawCircle(cx, cy, d * 0.34f, p)
-                    p.color = if (s.charging) 0xFF30D158.toInt() else 0xFFFFFFFF.toInt()
-                    rect.set(cx - d * 0.34f, cy - d * 0.34f, cx + d * 0.34f, cy + d * 0.34f)
-                    c.drawArc(rect, -90f, 3.6f * s.batteryLevel, false, p)
-                    p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt(); p.textSize = d * 0.26f; p.typeface = Fonts.medium
-                    c.drawText("${s.batteryLevel}", cx, cy + d * 0.09f, p)
-                }
-                1 -> {
-                    val wx = WeatherRepository.current
-                    p.textSize = d * 0.32f; p.typeface = Fonts.medium
-                    c.drawText(wx?.let { "${it.temp}°" } ?: "--°", cx, cy + d * 0.05f, p)
-                    p.textSize = d * 0.15f; p.typeface = Fonts.regular; p.color = 0xCCFFFFFF.toInt()
-                    c.drawText(wx?.let { "${it.high}° ${it.low}°" } ?: "", cx, cy + d * 0.28f, p)
-                }
-                2 -> {
-                    val cal = Calendar.getInstance()
-                    p.textSize = d * 0.15f; p.typeface = Fonts.bold; p.color = 0xFFFFFFFF.toInt()
-                    c.drawText(DateFormat.format("EEE", cal).toString().uppercase(Locale.getDefault()), cx, cy - d * 0.08f, p)
-                    p.textSize = d * 0.34f; p.typeface = Fonts.medium
-                    c.drawText(cal.get(Calendar.DAY_OF_MONTH).toString(), cx, cy + d * 0.25f, p)
-                }
-            }
-            x += d + gap
-        }
+        val w = width.toFloat(); val h = height.toFloat()
+        path.reset(); path.addRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, Path.Direction.CW)
+        glass.draw(c, path, h)
+        p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt(); p.textAlign = Paint.Align.CENTER
+        val wx = WeatherRepository.current
+        val cx1 = w * 0.27f; val cx2 = w * 0.73f
+        p.textSize = h * 0.38f; p.typeface = Fonts.medium
+        c.drawText(wx?.let { "${it.temp}°" } ?: "--°", cx1, h * 0.52f, p)
+        p.textSize = h * 0.22f; p.typeface = Fonts.regular; p.alpha = 200
+        c.drawText(wx?.let { "H${it.high}° L${it.low}°" } ?: "Weather", cx1, h * 0.80f, p)
+        val cal = Calendar.getInstance()
+        p.alpha = 255; p.typeface = Fonts.bold; p.textSize = h * 0.22f; p.color = 0xFFFF453A.toInt()
+        c.drawText(DateFormat.format("EEE", cal).toString().uppercase(Locale.getDefault()), cx2, h * 0.36f, p)
+        p.color = 0xFFFFFFFF.toInt(); p.typeface = Fonts.medium; p.textSize = h * 0.40f
+        c.drawText(cal.get(Calendar.DAY_OF_MONTH).toString(), cx2, h * 0.78f, p)
+        p.color = 0x33FFFFFF; c.drawRect(w / 2 - 0.5f, h * 0.22f, w / 2 + 0.5f, h * 0.78f, p)
+    }
+}
+
+/** Static Dynamic Island: the black pill between the status-bar ears. Draws nothing else and never takes touches. */
+class IslandView(context: Context) : View(context) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+    private val rect = RectF()
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        Island.rect(w, rect)
+        c.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, p)
     }
 }
 
 /**
- * Face ID pill: a black capsule at the top edge that expands into a rounded square, scans with the
- * face glyph, then morphs into an animated green checkmark and collapses back.
+ * Face ID island: the resting black pill (same geometry as [IslandView]) expands, scans with the face
+ * glyph, morphs into an animated green checkmark and collapses back.
  */
 class FaceIdPillView(context: Context) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -132,31 +130,69 @@ class FaceIdPillView(context: Context) : View(context) {
     private val face = Path()
     private val check = Path()
     private val partial = Path()
-    private var expand = 0f      // 0 pill … 1 square
+    private val trimmed = Path()
+    private var expand = 0f      // 0 pill … 1 expanded
     private var scan = 0f        // face glyph pulse
     private var success = 0f     // 0 face … 1 check drawn
     private var failed = false
     private var anim: ValueAnimator? = null
     private val ease = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
-    init { alpha = 0f }
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var scanLoop: ValueAnimator? = null
+    private var scanStart = 0L
+    /** True between [startScan] and [finish]. */
+    var scanning = false; private set
+
+    private fun animate(from: Float, to: Float, ms: Long, ip: android.view.animation.Interpolator? = null, step: (Float) -> Unit, done: (() -> Unit)? = null) {
+        ValueAnimator.ofFloat(from, to).apply {
+            duration = ms; if (ip != null) interpolator = ip
+            addUpdateListener { step(it.animatedValue as Float); invalidate() }
+            if (done != null) addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { done() } })
+            start()
+        }
+    }
+
+    /** Island opens and the Face ID glyph pulses until [finish] is called (play this the moment the swipe is released). */
+    fun startScan() {
+        anim?.cancel(); scanLoop?.cancel(); handler.removeCallbacksAndMessages(null)
+        scanning = true; failed = false; success = 0f; scanStart = System.currentTimeMillis()
+        animate(expand, 1f, 420, android.view.animation.OvershootInterpolator(0.9f), { expand = it })
+        scanLoop = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900; repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { scan = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    /** Result arrived: glyph becomes a green check (or a red face), then the island collapses and [end] runs. */
+    fun finish(succeeded: Boolean, end: () -> Unit) {
+        if (!scanning) { end(); return }
+        val wait = (800 - (System.currentTimeMillis() - scanStart)).coerceAtLeast(0)
+        handler.postDelayed({
+            scanning = false; scanLoop?.cancel(); failed = !succeeded
+            animate(0f, 1f, 280, null, { success = it }) {
+                handler.postDelayed({
+                    animate(1f, 0f, 260, ease, { expand = it }) { success = 0f; failed = false; invalidate(); end() }
+                }, if (succeeded) 520 else 700)
+            }
+        }, wait)
+    }
 
     fun playUnlock(succeeded: Boolean, end: () -> Unit) {
         anim?.cancel()
         failed = !succeeded
-        alpha = 1f
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1250
+            duration = 1450
             addUpdateListener {
                 val t = it.animatedValue as Float
-                expand = when { t < 0.22f -> ease.getInterpolation(t / 0.22f); t < 0.8f -> 1f; else -> 1f - ease.getInterpolation((t - 0.8f) / 0.2f) }
+                expand = when { t < 0.2f -> ease.getInterpolation(t / 0.2f); t < 0.8f -> 1f; else -> 1f - ease.getInterpolation((t - 0.8f) / 0.2f) }
                 scan = ((t - 0.1f) / 0.35f).coerceIn(0f, 1f)
-                success = ((t - 0.42f) / 0.25f).coerceIn(0f, 1f)
-                alpha = if (t > 0.92f) 1f - (t - 0.92f) / 0.08f else 1f
+                success = ((t - 0.45f) / 0.25f).coerceIn(0f, 1f)
                 invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { alpha = 0f; end() }
+                override fun onAnimationEnd(a: android.animation.Animator) { expand = 0f; success = 0f; invalidate(); end() }
             })
             start()
         }
@@ -164,32 +200,46 @@ class FaceIdPillView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
-        val pillW = w * 0.30f; val pillH = w * 0.075f
-        val sq = w * 0.30f
-        val cw = pillW + (sq - pillW) * expand
-        val ch = pillH + (sq - pillH) * expand
-        val top = w * 0.025f
-        rect.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch)
-        val r = pillH / 2 + (sq * 0.28f - pillH / 2) * expand
+        val base = Island.rect(w, rect)
+        val bl = base.left; val br = base.right; val bt = base.top; val bb = base.bottom; val mid = base.centerX()
+        // iOS grows the island DOWNWARD so the Face ID glyph sits below the camera hole, never over it
+        val extra = w * 0.13f
+        val expW = maxOf(br - bl, w * 0.34f)
+        val cw = (br - bl) + (expW - (br - bl)) * expand
+        val ch = (bb - bt) + extra * expand
+        rect.set(mid - cw / 2, bt, mid + cw / 2, bt + ch)
+        val r = minOf(ch / 2, w * 0.06f + (bb - bt) * 0.2f * (1f - expand))
         p.color = 0xFF000000.toInt()
         c.drawRoundRect(rect, r, r, p)
-        if (expand < 0.6f) return
-        val gs = sq * 0.46f
-        val cx = rect.centerX(); val cy = rect.centerY()
-        stroke.strokeWidth = gs * 0.075f
-        if (success <= 0f || failed) {
+        if (expand < 0.55f) return
+        val gs = extra * 0.62f
+        val cx = mid; val cy = bb + extra * 0.5f + (bt + ch - bb - extra) * 0.5f
+        val drawOn = ((expand - 0.55f) / 0.45f).coerceIn(0f, 1f)          // glyph strokes draw themselves in
+        // face glyph (cross-fades into the check on success; turns red on failure)
+        val faceAlpha = if (failed) 1f else (1f - success * 2f).coerceIn(0f, 1f)
+        if (faceAlpha > 0f && drawOn > 0f) {
             buildFace(cx, cy, gs)
-            stroke.color = if (failed && success > 0f) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
-            stroke.alpha = (180 + 75 * kotlin.math.sin(scan * Math.PI * 2).toFloat()).toInt().coerceIn(0, 255)
-            c.drawPath(face, stroke)
-        } else {
+            trimmed.reset()
+            val pm = PathMeasure(face, false)
+            do { val len = pm.length; pm.getSegment(0f, len * drawOn, trimmed, true) } while (pm.nextContour())
+            stroke.strokeWidth = gs * 0.075f
+            stroke.color = if (failed) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
+            stroke.alpha = (faceAlpha * (190 + 65 * kotlin.math.sin(scan * Math.PI * 2).toFloat())).toInt().coerceIn(0, 255)
+            c.save(); val sc = 1f - 0.18f * success; c.scale(sc, sc, cx, cy)
+            c.drawPath(trimmed, stroke); c.restore()
+        }
+        if (!failed && success > 0.5f) {
+            val t = (success - 0.5f) * 2f
             check.reset()
             check.moveTo(cx - gs * 0.38f, cy + gs * 0.02f); check.lineTo(cx - gs * 0.1f, cy + gs * 0.3f); check.lineTo(cx + gs * 0.4f, cy - gs * 0.28f)
             val pm = PathMeasure(check, false)
-            partial.reset(); pm.getSegment(0f, pm.length * success, partial, true)
+            partial.reset(); pm.getSegment(0f, pm.length * t, partial, true)
             stroke.color = 0xFF30D158.toInt(); stroke.alpha = 255
             stroke.strokeWidth = gs * 0.11f
-            c.drawPath(partial, stroke)
+            stroke.setShadowLayer(gs * 0.25f, 0f, 0f, 0x8030D158.toInt())
+            val pop = 1f + 0.12f * kotlin.math.sin(t * Math.PI).toFloat()
+            c.save(); c.scale(pop, pop, cx, cy); c.drawPath(partial, stroke); c.restore()
+            stroke.clearShadowLayer()
         }
     }
 

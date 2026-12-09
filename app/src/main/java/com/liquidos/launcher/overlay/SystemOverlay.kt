@@ -91,8 +91,12 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
         postDelayed({ if (targetOpen) onOpened() }, 220)
     }
 
+    /** Return true to veto a close request (the overlay keeps itself open and handles it). */
+    open fun onCloseRequested(): Boolean = false
+
     fun close(velocity: Float = 0f) {
         if (!targetOpen && progress == 0f) return
+        if (onCloseRequested()) return
         targetOpen = false
         onWillClose()
         spring.setSpring(SpringForce(0f).setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(stiffness))

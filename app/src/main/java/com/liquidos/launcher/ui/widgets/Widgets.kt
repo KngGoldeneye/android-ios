@@ -28,7 +28,6 @@ import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.dp
 import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.Executors
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -37,7 +36,7 @@ import kotlin.math.sin
 object CalendarRepository {
     data class Event(val title: String, val begin: Long, val allDay: Boolean)
     var next: Event? = null; private set
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private var lastQuery = 0L
 
@@ -135,6 +134,11 @@ abstract class BaseWidget(ctx: Context) : LiquidGlassView(ctx), SystemStateMonit
     protected fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, tf: android.graphics.Typeface, color: Int = Color.WHITE,
                        align: Paint.Align = Paint.Align.LEFT, maxW: Float = 0f) {
         tp.textSize = size; tp.typeface = tf; tp.color = color; tp.textAlign = align
+        // shrink to fit (down to 62%) before resorting to an ellipsis, so text adapts to any screen shape
+        if (maxW > 0) {
+            val need = tp.measureText(s)
+            if (need > maxW) tp.textSize = maxOf(size * 0.62f, size * maxW / need)
+        }
         val t = if (maxW > 0) TextUtils.ellipsize(s, tp, maxW, TextUtils.TruncateAt.END).toString() else s
         c.drawText(t, x, y, tp)
     }
@@ -311,7 +315,8 @@ class DashboardWidget(ctx: Context) : BaseWidget(ctx) {
     override fun onTap() { actions?.openClock() }
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
-        val w = width.toFloat(); val h = height.toFloat(); val pad = h * 0.1f
+        val w = width.toFloat(); val h = minOf(height.toFloat(), w * 0.62f); val pad = h * 0.1f
+        c.save(); c.translate(0f, (height - h) / 2f)
         val split = w * 0.54f
         // left: time + date + up next
         cal.timeInMillis = System.currentTimeMillis()
@@ -338,5 +343,6 @@ class DashboardWidget(ctx: Context) : BaseWidget(ctx) {
         val s = SystemStateMonitor
         text(c, "${s.batteryLevel}%", rx + r * 2 + h * 0.08f, h - pad - r * 0.75f, h * 0.15f, Fonts.medium, maxW = w - rx - r * 2 - pad)
         text(c, if (s.charging) "Charging" else if (s.powerSave) "Low Power" else "Battery", rx + r * 2 + h * 0.08f, h - pad - r * 0.75f + h * 0.11f, h * 0.07f, Fonts.regular, 0xB3FFFFFF.toInt(), maxW = w - rx - r * 2 - pad)
+        c.restore()
     }
 }

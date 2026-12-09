@@ -43,7 +43,6 @@ import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.dpi
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * The launcher's own iOS "Settings" app: wallpaper, Liquid Glass translucency, grid size,
@@ -56,23 +55,47 @@ class IosSettingsActivity : Activity() {
     private lateinit var backView: TextView
     private val stack = ArrayList<Pair<String, View>>()
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private var pinUnlocked = false
+    private var islandView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         setContentView(R.layout.activity_settings)
         immersive()
+        val settingsRoot = findViewById<FrameLayout>(R.id.settings_root)
+        settingsRoot.setOnApplyWindowInsetsListener { _, insets ->
+            val r = insets.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }?.let { android.graphics.RectF(it) }
+            if (r != com.liquidos.launcher.ui.Island.cutout) { com.liquidos.launcher.ui.Island.cutout = r; layoutTop() }
+            insets
+        }
         pages = findViewById(R.id.settings_pages)
         titleView = findViewById(R.id.settings_title)
         backView = findViewById(R.id.settings_back)
         backView.setOnClickListener { pop() }
         setupHomeSwipe()
+        islandView = com.liquidos.launcher.ui.IslandView(this)
+        settingsRoot.addView(islandView, FrameLayout.LayoutParams(-1, dpi(60f)))
+        layoutTop()
         push("Settings", buildMain(), animate = false)
     }
 
-    override fun onResume() { super.onResume(); immersive(); refreshTop() }
+    /** Status bar + nav bar sized from the device profile so the clock/indicators flank the island on any phone. */
+    private fun layoutTop() {
+        val sb = com.liquidos.launcher.core.DeviceProfile(this, Prefs.gridCols).statusBarH
+        val navH = dpi(44f)
+        findViewById<View>(R.id.settings_status).layoutParams.height = sb
+        findViewById<View>(R.id.settings_top).layoutParams.height = sb + navH
+        (pages.layoutParams as FrameLayout.LayoutParams).topMargin = sb + navH
+        islandView?.let { (it.layoutParams as? FrameLayout.LayoutParams)?.height = sb; it.requestLayout() }
+        findViewById<View>(R.id.settings_top).requestLayout(); pages.requestLayout()
+    }
+
+    override fun onResume() {
+        super.onResume(); immersive(); refreshTop()
+        if (stack.size == 1) { pages.removeAllViews(); stack.clear(); push("Settings", buildMain(), animate = false) }   // refresh On/Off states after a system screen
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
 
@@ -142,9 +165,9 @@ class IosSettingsActivity : Activity() {
     private fun scrollPage(largeTitle: String? = null, build: LinearLayout.() -> Unit): View {
         val sv = ScrollView(this)
         sv.isFillViewport = true
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(14f), dpi(4f), dpi(14f), dpi(40f)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(60f)) }
         if (largeTitle != null) col.addView(TextView(this).apply {
-            text = largeTitle; textSize = 26f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(2f), dpi(4f), 0, dpi(8f))
+            text = largeTitle; textSize = 34f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(4f), dpi(2f), 0, dpi(10f)); letterSpacing = -0.01f
         })
         col.build()
         sv.addView(col)
@@ -154,11 +177,11 @@ class IosSettingsActivity : Activity() {
 
     private fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
         if (header != null) addView(TextView(context).apply {
-            text = header.uppercase(Locale.getDefault()); textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(14f), 0, dpi(5f))
+            text = header.uppercase(Locale.getDefault()); textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(18f), 0, dpi(6f))
         })
         val group = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(10f) }
+            background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(22f) }
             clipToOutline = true
         }
         group.rows()
@@ -166,12 +189,17 @@ class IosSettingsActivity : Activity() {
         val n = group.childCount
         for (i in n - 1 downTo 1) group.addView(View(context).apply {
             setBackgroundColor(0xFFC6C6C8.toInt())
-            layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(50f) }
+            layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(62f) }
         }, i)
-        addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(18f) else 0 })
+        addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(20f) else 0 })
         if (footer != null) addView(TextView(context).apply {
-            text = footer; textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(5f), dpi(14f), 0)
+            text = footer; textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(6f), dpi(18f), 0)
         })
+    }
+
+    private fun lighten(c: Int): Int {
+        fun f(v: Int) = (v + (255 - v) * 0.22f).toInt()
+        return android.graphics.Color.rgb(f(android.graphics.Color.red(c)), f(android.graphics.Color.green(c)), f(android.graphics.Color.blue(c)))
     }
 
     private fun iconView(glyph: Glyphs.G?, color: Int, bitmap: Bitmap? = null): View = object : View(this) {
@@ -179,9 +207,11 @@ class IosSettingsActivity : Activity() {
         override fun onDraw(c: Canvas) {
             if (bitmap != null) { c.drawBitmap(bitmap, null, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), p); return }
             p.color = color
+            p.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), lighten(color), color, android.graphics.Shader.TileMode.CLAMP)
             val path = IosIconPackManager.squircle(width.toFloat())
             c.drawPath(path, p)
-            glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.62f, 0xFFFFFFFF.toInt()) }
+            p.shader = null
+            glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.66f, 0xFFFFFFFF.toInt()) }
         }
     }
 
@@ -190,18 +220,18 @@ class IosSettingsActivity : Activity() {
                                  accessory: View? = null, onClick: (() -> Unit)? = null): TextView {
         val r = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dpi(42f); setPadding(dpi(12f), 0, dpi(12f), 0)
+            minimumHeight = dpi(54f); setPadding(dpi(16f), dpi(6f), dpi(16f), dpi(6f))
             if (onClick != null) { setBackgroundResource(android.R.drawable.list_selector_background); setOnClickListener { onClick() } }
         }
-        if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(26f), dpi(26f)).apply { rightMargin = dpi(12f) })
-        val t = TextView(context).apply { text = title; textSize = 14f; setTextColor(titleColor); maxLines = 2 }
+        if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(32f), dpi(32f)).apply { rightMargin = dpi(14f) })
+        val t = TextView(context).apply { text = title; textSize = 17f; setTextColor(titleColor); maxLines = 2 }
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        val v = TextView(context).apply { text = value ?: ""; textSize = 13f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
+        val v = TextView(context).apply { text = value ?: ""; textSize = 17f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
         r.addView(v)
         if (accessory != null) r.addView(accessory)
         else if (chevron && onClick != null) r.addView(object : View(context) {
             override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.CHEVRON_RIGHT, width / 2f, height / 2f, height.toFloat(), 0xFFC4C4C7.toInt())
-        }, LinearLayout.LayoutParams(dpi(14f), dpi(14f)).apply { leftMargin = dpi(6f) })
+        }, LinearLayout.LayoutParams(dpi(16f), dpi(16f)).apply { leftMargin = dpi(8f) })
         addView(r, LinearLayout.LayoutParams(-1, -2))
         return v
     }
@@ -221,39 +251,46 @@ class IosSettingsActivity : Activity() {
     // ------------------------------------------------------------------ pages
     private fun buildMain(): View = scrollPage("Settings") {
         section {
-            row("Wallpaper", Glyphs.G.PHOTO, 0xFF32ADE6.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
-            row("Liquid Glass", Glyphs.G.SUN, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+            row("Appearance", Glyphs.G.HALF, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
+                onClick = { push("Appearance", buildAppearance()) })
+            row("Wallpaper", Glyphs.G.PHOTO, 0xFF30B0C7.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
+            row("Dynamic Island", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
+            row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
         }
         section {
             switchRow("iOS Lock Screen", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockScreenEnabled) { Prefs.lockScreenEnabled = it }
             switchRow("Block Android Pull-Down Shade", Glyphs.G.HAND, 0xFFFF3B30.toInt(), Prefs.blockSystemShade) { Prefs.blockSystemShade = it }
-            switchRow("Haptics", Glyphs.G.BELL, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
         }
         section {
             row("Digital Detox · Hidden Apps", Glyphs.G.KEY, 0xFF34C759.toInt(), value = Prefs.hiddenApps.size.takeIf { it > 0 }?.toString(),
                 onClick = { requirePin { push("Hidden Apps", buildHidden()) } })
         }
         section("Permissions") {
-            row("Notification Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(), value = if (LauncherNotificationService.isEnabled(context)) "On" else "Off",
-                onClick = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) })
+            switchRow("Notification Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(), LauncherNotificationService.isEnabled(context)) {
+                open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+            }
             row("Modify System Settings", Glyphs.G.SUN, 0xFF007AFF.toInt(), value = if (Settings.System.canWrite(context)) "On" else "Off",
                 onClick = { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) })
-            row("Location (Weather)", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "On" else "Off",
-                onClick = { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1) })
-            row("Contacts (Search)", Glyphs.G.SEARCH, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
+            switchRow("Location (Weather)", Glyphs.G.LOCATION, 0xFF007AFF.toInt(), granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                else requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            }
+            row("Contacts (Search)", Glyphs.G.PERSON, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2) })
-            row("Calendars (Widgets)", Glyphs.G.TIMER, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
+            row("Calendars (Widgets)", Glyphs.G.CALENDAR, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 3) })
         }
         section("Device") {
-            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
-            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
-            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
-            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
-            row("Sounds", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
-            row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
+            val sm = com.liquidos.launcher.core.SystemStateMonitor
+            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { push("Wi-Fi", buildWifi()) })
+            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { push("Bluetooth", buildBluetooth()) })
+            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { push("Mobile Data", buildMobile()) })
+            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
+            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
+            row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
             row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
             row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
@@ -266,6 +303,169 @@ class IosSettingsActivity : Activity() {
 
     private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
 
+    /** Light / Dark phone previews, Automatic switch and the Liquid Glass row, like iOS Settings → Appearance. */
+    private fun buildAppearance(): View = scrollPage {
+        section {
+            val wrap = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(12f), dpi(18f), dpi(12f), dpi(14f)) }
+            val checks = ArrayList<View>()
+            fun option(label: String, dark: Boolean) {
+                val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                val w = dpi(84f); val h = (w * 2.05f).toInt()
+                val thumb = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply { cornerRadius = dp(16f); setColor(0xFF222222.toInt()) }
+                    clipToOutline = true
+                    setColorFilter(if (dark) 0x66000000 else 0x00000000, android.graphics.PorterDuff.Mode.SRC_ATOP)
+                }
+                io.execute { val b = WallpaperFactory.render(Prefs.wallpaperId.coerceAtLeast(0), 120, 250); main.post { thumb.setImageBitmap(b) } }
+                col.addView(thumb, LinearLayout.LayoutParams(w, h))
+                col.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xFF000000.toInt()); setPadding(0, dpi(10f), 0, dpi(8f)) })
+                val tick = object : View(context) {
+                    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                    override fun onDraw(c: Canvas) {
+                        val sel = !Prefs.autoAppearance && Prefs.darkMode == dark
+                        val r = width / 2f - 1f
+                        if (sel) { p.style = Paint.Style.FILL; p.color = 0xFF007AFF.toInt(); c.drawCircle(width / 2f, height / 2f, r, p)
+                            Glyphs.draw(c, Glyphs.G.CHECK, width / 2f, height / 2f, width * 0.6f, 0xFFFFFFFF.toInt()) }
+                        else { p.style = Paint.Style.STROKE; p.strokeWidth = dp(1.5f); p.color = 0xFFC7C7CC.toInt(); c.drawCircle(width / 2f, height / 2f, r - 1f, p) }
+                    }
+                }
+                checks.add(tick)
+                col.addView(tick, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+                col.setOnClickListener { Prefs.autoAppearance = false; Prefs.darkMode = dark; Haptics.tick(it); checks.forEach { v -> v.invalidate() } }
+                wrap.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            option("Light", false); option("Dark", true)
+            addView(wrap)
+            switchRow("Automatic", null, 0, Prefs.autoAppearance) { Prefs.autoAppearance = it; checks.forEach { v -> v.invalidate() } }
+        }
+        section(footer = "Apple's SF Pro can't be bundled, so Inter is used. Pick your own SF Pro .ttf (variable or regular) to use it everywhere; restart the launcher afterwards.") {
+            row("Font", value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
+                onClick = { push("Font", buildFont()) })
+        }
+        section(footer = "Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.") {
+            row("Liquid Glass", value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+        }
+    }
+
+    private fun buildFont(): View = scrollPage {
+        section(footer = "Choose a font file from your phone (e.g. SF-Pro.ttf). It is copied into the launcher and used for all text after a restart.") {
+            row("Choose Font File…", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 43) }
+                catch (e: ActivityNotFoundException) { Toast.makeText(context, "No file picker available", Toast.LENGTH_SHORT).show() }
+            })
+            row("Use Inter (default)", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+                com.liquidos.launcher.ui.Fonts.customFile(context).delete()
+                Toast.makeText(context, "Restart the launcher to apply", Toast.LENGTH_LONG).show(); pop()
+            })
+        }
+    }
+
+    private fun buildIsland(): View = scrollPage {
+        section(footer = "Nudge or resize the black pill until it sits exactly over your camera hole. Changes show on the Home Screen the next time it opens.") {
+            fun slider(title: String, get: () -> Float, set: (Float) -> Unit, lo: Float, hi: Float) {
+                val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+                box.addView(TextView(context).apply { text = title; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+                box.addView(IosSlider(context).apply { value = ((get() - lo) / (hi - lo)).coerceIn(0f, 1f); onChange = { v -> set(lo + v * (hi - lo)) } })
+                addView(box)
+            }
+            slider("Horizontal", { Prefs.islandDx }, { Prefs.islandDx = it }, -0.1f, 0.1f)
+            slider("Vertical", { Prefs.islandDy }, { Prefs.islandDy = it }, -0.06f, 0.06f)
+            slider("Size", { Prefs.islandScale }, { Prefs.islandScale = it }, 0.6f, 1.6f)
+            row("Reset", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+                Prefs.islandDx = 0f; Prefs.islandDy = 0f; Prefs.islandScale = 1f; pop()
+            })
+        }
+    }
+
+    /** Brightness slider (needs "Modify system settings"), like the preview's Display & Brightness page. */
+    /** Wi-Fi / Bluetooth switches use the same calls as Control Center; where Android refuses they open its own screen. */
+    private fun buildWifi(): View = scrollPage("Wi-Fi") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section {
+            switchRow("Wi-Fi", null, 0, sm.wifiEnabled) { on ->
+                try {
+                    @Suppress("DEPRECATION") val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+                    @Suppress("DEPRECATION") if (!wm.setWifiEnabled(on)) open(Intent(Settings.ACTION_WIFI_SETTINGS))
+                } catch (_: Exception) { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                main.postDelayed({ com.liquidos.launcher.core.SystemStateMonitor.notifyChanged() }, 700)
+            }
+            row("Networks", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
+        }
+    }
+
+    private fun buildBluetooth(): View = scrollPage("Bluetooth") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section {
+            switchRow("Bluetooth", null, 0, sm.bluetoothOn) { on ->
+                try {
+                    @Suppress("DEPRECATION") val bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                    @Suppress("DEPRECATION") if (bt == null) Toast.makeText(context, "Bluetooth not available", Toast.LENGTH_SHORT).show() else if (on) bt.enable() else bt.disable()
+                } catch (_: Exception) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            }
+            row("Devices", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+        }
+    }
+
+    private fun buildMobile(): View = scrollPage("Mobile Data") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section(footer = "Android doesn't let apps switch these; the buttons open the system screens.") {
+            row("Mobile Data", value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
+            row("Airplane Mode", value = if (sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) })
+        }
+    }
+
+    private fun buildDisplay(): View = scrollPage {
+        section(footer = if (Settings.System.canWrite(context)) "Adjusts the system brightness." else "Allow \"Modify System Settings\" on the main Settings page to change brightness here.") {
+            val cur = try { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+            box.addView(TextView(context).apply { text = "Brightness"; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+            box.addView(IosSlider(context).apply {
+                value = cur / 255f
+                onChange = { v ->
+                    if (Settings.System.canWrite(context)) {
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 255).toInt().coerceIn(3, 255))
+                    }
+                }
+            })
+            addView(box)
+            row("More Display Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
+        }
+    }
+
+    /** Volume slider, Silent Mode and Haptics, like the preview's Sounds & Haptics page. */
+    private fun buildSounds(): View = scrollPage {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        section {
+            val stream = com.liquidos.launcher.ui.VolumeControl.stream(am)
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+            box.addView(TextView(context).apply { text = if (stream == android.media.AudioManager.STREAM_MUSIC) "Media Volume" else "Ringer Volume"; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+            box.addView(IosSlider(context).apply {
+                value = com.liquidos.launcher.ui.VolumeControl.level(am, stream)
+                onChange = { v -> com.liquidos.launcher.ui.VolumeControl.set(am, stream, v) }
+            })
+            addView(box)
+            switchRow("Silent Mode", Glyphs.G.BELL, 0xFFFF2D55.toInt(), am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) { on ->
+                try { am.ringerMode = if (on) android.media.AudioManager.RINGER_MODE_VIBRATE else android.media.AudioManager.RINGER_MODE_NORMAL }
+                catch (_: SecurityException) { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+            }
+            switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            row("More Sound Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
+        }
+    }
+
+    /** Live battery level, charging and Low Power state (read-only: Android doesn't let apps change it). */
+    private fun buildBattery(): View = scrollPage {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section(footer = "Shows the real battery. Low Power Mode is controlled by Android.") {
+            row("Battery Level", value = "${sm.batteryLevel}%", chevron = false)
+            row("Charging", value = if (sm.charging) "Yes" else "No", chevron = false)
+            row("Low Power Mode", value = if (sm.powerSave) "On" else "Off", chevron = false)
+            row("Battery Usage", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
+        }
+    }
+
     private fun glassName(v: Float) = when {
         v < 0.2f -> "Clear"
         v < 0.6f -> "Balanced"
@@ -273,6 +473,13 @@ class IosSettingsActivity : Activity() {
     }
 
     private fun buildWallpaper(): View = scrollPage {
+        section {
+            row("Add Your Own Photo…", Glyphs.G.PHOTO, 0xFFFF9500.toInt(), onClick = {
+                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 42) }
+                catch (e: ActivityNotFoundException) { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 42) }
+            })
+            switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
+        }
         val grid = LinearLayout(this@IosSettingsActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val thumbW = (resources.displayMetrics.widthPixels - dpi(28f)) / 4 - dpi(8f)
         val thumbH = (thumbW * GlassEngine.screenH / GlassEngine.screenW.toFloat()).toInt()
@@ -304,18 +511,21 @@ class IosSettingsActivity : Activity() {
             val thumbs = WallpaperFactory.specs.indices.map { WallpaperFactory.render(it, thumbW.coerceAtLeast(40), thumbH.coerceAtLeast(70)) }
             main.post { thumbs.forEachIndexed { i, b -> views[i].setImageBitmap(b) } }
         }
-        section {
-            row("Choose from Photos…", Glyphs.G.PHOTO, 0xFFFF9500.toInt(), onClick = {
-                try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 42) }
-                catch (e: ActivityNotFoundException) { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), 42) }
-            })
-            switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
-        }
     }
 
     @Deprecated("Activity result API not used (no AndroidX activity dependency)")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 43 && resultCode == RESULT_OK) data?.data?.let { uri ->
+            io.execute {
+                val ok = try {
+                    contentResolver.openInputStream(uri)?.use { input -> com.liquidos.launcher.ui.Fonts.customFile(this).outputStream().use { input.copyTo(it) } }
+                    android.graphics.Typeface.Builder(com.liquidos.launcher.ui.Fonts.customFile(this)).build() != null
+                } catch (t: Throwable) { false }
+                if (!ok) com.liquidos.launcher.ui.Fonts.customFile(this).delete()
+                main.post { Toast.makeText(this, if (ok) "Font added. Restart the launcher to apply." else "That file isn't a usable font", Toast.LENGTH_LONG).show() }
+            }
+        }
         if (requestCode == 42 && resultCode == RESULT_OK) data?.data?.let { uri ->
             Toast.makeText(this, "Applying wallpaper…", Toast.LENGTH_SHORT).show()
             GlassEngine.importCustom(uri) { ok -> Toast.makeText(this, if (ok) "Wallpaper set" else "Couldn't open that picture", Toast.LENGTH_SHORT).show() }
