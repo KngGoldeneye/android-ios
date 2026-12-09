@@ -21,11 +21,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.Executors
 
 /**
  * Installed apps (with their pre-masked iOS icons), the home layout, hidden apps and usage stats.
- * All icon work happens on one worker thread; callbacks are delivered on the main thread.
+ * All icon work runs on one serial queue of the shared [Background] pool; callbacks are delivered on the main thread.
  */
 object AppRepository {
     interface Listener {
@@ -36,7 +35,7 @@ object AppRepository {
     private lateinit var app: Context
     private lateinit var launcherApps: LauncherApps
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Background.serial()
     private val listeners = CopyOnWriteArraySet<Listener>()
 
     /** Every launchable activity, keyed by flattened component name (hidden ones included). */
@@ -51,6 +50,7 @@ object AppRepository {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         launcherApps = app.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        SwitcherSnapshots.init(app)
         loadUsage()
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageAdded(packageName: String, user: UserHandle) = reloadPackage(packageName, user, added = true)
@@ -272,11 +272,12 @@ object AppRepository {
         usage[key] = (usage[key] ?: 0) + 1
         recents.remove(key); recents.add(0, key)
         while (recents.size > 12) recents.removeAt(recents.lastIndex)
+        SwitcherSnapshots.retain(recents)
         saveUsage()
     }
 
-    fun removeRecent(key: String) { recents.remove(key); saveUsage() }
-    fun clearRecents() { recents.clear(); saveUsage() }
+    fun removeRecent(key: String) { recents.remove(key); SwitcherSnapshots.remove(key); saveUsage() }
+    fun clearRecents() { recents.clear(); SwitcherSnapshots.clear(); saveUsage() }
 
     fun recentApps(): List<AppInfo> = recents.mapNotNull { get(it) }
 

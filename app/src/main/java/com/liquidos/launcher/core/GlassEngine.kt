@@ -14,7 +14,6 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.Executors
 
 /**
  * Owns the wallpaper and its pre-blurred copy. Every [com.liquidos.launcher.ui.LiquidGlassView]
@@ -26,7 +25,7 @@ object GlassEngine {
 
     private lateinit var app: Context
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private val listeners = CopyOnWriteArraySet<Listener>()
 
     @Volatile var wallpaper: Bitmap? = null; private set

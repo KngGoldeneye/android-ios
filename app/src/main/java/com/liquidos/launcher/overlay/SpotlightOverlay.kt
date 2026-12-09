@@ -37,7 +37,6 @@ import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.dpi
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /** iOS Spotlight: floating Liquid Glass search field, Siri Suggestions row, live app + contact results. */
 class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(context, host) {
@@ -54,7 +53,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private val suggestRow = LinearLayout(context)
     private val results = RecyclerView(context)
     private val adapter = ResultAdapter()
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private var queryToken = 0
 
