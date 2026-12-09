@@ -224,9 +224,11 @@ document.getElementById('p0').innerHTML =
      <div class="sub" style="margin-top:14px">No more events today</div></div>` +
   ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
 document.getElementById('p1').innerHTML =
-  `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
-     <div><div class="wt">Battery</div><div class="big" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
-     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br><span data-live="monthday"></span></div></div></div>` +
+  `<div class="widget wide glass" id="dash" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px 14px">
+     <div><div class="wt" data-live="weekday"></div><div class="big" style="font-size:38px" data-live="time"></div><div class="sub" data-live="monthday"></div></div>
+     <div><div class="wt"><span data-wx="place">Cupertino</span></div><div class="big" style="font-size:38px"><span data-wx="temp">--°</span> <span style="font-size:24px" data-wx="icon"></span></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo"></span></div></div>
+     <div><div class="wt">Battery</div><div class="big" style="font-size:38px" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
+     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
   ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
@@ -240,7 +242,8 @@ function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=
 function faces(){ const d=new Date();
   document.querySelectorAll('.cal-day').forEach(e=>e.textContent=days[d.getDay()].slice(0,3).toUpperCase());
   document.querySelectorAll('.cal-num').forEach(e=>e.textContent=d.getDate());
-  const live={weekday:days[d.getDay()].toUpperCase(), day:d.getDate(), monthday:`${months[d.getMonth()]} ${d.getDate()}`};
+  const live={weekday:days[d.getDay()].toUpperCase(), day:d.getDate(), monthday:`${months[d.getMonth()]} ${d.getDate()}`, time:hm(d),
+    countdown:(()=>{ const m=(24*60)-(d.getHours()*60+d.getMinutes()); return `${Math.floor(m/60)}h ${m%60}m left today`; })()};
   document.querySelectorAll('[data-live]').forEach(e=>{ const v=String(live[e.dataset.live]); if(e.textContent!==v) e.textContent=v; });
   const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
   document.querySelectorAll('svg.hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
