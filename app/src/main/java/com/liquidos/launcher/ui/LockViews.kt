@@ -28,7 +28,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
-    private val stretch = 1.55f
+    private val stretch = 1.6f
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); SystemStateMonitor.add(this) }
     override fun onDetachedFromWindow() { SystemStateMonitor.remove(this); super.onDetachedFromWindow() }
@@ -41,7 +41,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
 
     /** Text size that makes the current time span ~88% of [w]. */
     private fun clockSize(w: Float): Float {
-        fill.typeface = Fonts.medium; fill.textSize = 100f; fill.letterSpacing = -0.02f
+        fill.typeface = Fonts.regular; fill.textSize = 100f; fill.letterSpacing = -0.02f
         return 100f * (w * 0.88f) / fill.measureText(timeText()).coerceAtLeast(1f)
     }
 
@@ -54,7 +54,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val ds = w * 0.043f
-        date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
+        date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.regular; date.textAlign = Paint.Align.CENTER
         date.textSize = ds; date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
         val dateBase = ds * 1.05f
         c.drawText(DateFormat.format("EEE MMM d", Calendar.getInstance()).toString(), w / 2, dateBase, date)
@@ -63,11 +63,11 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val text = timeText()
         val capH = size * 0.73f
         val base = dateBase + ds * 0.5f + capH * stretch
-        listOf(fill, rim).forEach { it.typeface = Fonts.medium; it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
+        listOf(fill, rim).forEach { it.typeface = Fonts.regular; it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
         fill.style = Paint.Style.FILL
         fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF5FFFFFF.toInt(), 0x8CFFFFFF.toInt(), Shader.TileMode.CLAMP)
         fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
-        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1f, dp(0.9f))
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f))
         rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
         c.save(); c.scale(1f, stretch, w / 2, base)
         c.drawText(text, w / 2, base, fill)
@@ -130,6 +130,7 @@ class FaceIdPillView(context: Context) : View(context) {
     private val face = Path()
     private val check = Path()
     private val partial = Path()
+    private val trimmed = Path()
     private var expand = 0f      // 0 pill … 1 expanded
     private var scan = 0f        // face glyph pulse
     private var success = 0f     // 0 face … 1 check drawn
@@ -156,7 +157,7 @@ class FaceIdPillView(context: Context) : View(context) {
     fun startScan() {
         anim?.cancel(); scanLoop?.cancel(); handler.removeCallbacksAndMessages(null)
         scanning = true; failed = false; success = 0f; scanStart = System.currentTimeMillis()
-        animate(expand, 1f, 240, ease, { expand = it })
+        animate(expand, 1f, 420, android.view.animation.OvershootInterpolator(0.9f), { expand = it })
         scanLoop = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 900; repeatCount = ValueAnimator.INFINITE
             addUpdateListener { scan = it.animatedValue as Float; invalidate() }
@@ -210,23 +211,35 @@ class FaceIdPillView(context: Context) : View(context) {
         val r = minOf(ch / 2, w * 0.06f + (bb - bt) * 0.2f * (1f - expand))
         p.color = 0xFF000000.toInt()
         c.drawRoundRect(rect, r, r, p)
-        if (expand < 0.7f) return
+        if (expand < 0.55f) return
         val gs = extra * 0.62f
         val cx = mid; val cy = bb + extra * 0.5f + (bt + ch - bb - extra) * 0.5f
-        stroke.strokeWidth = gs * 0.075f
-        if (success <= 0f || failed) {
+        val drawOn = ((expand - 0.55f) / 0.45f).coerceIn(0f, 1f)          // glyph strokes draw themselves in
+        // face glyph (cross-fades into the check on success; turns red on failure)
+        val faceAlpha = if (failed) 1f else (1f - success * 2f).coerceIn(0f, 1f)
+        if (faceAlpha > 0f && drawOn > 0f) {
             buildFace(cx, cy, gs)
-            stroke.color = if (failed && success > 0f) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
-            stroke.alpha = (180 + 75 * kotlin.math.sin(scan * Math.PI * 2).toFloat()).toInt().coerceIn(0, 255)
-            c.drawPath(face, stroke)
-        } else {
+            trimmed.reset()
+            val pm = PathMeasure(face, false)
+            do { val len = pm.length; pm.getSegment(0f, len * drawOn, trimmed, true) } while (pm.nextContour())
+            stroke.strokeWidth = gs * 0.075f
+            stroke.color = if (failed) 0xFFFF453A.toInt() else 0xFFFFFFFF.toInt()
+            stroke.alpha = (faceAlpha * (190 + 65 * kotlin.math.sin(scan * Math.PI * 2).toFloat())).toInt().coerceIn(0, 255)
+            c.save(); val sc = 1f - 0.18f * success; c.scale(sc, sc, cx, cy)
+            c.drawPath(trimmed, stroke); c.restore()
+        }
+        if (!failed && success > 0.5f) {
+            val t = (success - 0.5f) * 2f
             check.reset()
             check.moveTo(cx - gs * 0.38f, cy + gs * 0.02f); check.lineTo(cx - gs * 0.1f, cy + gs * 0.3f); check.lineTo(cx + gs * 0.4f, cy - gs * 0.28f)
             val pm = PathMeasure(check, false)
-            partial.reset(); pm.getSegment(0f, pm.length * success, partial, true)
+            partial.reset(); pm.getSegment(0f, pm.length * t, partial, true)
             stroke.color = 0xFF30D158.toInt(); stroke.alpha = 255
             stroke.strokeWidth = gs * 0.11f
-            c.drawPath(partial, stroke)
+            stroke.setShadowLayer(gs * 0.25f, 0f, 0f, 0x8030D158.toInt())
+            val pop = 1f + 0.12f * kotlin.math.sin(t * Math.PI).toFloat()
+            c.save(); c.scale(pop, pop, cx, cy); c.drawPath(partial, stroke); c.restore()
+            stroke.clearShadowLayer()
         }
     }
 

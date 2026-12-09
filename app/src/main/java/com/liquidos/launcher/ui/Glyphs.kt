@@ -11,7 +11,7 @@ import android.graphics.RectF
  */
 object Glyphs {
     enum class G { AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, ROTATION_LOCK, BELL, CALCULATOR, CAMERA, TIMER, SUN, SPEAKER,
-        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES }
+        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -159,12 +159,27 @@ object Glyphs {
                 val cut = Path().apply { addCircle(cx + s * 0.2f, cy - s * 0.16f, s * 0.3f, Path.Direction.CW) }
                 path.op(cut, Path.Op.DIFFERENCE); c.drawPath(path, p)
             }
-            G.MIRROR -> {
+            G.MIRROR -> {   // two overlapping rounded rectangles (rectangle.on.rectangle)
                 p.style = Paint.Style.STROKE; p.strokeWidth = sw
-                r.set(cx - s * 0.36f, cy - s * 0.3f, cx + s * 0.36f, cy + s * 0.14f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, p)
+                r.set(cx - s * 0.08f, cy - s * 0.34f, cx + s * 0.4f, cy + s * 0.1f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                r.set(cx - s * 0.4f, cy - s * 0.1f, cx + s * 0.08f, cy + s * 0.34f)
+                p.style = Paint.Style.FILL; p.color = 0x33000000
+                c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                p.color = color; p.style = Paint.Style.STROKE; c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+            }
+            G.QR -> {       // viewfinder corners with three finder squares
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f
+                val k = s * 0.14f; val h = s * 0.42f
+                for (sx in listOf(-1f, 1f)) for (sy in listOf(-1f, 1f)) {
+                    path.reset(); path.moveTo(cx + sx * h, cy + sy * (h - k)); path.lineTo(cx + sx * h, cy + sy * h); path.lineTo(cx + sx * (h - k), cy + sy * h)
+                    c.drawPath(path, p)
+                }
                 p.style = Paint.Style.FILL
-                path.moveTo(cx - s * 0.16f, cy + s * 0.36f); path.lineTo(cx, cy + s * 0.14f); path.lineTo(cx + s * 0.16f, cy + s * 0.36f); path.close()
-                c.drawPath(path, p)
+                val q = s * 0.1f
+                r.set(cx - s * 0.2f, cy - s * 0.2f, cx - s * 0.2f + q, cy - s * 0.2f + q); c.drawRect(r, p)
+                r.set(cx + s * 0.1f, cy - s * 0.2f, cx + s * 0.1f + q, cy - s * 0.2f + q); c.drawRect(r, p)
+                r.set(cx - s * 0.2f, cy + s * 0.1f, cx - s * 0.2f + q, cy + s * 0.1f + q); c.drawRect(r, p)
+                r.set(cx + s * 0.08f, cy + s * 0.08f, cx + s * 0.08f + q, cy + s * 0.08f + q); c.drawRect(r, p)
             }
             G.POWER -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = sw

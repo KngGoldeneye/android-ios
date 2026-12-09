@@ -24,6 +24,8 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     var innerDisc = false
     /** Glyph size as a fraction of the button (lock-screen buttons use a bigger glyph). */
     var glyphScale = 0.42f
+    /** A solid brand colour behind the glyph (iOS: red Calculator, blue Camera). */
+    var baseColor = 0
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -34,6 +36,10 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
+        if (baseColor != 0 && !active) {
+            p.color = baseColor
+            canvas.drawOval(0f, 0f, w, h, p)
+        }
         if (innerDisc) {
             p.color = if (active) onColor else 0x33FFFFFF
             canvas.drawCircle(w / 2, h / 2, minOf(w, h) * 0.34f, p)

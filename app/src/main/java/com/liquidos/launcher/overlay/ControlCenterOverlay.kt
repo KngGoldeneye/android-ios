@@ -51,8 +51,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val nowPlaying = NowPlayingModule(context)
     private val rotation = CcButton(context, Glyphs.G.ROTATION_LOCK, 0xFFFFFFFF.toInt(), 0xFFFF3B30.toInt())
     private val mirror = CcButton(context, Glyphs.G.MIRROR)
+    private val qr = CcButton(context, Glyphs.G.QR)
+    private val silent = CcButton(context, Glyphs.G.BELL, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val brightness = GlassSlider(context, Glyphs.G.SUN, 0xFFFFB800.toInt())
-    private val volume = GlassSlider(context, Glyphs.G.HEADPHONES, 0xFF0A84FF.toInt())
+    private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF0A84FF.toInt())
     private val flashlight = CcButton(context, Glyphs.G.FLASHLIGHT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val timer = CcButton(context, Glyphs.G.TIMER)
     private val calculator = CcButton(context, Glyphs.G.CALCULATOR)
@@ -69,10 +71,13 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
-        listOf(status, carrier, connectivity, nowPlaying, rotation, mirror, brightness, volume, flashlight, timer, calculator, camera, dnd, settings, power)
+        listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd, settings, power)
             .forEach { content.addView(it, LayoutParams(0, 0)) }
         listOf(settings, power).forEach { it.circle = true }
-        listOf(rotation, mirror, flashlight, timer, calculator, camera).forEach { it.innerDisc = true }
+        // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera).forEach { it.circle = true; it.glyphScale = 0.46f }
+        calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
+        rotation.let { }
 
         connectivity.onTap = { i -> toggleConnectivity(i) }
         connectivity.onLongPress = { i ->
@@ -87,6 +92,13 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         volume.onChange = { v, _ -> com.liquidos.launcher.ui.VolumeControl.set(audio, com.liquidos.launcher.ui.VolumeControl.stream(audio), v) }
         flashlight.setOnClickListener { toggleTorch() }
         rotation.setOnClickListener { toggleRotation() }
+        silent.setOnClickListener {
+            try {
+                audio.ringerMode = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
+            } catch (_: SecurityException) { host.startIntentSafely(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+            Haptics.tick(it); SystemStateMonitor.notifyChanged()
+        }
+        qr.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
         mirror.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) }
         power.setOnClickListener { Haptics.tick(it); host.openOverlay("lock") }
         dnd.setOnClickListener { host.startIntentSafely(Intent("android.settings.ZEN_MODE_SETTINGS")) }
@@ -129,7 +141,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         place(connectivity, 0, 0, 2, 2)
         place(nowPlaying, 2, 0, 2, 2)
         place(rotation, 0, 2, 1, 1)
-        place(mirror, 1, 2, 1, 1)
+        place(silent, 1, 2, 1, 1)
         place(dnd, 0, 3, 2, 1)
         place(brightness, 2, 2, 1, 2)
         place(volume, 3, 2, 1, 2)
@@ -137,13 +149,14 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         place(timer, 1, 4, 1, 1)
         place(calculator, 2, 4, 1, 1)
         place(camera, 3, 4, 1, 1)
+        place(mirror, 0, 5, 1, 1)
+        place(qr, 1, 5, 1, 1)
         // top bar: "+" (launcher settings) on the left, power (lock) on the right
         val tb = (u * 0.42f).toInt()
         (settings.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = margin; topMargin = top - tb - gap; gravity = Gravity.TOP or Gravity.START }
         (power.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = w - margin - tb; topMargin = top - tb - gap; gravity = Gravity.TOP or Gravity.START }
         val corner = u * 0.42f
         connectivity.cornerRadius = corner; nowPlaying.cornerRadius = corner
-        listOf(rotation, mirror, flashlight, timer, calculator, camera).forEach { it.cornerRadius = corner }
         dnd.cornerRadius = corner
     }
 
@@ -195,6 +208,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         flashlight.active = s.torchOn
         rotation.active = s.rotationLocked
         dnd.active = false
+        silent.active = s.ringerSilent
         carrier.text = if (s.airplaneOn) "Airplane Mode" else s.carrier.ifEmpty { if (s.hasSim) "" else "No SIM" }
         status.invalidate()
     }
