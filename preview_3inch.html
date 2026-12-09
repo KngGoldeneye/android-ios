@@ -107,6 +107,12 @@
             color: #fff; padding: 0 12px; font-size: 14px; outline: none; }
   .msg-in::placeholder { color: rgba(255,255,255,.65); }
   .msg-form button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; }
+#phonew .ph-row { display: flex; gap: 12px; align-items: center; }
+  .fav { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; text-decoration: none; color: #fff; width: 56px; }
+  .fav b { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px;
+           background: linear-gradient(#a6a6ad, #6e6e75); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+  .fav.add b { background: rgba(255,255,255,.18); font-size: 26px; font-weight: 300; }
+  .fav span { max-width: 56px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -332,7 +338,9 @@ document.getElementById('p3').innerHTML =
      <div class="msg-head"><span class="wt">Messages</span><span class="sub" data-msg="who"></span></div>
      <div class="msg-list"></div>
      <form class="msg-form"><input class="msg-in" placeholder="Message" maxlength="300"><button type="submit">↑</button></form></div>` +
-  ['messages','phone','contacts','mail'].map(app).join('');
+  ['messages','phone','contacts','mail'].map(app).join('') +
+  `<div class="widget wide glass" id="phonew" style="grid-row:span 1;padding:10px 14px">
+     <div class="ph-row"></div><div class="sub" data-call="last" style="margin-top:4px;font-size:12px"></div></div>`;
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -580,6 +588,46 @@ if (msgChan) msgChan.onmessage = e => { msgs.push(e.data); renderMsgs(); };
 else window.addEventListener('storage', e => { if (e.key === 'previewMsgs') { msgs = JSON.parse(e.newValue || '[]'); renderMsgs(); } });
 msgw.addEventListener('pointerdown', e => e.stopPropagation());
 renderMsgs();
+
+// Phone: a web page can't read the call log, so this widget holds your own favourites (saved in this browser).
+// Tapping one opens a real call through tel: (on a phone) and logs it in Recents; long-press removes it.
+const phonew = document.getElementById('phonew'), favRow = phonew.querySelector('.ph-row');
+const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+let favs = loadJ('previewFavs', []), calls = loadJ('previewCalls', []);
+const FAV_COLORS = ['#ff9f0a,#ff6a00', '#30d158,#1fa045', '#0a84ff,#0060df', '#bf5af2,#8e3fd1', '#ff375f,#d6204a'];
+function renderFavs(){
+  const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  favRow.innerHTML = favs.slice(0, 5).map((f, i) => `<a class="fav" href="tel:${esc(f.number.replace(/[^+\d*#]/g, ''))}" data-i="${i}">
+      <b style="background:linear-gradient(${FAV_COLORS[i % 5]})">${esc(f.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</b><span>${esc(f.name)}</span></a>`).join('')
+    + (favs.length < 5 ? '<a class="fav add"><b>+</b><span>Add</span></a>' : '');
+  renderLastCall();
+}
+function renderLastCall(){
+  const c = calls[0], el = phonew.querySelector('[data-call="last"]');
+  if (!c) { el.textContent = favs.length ? 'Tap a favourite to call · long-press to remove' : 'Add favourites to call them from here'; return; }
+  const m = Math.floor((Date.now() - c.at) / 60000);
+  el.textContent = `Recent: ${c.name} · ${m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : new Date(c.at).toLocaleDateString()} · ${calls.length} call${calls.length > 1 ? 's' : ''} logged`;
+}
+let favPress = null, favLong = false;
+favRow.addEventListener('pointerdown', e => {
+  e.stopPropagation(); const a = e.target.closest('.fav[data-i]'); favLong = false; if (!a) return;
+  favPress = setTimeout(() => { favLong = true; if (confirm(`Remove ${favs[a.dataset.i].name} from favourites?`)) {
+    favs.splice(a.dataset.i, 1); localStorage.setItem('previewFavs', JSON.stringify(favs)); renderFavs(); } }, 600);
+});
+favRow.addEventListener('pointerup', () => clearTimeout(favPress));
+favRow.addEventListener('click', e => {
+  const a = e.target.closest('.fav'); if (!a) return;
+  if (favLong) { e.preventDefault(); return; }
+  if (a.classList.contains('add')) {
+    e.preventDefault(); const name = (prompt('Name') || '').trim(); if (!name) return;
+    const number = (prompt(`Phone number for ${name}`) || '').trim(); if (!/\d/.test(number)) return;
+    favs.push({ name, number }); localStorage.setItem('previewFavs', JSON.stringify(favs)); renderFavs(); return;
+  }
+  calls.unshift({ name: favs[a.dataset.i].name, at: Date.now() }); calls = calls.slice(0, 50);
+  localStorage.setItem('previewCalls', JSON.stringify(calls)); renderLastCall();   // the tel: link then opens the dialer
+});
+window.addEventListener('storage', e => { if (e.key === 'previewFavs' || e.key === 'previewCalls') { favs = loadJ('previewFavs', []); calls = loadJ('previewCalls', []); renderFavs(); } });
+renderFavs(); setInterval(renderLastCall, 30000);
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
