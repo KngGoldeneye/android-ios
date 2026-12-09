@@ -44,7 +44,6 @@ import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.dpi
 import com.liquidos.launcher.ui.tracked
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * The launcher's own iOS "Settings" app: wallpaper, Liquid Glass translucency, grid size,
@@ -61,7 +60,7 @@ class IosSettingsActivity : Activity() {
     private lateinit var backView: TextView
     private val stack = ArrayList<Pair<String, View>>()
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private var pinUnlocked = false
     private var islandView: View? = null
 
@@ -98,7 +97,10 @@ class IosSettingsActivity : Activity() {
         findViewById<View>(R.id.settings_top).requestLayout(); pages.requestLayout()
     }
 
-    override fun onResume() { super.onResume(); immersive(); refreshTop() }
+    override fun onResume() {
+        super.onResume(); immersive(); refreshTop()
+        if (stack.size == 1) { pages.removeAllViews(); stack.clear(); push("Settings", buildMain(), animate = false) }   // refresh On/Off states after a system screen
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
 
@@ -364,12 +366,15 @@ class IosSettingsActivity : Activity() {
                 onClick = { requirePin { push("Hidden Apps", buildHidden()) } })
         }
         section("Permissions") {
-            row("Notification Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(), value = if (LauncherNotificationService.isEnabled(context)) "On" else "Off",
-                onClick = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) })
+            switchRow("Notification Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(), LauncherNotificationService.isEnabled(context)) {
+                open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+            }
             row("Modify System Settings", Glyphs.G.SUN, 0xFF007AFF.toInt(), value = if (Settings.System.canWrite(context)) "On" else "Off",
                 onClick = { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) })
-            row("Location (Weather)", Glyphs.G.LOCATION, 0xFF007AFF.toInt(), value = if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "On" else "Off",
-                onClick = { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1) })
+            switchRow("Location (Weather)", Glyphs.G.LOCATION, 0xFF007AFF.toInt(), granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                else requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+            }
             row("Contacts (Search)", Glyphs.G.PERSON, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2) })
             row("Calendars (Widgets)", Glyphs.G.CALENDAR, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
@@ -377,9 +382,9 @@ class IosSettingsActivity : Activity() {
         }
         section("Device") {
             val sm = com.liquidos.launcher.core.SystemStateMonitor
-            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
-            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
-            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
+            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { push("Wi-Fi", buildWifi()) })
+            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { push("Bluetooth", buildBluetooth()) })
+            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { push("Mobile Data", buildMobile()) })
             row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
             row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
             row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
@@ -471,6 +476,42 @@ class IosSettingsActivity : Activity() {
     }
 
     /** Brightness slider (needs "Modify system settings"), like the preview's Display & Brightness page. */
+    /** Wi-Fi / Bluetooth switches use the same calls as Control Center; where Android refuses they open its own screen. */
+    private fun buildWifi(): View = scrollPage("Wi-Fi") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section {
+            switchRow("Wi-Fi", null, 0, sm.wifiEnabled) { on ->
+                try {
+                    @Suppress("DEPRECATION") val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+                    @Suppress("DEPRECATION") if (!wm.setWifiEnabled(on)) open(Intent(Settings.ACTION_WIFI_SETTINGS))
+                } catch (_: Exception) { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                main.postDelayed({ com.liquidos.launcher.core.SystemStateMonitor.notifyChanged() }, 700)
+            }
+            row("Networks", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
+        }
+    }
+
+    private fun buildBluetooth(): View = scrollPage("Bluetooth") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section {
+            switchRow("Bluetooth", null, 0, sm.bluetoothOn) { on ->
+                try {
+                    @Suppress("DEPRECATION") val bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                    @Suppress("DEPRECATION") if (bt == null) Toast.makeText(context, "Bluetooth not available", Toast.LENGTH_SHORT).show() else if (on) bt.enable() else bt.disable()
+                } catch (_: Exception) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            }
+            row("Devices", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+        }
+    }
+
+    private fun buildMobile(): View = scrollPage("Mobile Data") {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section(footer = "Android doesn't let apps switch these; the buttons open the system screens.") {
+            row("Mobile Data", value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
+            row("Airplane Mode", value = if (sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) })
+        }
+    }
+
     private fun buildDisplay(): View = scrollPage {
         section(footer = if (Settings.System.canWrite(context)) "Adjusts the system brightness." else "Allow \"Modify System Settings\" on the main Settings page to change brightness here.") {
             val cur = try { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
