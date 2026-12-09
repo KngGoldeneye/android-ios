@@ -52,7 +52,7 @@
   .icon .cal-day { top: 12%; font-size: 15px; letter-spacing: .5px; }
   .icon .cal-num { top: 30%; font-size: 44px; font-weight: 300; color: #1c1c1e; line-height: 1; }
   .icon svg.hands { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 .6px .8px rgba(0,0,0,.35)); }
-  .hands line { stroke-linecap: round; } .hands .h { stroke: #1c1c1e; stroke-width: 3.5; } .hands .m { stroke: #1c1c1e; stroke-width: 2.5; } .hands .s { stroke: #ff6a00; stroke-width: 1.1; }
+  .hands line { stroke-linecap: round; } .dial .hands .h { stroke-width: 3.6; } .dial .hands .m { stroke-width: 2.4; } .dial .hands .s { stroke-width: 1; } .hands .h { stroke: #1c1c1e; stroke-width: 3.5; } .hands .m { stroke: #1c1c1e; stroke-width: 2.5; } .hands .s { stroke: #ff6a00; stroke-width: 1.1; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -229,6 +229,15 @@ document.getElementById('p1').innerHTML =
      <div><div class="wt"><span data-wx="place">Cupertino</span></div><div class="big" style="font-size:38px"><span data-wx="temp">--°</span> <span style="font-size:24px" data-wx="icon"></span></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo"></span></div></div>
      <div><div class="wt">Battery</div><div class="big" style="font-size:38px" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
      <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
+  `<div class="widget glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px">
+     <svg class="dial" viewBox="0 0 100 100" style="width:150px;height:150px">
+       <circle cx="50" cy="50" r="48" fill="#fff"/>
+       ${Array.from({length:60},(_,k)=>`<line x1="50" y1="4" x2="50" y2="${k%5?7:9}" stroke="#1c1c1e" stroke-width="${k%5?.5:1.2}" transform="rotate(${k*6} 50 50)"/>`).join('')}
+       ${Array.from({length:12},(_,k)=>{const a=(k+1)*Math.PI/6;return `<text x="${50+36*Math.sin(a)}" y="${50-36*Math.cos(a)+3.6}" font-size="10" font-weight="600" text-anchor="middle" fill="#1c1c1e">${k+1}</text>`}).join('')}
+       <g class="hands"><line class="h" x1="50" y1="50" x2="50" y2="28"/><line class="m" x1="50" y1="50" x2="50" y2="14"/><line class="s" x1="50" y1="58" x2="50" y2="10"/></g>
+       <circle cx="50" cy="50" r="2.6" fill="#ff6a00"/><circle cx="50" cy="50" r="1" fill="#fff"/>
+     </svg>
+     <div class="sub" style="margin-top:6px"><span data-live="time"></span> · Local</div></div>` +
   ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
@@ -246,7 +255,7 @@ function faces(){ const d=new Date();
     countdown:(()=>{ const m=(24*60)-(d.getHours()*60+d.getMinutes()); return `${Math.floor(m/60)}h ${m%60}m left today`; })()};
   document.querySelectorAll('[data-live]').forEach(e=>{ const v=String(live[e.dataset.live]); if(e.textContent!==v) e.textContent=v; });
   const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
-  document.querySelectorAll('svg.hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
+  document.querySelectorAll('svg.hands, .dial .hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
     v.querySelector('.m').setAttribute('transform',`rotate(${m*6} 50 50)`); v.querySelector('.s').setAttribute('transform',`rotate(${s*6} 50 50)`); }); }
 // Live weather from open-meteo (free, no API key) – same source as the Android WeatherRepository.
 const WMO = [[0,'Clear','☀'],[1,'Mostly Clear','🌤'],[2,'Partly Cloudy','⛅'],[3,'Cloudy','☁'],[48,'Fog','🌫'],[57,'Drizzle','🌦'],
