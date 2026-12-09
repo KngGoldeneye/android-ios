@@ -118,6 +118,32 @@
   #indicator { position: absolute; bottom: 7px; left: 50%; width: 150px; height: 5px; margin-left: -75px;
                background: rgba(255,255,255,.9); border-radius: 3px; z-index: 60; cursor: pointer; }
 
+  /* Settings app (matches the launcher's iOS-style Settings) */
+  #sett { position: absolute; inset: 0; z-index: 48; background: #f2f2f7; color: #000; transform: translateY(100%); transition: transform .4s cubic-bezier(.2,.9,.3,1.05); overflow: hidden; }
+  #sett.open { transform: none; }
+  body.sett #status { color: #000; } body.sett #status svg, body.sett .batt { filter: invert(1); }
+  body.sett #indicator { background: rgba(0,0,0,.85); }
+  #sett .nav { position: absolute; top: 0; left: 0; right: 0; height: 90px; background: #f2f2f7; z-index: 2; }
+  #sett .back { position: absolute; left: 14px; bottom: 8px; font-size: 17px; color: #007aff; cursor: pointer; }
+  #sett .ttl { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .2s; }
+  #sett .pg { position: absolute; inset: 0; padding: 90px 16px 80px; overflow-y: auto; background: #f2f2f7; transition: transform .3s; }
+  #sett .pg.off { transform: translateX(-30%); } #sett .pg.next { transform: translateX(100%); }
+  #sett h1 { font-size: 34px; font-weight: 700; letter-spacing: -.01em; padding: 0 4px 12px; }
+  #sett .grp { background: #fff; border-radius: 22px; margin-bottom: 20px; overflow: hidden; }
+  #sett .row { display: flex; align-items: center; min-height: 54px; padding: 6px 16px; position: relative; font-size: 17px; cursor: pointer; }
+  #sett .row + .row::before { content: ""; position: absolute; top: 0; left: 62px; right: 0; height: .5px; background: #c6c6c8; }
+  #sett .ico { width: 32px; height: 32px; border-radius: 8px; margin-right: 14px; display: flex; align-items: center; justify-content: center; flex: none; }
+  #sett .ico svg { width: 20px; height: 20px; }
+  #sett .row .v { margin-left: auto; color: #8a8a8e; } #sett .row .chev { margin-left: 8px; color: #c4c4c7; font-size: 20px; }
+  #sett .foot { font-size: 12px; color: #6d6d72; padding: 0 18px 18px; margin-top: -12px; }
+  #sett .sw { margin-left: auto; width: 51px; height: 31px; border-radius: 16px; background: #e9e9ea; position: relative; transition: background .2s; }
+  #sett .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: left .2s; }
+  #sett .sw.on { background: #34c759; } #sett .sw.on::after { left: 22px; }
+  #sett .opts { display: flex; padding: 18px 12px 12px; } #sett .opt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+  #sett .opt .th { width: 84px; height: 172px; border-radius: 16px; overflow: hidden; position: relative; } #sett .opt .th i { position: absolute; inset: 0; }
+  #sett .opt .rd { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c7c7cc; display: flex; align-items: center; justify-content: center; }
+  #sett .opt.sel .rd { background: #007aff; border-color: #007aff; } #sett .opt.sel .rd::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 700; }
+
   /* Overlays */
   .ov { position: absolute; inset: 0; z-index: 40; transition: transform .45s cubic-bezier(.2,.9,.3,1.05), opacity .3s; }
   .hidden-top { transform: translateY(-100%); }
@@ -190,6 +216,8 @@
 <body class="locked">
 <div id="phone">
   <div id="wall" class="w0"></div>
+
+  <div id="sett"><div class="nav"><div class="back" id="sback" style="display:none"></div><div class="ttl" id="sttl"></div></div></div>
 
   <div id="vol"><div class="fill" id="volfill" style="height:50%"></div><svg id="volico" viewBox="0 0 24 24" fill="#6d6d72"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
@@ -344,11 +372,61 @@ function setVol(d){ vol = Math.max(0, Math.min(100, vol + d)); const v = documen
 document.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { setVol(8); e.preventDefault(); } if (e.key === 'ArrowDown') { setVol(-8); e.preventDefault(); } });
 function setDark(m){ document.getElementById('wall').style.filter = m ? 'brightness(.68)' : ''; }
 function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.classList.toggle('jig', on); }
+
+// ---------- Settings app
+const IC = {
+  half:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="8" fill="none"/><path d="M12 4a8 8 0 010 16z"/></svg>',
+  photo:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 3 3-3 4 4z"/></svg>',
+  island:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="3" y="9.5" width="18" height="5" rx="2.5"/></svg>',
+  drop:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3c2 4 6 7 6 11a6 6 0 01-12 0c0-4 4-7 6-11z"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="#fff" stroke-width="2"/></svg>',
+  hand:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M8 11V6a1.5 1.5 0 013 0v4V4.5a1.5 1.5 0 013 0V10V6.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-3l-3-5a1.5 1.5 0 012.5-1.5L8 14z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3.5a5.5 5.5 0 00-5.5 5.5v3.5L4.5 16v1.5h15V16l-2-3.5V9A5.5 5.5 0 0012 3.5zM10 19a2 2 0 004 0z"/></svg>',
+  loc:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg>',
+  wifi:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 6c3.3 0 6.3 1.3 8.5 3.5l1.6-1.6C19.5 5.3 15.9 3.8 12 3.8S4.5 5.3 1.9 7.9l1.6 1.6C5.7 7.3 8.7 6 12 6zm0 4.5c2.1 0 4 .8 5.3 2.2l1.6-1.6C17.1 9.3 14.7 8.3 12 8.3s-5.1 1-6.9 2.8l1.6 1.6c1.3-1.4 3.2-2.2 5.3-2.2zM12 15c-.9 0-1.7.4-2.3 1l2.3 2.3 2.3-2.3c-.6-.6-1.4-1-2.3-1z"/></svg>',
+  bt:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>',
+  spk:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 010 6" fill="none"/></svg>',
+  batt:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="3" y="8" width="16" height="8" rx="2.5"/><rect x="20" y="10.5" width="1.6" height="3" rx=".8"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
+};
+const sett = document.getElementById('sett'); let sStack = [];
+const row = (t,ic,col,v,go,chev=true) => `<div class="row" ${go?`onclick="${go}"`:''}><div class="ico" style="background:linear-gradient(180deg,${col}cc,${col})">${IC[ic]||''}</div>${t}<span class="v">${v||''}</span>${chev&&go?'<span class="chev">›</span>':''}</div>`;
+const swrow = (t,ic,col,on) => `<div class="row" onclick="this.querySelector('.sw').classList.toggle('on')"><div class="ico" style="background:linear-gradient(180deg,${col}cc,${col})">${IC[ic]||''}</div>${t}<div class="sw ${on?'on':''}"></div></div>`;
+const darkNow = () => document.getElementById('wall').style.filter !== '';
+const sPages = {
+  main: () => `<h1>Settings</h1>
+   <div class="grp">${row('Appearance','half','#1c1c1e',darkNow()?'Dark':'Light',"spush('appearance','Appearance')")}${row('Wallpaper','photo','#30b0c7','',"spush('wallpaper','Wallpaper')")}${row('Dynamic Island','island','#1c1c1e','',null)}${row('Liquid Glass','drop','#5ac8fa','Balanced',null)}${row('Home Screen & App Library','grid','#5e5ce6','4×4',null)}</div>
+   <div class="grp">${swrow('iOS Lock Screen','lock','#8e8e93',1)}${swrow('Block Android Pull-Down Shade','hand','#ff3b30',1)}${swrow('Haptics','bell','#ff2d55',1)}</div>
+   <div class="grp">${row('Digital Detox · Hidden Apps','lock','#34c759','',null)}</div>
+   <div class="grp">${row('Notification Access','bell','#ff3b30','Off',null)}${row('Location (Weather)','loc','#007aff','On',null)}</div>
+   <div class="grp">${row('Wi-Fi','wifi','#007aff','',null)}${row('Bluetooth','bt','#007aff','',null)}${row('Display & Brightness','sun','#007aff','',null)}${row('Sounds & Haptics','spk','#ff2d55','',null)}${row('Battery','batt','#34c759','',null)}${row('All Android Settings','gear','#8e8e93','',null)}</div>`,
+  appearance: () => `<h1>Appearance</h1><div class="grp"><div class="opts">
+     <div class="opt ${darkNow()?'':'sel'}" onclick="setDark(false);sref()"><div class="th"><i class="${document.getElementById('wall').className}"></i></div>Light<div class="rd"></div></div>
+     <div class="opt ${darkNow()?'sel':''}" onclick="setDark(true);sref()"><div class="th"><i class="${document.getElementById('wall').className}" style="filter:brightness(.6)"></i></div>Dark<div class="rd"></div></div></div>
+     ${swrow('Automatic','','#8e8e93',0).replace(/<div class="ico".*?<\/div>/,'')}</div>
+     <div class="grp">${row('Liquid Glass','','#5ac8fa','Balanced',null).replace(/<div class="ico".*?<\/div>/,'')}</div><div class="foot">Dark dims the wallpaper and Home Screen.</div>`,
+  wallpaper: () => `<h1>Wallpaper</h1><div class="grp">${row('Add Your Own Photo…','photo','#ff9500','',"alert('On Android this opens your photo picker')",false)}${swrow('Also Set as Android Wallpaper','',' #8e8e93',1).replace(/<div class="ico".*?<\/div>/,'')}</div>
+     <div class="grp"><div class="row" onclick="wall(0)">Aurora</div><div class="row" onclick="wall(1)">Ocean</div><div class="row" onclick="wall(2)">Sunset</div></div>`
+};
+function sref(){ const cur=document.querySelector('#sett .pg:last-of-type'); if(!cur) return; const k=cur.dataset.k; cur.innerHTML=sPages[k](); }
+function spage(k){ const d=document.createElement('div'); d.className='pg'; d.dataset.k=k; d.innerHTML=sPages[k](); return d; }
+function spush(k,title){ const prev=sett.querySelector('.pg:last-of-type'); prev.classList.add('off'); const d=spage(k); d.classList.add('next'); sett.appendChild(d);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.remove('next'))); sStack.push(title); snav(); }
+function sback(){ if(!sStack.length) return closeSettings(); const pgs=sett.querySelectorAll('.pg'); const cur=pgs[pgs.length-1]; cur.classList.add('next'); setTimeout(()=>cur.remove(),300);
+  pgs[pgs.length-2].classList.remove('off'); sStack.pop(); snav(); setTimeout(sref,310); }
+function snav(){ const b=document.getElementById('sback'), t=document.getElementById('sttl');
+  b.style.display=''; b.textContent='‹ '+(sStack.length>1?sStack[sStack.length-2]:'Settings'); t.textContent=sStack.length?sStack[sStack.length-1]:''; t.style.opacity=sStack.length?1:0; }
+document.getElementById('sback').onclick=()=>sback();
+function openSettings(){ closeAll(); sStack=[]; sett.querySelectorAll('.pg').forEach(e=>e.remove()); sett.appendChild(spage('main')); document.getElementById('sback').style.display='none'; document.getElementById('sttl').style.opacity=0;
+  sett.classList.add('open'); document.body.classList.add('sett'); }
+function closeSettings(){ sett.classList.remove('open'); document.body.classList.remove('sett'); }
 function show(id, on){ const e=document.getElementById(id);
   e.classList.toggle({cc:'hidden-top',spot:'hidden-fade',lib:'hidden-right',lock:'hidden-top'}[id], !on);
   home.style.filter = on && id!=='lock' ? 'blur(6px)' : '';
   if(id==='lock') document.body.classList.toggle('locked', on); if(id==='spot'&&on) setTimeout(()=>q.focus(),300); }
-function closeAll(){ ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
+function closeAll(){ if (typeof closeSettings==='function') closeSettings();  ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
 function wall(i){ wall_.className='w'+i; lwall.className='lwall w'+i; } const wall_=document.getElementById('wall');
 function lock(){ closeAll(); show('lock', true); }
 function unlock(){ const isl=document.getElementById('island');
@@ -386,6 +464,7 @@ phone.addEventListener('pointerup', e => {
   const r = phone.getBoundingClientRect(), dx = e.clientX - r.left - sx, dy = e.clientY - r.top - sy; const x0 = sx, y0 = sy; sx = null;
   const lockOpen = !document.getElementById('lock').classList.contains('hidden-top');
   if (lockOpen) { if (dy < -80) unlock(); return; }
+  if (sett.classList.contains('open')) return;
   const cc = !document.getElementById('cc').classList.contains('hidden-top');
   const sp = !document.getElementById('spot').classList.contains('hidden-fade');
   const lb = !document.getElementById('lib').classList.contains('hidden-right');
@@ -397,6 +476,7 @@ phone.addEventListener('pointerup', e => {
   if (Math.abs(dx) > 60) { if (dx < 0) { page === 1 ? show('lib', true) : setPage(page + 1); } else setPage(page - 1); return; }
   const a = e.target.closest('.app');
   if (a && home.classList.contains('jiggle') && e.target.classList.contains('badge')) { a.remove(); return; }
+  if (a && !home.classList.contains('jiggle') && a.dataset.k === 'settings') { openSettings(); return; }
   if (a && !home.classList.contains('jiggle')) a.querySelector('.icon').animate([{transform:'scale(1)'},{transform:'scale(1.6)',opacity:0}],{duration:300});
   else if (!a && home.classList.contains('jiggle') && !e.target.closest('#done')) setJiggle(false);
 });
