@@ -144,7 +144,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         lp(emptyHint, 0, listTop + dp(8f), w, dp(24f))
         lp(indicator, 0, h - pr.homeIndicatorZone, w, pr.homeIndicatorZone)
         indicator.pillWidth = pr.homeIndicatorW.toFloat(); indicator.pillHeight = pr.homeIndicatorH.toFloat(); indicator.bottomGap = pr.homeIndicatorBottom.toFloat()
-        (faceId.layoutParams as LayoutParams).height = (pr.statusBarH + w * 0.1f).toInt()
+        (faceId.layoutParams as LayoutParams).height = (pr.statusBarH + w * 0.2f).toInt()
         faceId.requestLayout()
     }
 
@@ -195,18 +195,27 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     /** Intercept the release of the dismiss drag: when locked, unlock instead of just closing. */
-    override fun onWillClose() {
-        if (!locked) return
-        locked = false
+    private var unlocking = false
+
+    /**
+     * Swiping the locked cover up must NOT reveal the Home Screen: it springs back to fully covering the screen,
+     * Android's authentication runs over it, and only after success (and the Face ID animation) does it slide away.
+     */
+    override fun onCloseRequested(): Boolean {
+        if (!locked) return false
+        if (unlocking) { open(); return true }
+        unlocking = true
+        open()
         host.requestUnlock { ok ->
+            unlocking = false
             if (ok) {
-                padlock.open = true; padlock.invalidate()
+                locked = false
                 Haptics.confirm(this)
-            } else {
-                // keyguard refused/cancelled: put the lock screen back
-                locked = true; openImmediately()
-            }
+                postDelayed({ if (!locked) close() }, 1150)
+            } // refused / cancelled: the cover simply stays
         }
+        return true
+    }
     }
 
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */

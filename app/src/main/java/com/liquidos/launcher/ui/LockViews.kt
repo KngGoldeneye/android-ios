@@ -159,18 +159,19 @@ class FaceIdPillView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val base = Island.rect(w, rect)
-        val pillW = base.width(); val pillH = base.height()
-        val expW = maxOf(w * 0.31f, pillW * 1.25f); val expH = maxOf(w * 0.133f, pillH * 1.8f)
-        val cw = pillW + (expW - pillW) * expand
-        val ch = pillH + (expH - pillH) * expand
-        val top = base.top; val mid = base.centerX()
-        rect.set(mid - cw / 2, top, mid + cw / 2, top + ch)
-        val r = ch * (0.5f - 0.06f * expand)
+        val bl = base.left; val br = base.right; val bt = base.top; val bb = base.bottom; val mid = base.centerX()
+        // iOS grows the island DOWNWARD so the Face ID glyph sits below the camera hole, never over it
+        val extra = w * 0.13f
+        val expW = maxOf(br - bl, w * 0.34f)
+        val cw = (br - bl) + (expW - (br - bl)) * expand
+        val ch = (bb - bt) + extra * expand
+        rect.set(mid - cw / 2, bt, mid + cw / 2, bt + ch)
+        val r = minOf(ch / 2, w * 0.06f + (bb - bt) * 0.2f * (1f - expand))
         p.color = 0xFF000000.toInt()
         c.drawRoundRect(rect, r, r, p)
-        if (expand < 0.6f) return
-        val gs = ch * 0.58f
-        val cx = rect.centerX(); val cy = rect.centerY()
+        if (expand < 0.7f) return
+        val gs = extra * 0.62f
+        val cx = mid; val cy = bb + extra * 0.5f + (bt + ch - bb - extra) * 0.5f
         stroke.strokeWidth = gs * 0.075f
         if (success <= 0f || failed) {
             buildFace(cx, cy, gs)
