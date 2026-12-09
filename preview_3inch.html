@@ -220,13 +220,13 @@ const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')
 
 document.getElementById('p0').innerHTML =
   `<div class="widget glass"><div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div></div>
-   <div class="widget glass"><div class="wt" style="color:#ff453a">${days[now.getDay()].toUpperCase()}</div><div class="big">${now.getDate()}</div>
+   <div class="widget glass"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
      <div class="sub" style="margin-top:14px">No more events today</div></div>` +
   ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
 document.getElementById('p1').innerHTML =
   `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
      <div><div class="wt">Battery</div><div class="big">80%</div><div class="sub">Charging off</div></div>
-     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br>${months[now.getMonth()]} ${now.getDate()}</div></div></div>` +
+     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br><span data-live="monthday"></span></div></div></div>` +
   ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
@@ -240,6 +240,8 @@ function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=
 function faces(){ const d=new Date();
   document.querySelectorAll('.cal-day').forEach(e=>e.textContent=days[d.getDay()].slice(0,3).toUpperCase());
   document.querySelectorAll('.cal-num').forEach(e=>e.textContent=d.getDate());
+  const live={weekday:days[d.getDay()].toUpperCase(), day:d.getDate(), monthday:`${months[d.getMonth()]} ${d.getDate()}`};
+  document.querySelectorAll('[data-live]').forEach(e=>{ const v=String(live[e.dataset.live]); if(e.textContent!==v) e.textContent=v; });
   const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
   document.querySelectorAll('svg.hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
     v.querySelector('.m').setAttribute('transform',`rotate(${m*6} 50 50)`); v.querySelector('.s').setAttribute('transform',`rotate(${s*6} 50 50)`); }); }
