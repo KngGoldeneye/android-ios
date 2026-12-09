@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=480, height=854, initial-scale=1, user-scalable=no">
+<title>iOS 27.2.1 Mini Launcher – 480×854 preview</title>
+<style>
+  :root { --glass: 0.55; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; }
+  html, body { width: 100%; height: 100%; background: #111; font-family: -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #phone { position: relative; width: 480px; height: 854px; overflow: hidden; border-radius: 0; color: #fff;
+           box-shadow: 0 0 0 10px #000, 0 0 0 12px #333; }
+  #wall { position: absolute; inset: 0; transition: background 0.4s; }
+  .w0 { background: radial-gradient(120% 70% at 20% 10%, #ff9a6b 0%, transparent 55%),
+                    radial-gradient(90% 60% at 90% 40%, #8a5cff 0%, transparent 60%),
+                    radial-gradient(100% 70% at 30% 100%, #1fb6ff 0%, transparent 60%), #2a1f5c; }
+  .w1 { background: linear-gradient(160deg, #0f2027, #203a43 50%, #2c5364); }
+  .w2 { background: radial-gradient(100% 80% at 50% 0%, #ffd56b, #ff6b9a 50%, #5b2a86); }
+
+  /* Liquid glass */
+  .glass { position: relative; background: rgba(255,255,255,calc(var(--glass) * 0.32));
+           -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(255,255,255,0.12),
+                       inset 0 0 0 1px rgba(255,255,255,0.18), 0 8px 24px rgba(0,0,0,0.18); }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+           background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0) 40%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.10)); }
+
+  /* Status bar */
+  #status { position: absolute; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center;
+            justify-content: space-between; padding: 0 22px; font-weight: 600; font-size: 15px; z-index: 50; }
+  #status .right { display: flex; gap: 6px; align-items: center; }
+  .batt { width: 25px; height: 12px; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 4px; padding: 1px; position: relative; }
+  .batt::after { content: ""; position: absolute; right: -4px; top: 3px; width: 2px; height: 4px; background: rgba(255,255,255,.8); border-radius: 1px; }
+  .batt i { display: block; height: 100%; width: 80%; background: #fff; border-radius: 2px; }
+
+  /* Home */
+  #home { position: absolute; inset: 34px 0 0 0; transition: transform .35s cubic-bezier(.2,.9,.3,1.15), filter .3s; }
+  #pages { display: flex; width: 960px; height: 640px; transition: transform .4s cubic-bezier(.2,.9,.3,1.1); }
+  .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
+          grid-auto-rows: 108px; column-gap: 18px; row-gap: 4px; align-content: start; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
+  .icon { width: 82px; height: 82px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.15), 0 4px 10px rgba(0,0,0,.18);
+          transition: transform .15s; position: relative; overflow: hidden; }
+  .icon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.35), transparent 45%); }
+  .icon svg { width: 54%; height: 54%; position: relative; z-index: 1; }
+  .app:active .icon { transform: scale(.9); filter: brightness(.85); }
+  .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
+  .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
+  .widget.wide { grid-column: span 4; }
+  .wt { font-size: 15px; font-weight: 600; }
+  .big { font-size: 48px; font-weight: 300; line-height: 1.05; }
+  .sub { font-size: 13px; opacity: .85; }
+
+  /* jiggle */
+  .jiggle .app { animation: jig .28s infinite alternate ease-in-out; }
+  .jiggle .app:nth-child(2n) { animation-delay: -.14s; }
+  @keyframes jig { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+  .badge { display: none; position: absolute; top: -6px; left: 6px; width: 26px; height: 26px; border-radius: 50%;
+           background: rgba(120,120,128,.85); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+           font-size: 22px; line-height: 24px; text-align: center; z-index: 3; color: #fff; }
+  .jiggle .badge { display: block; }
+  #done { display: none; position: absolute; top: 40px; right: 18px; padding: 6px 16px; border-radius: 16px; font-weight: 600; z-index: 30; cursor: pointer; }
+  .jiggle ~ #done, #home.jiggle #done { display: block; }
+
+  #dots { position: absolute; top: 650px; left: 0; right: 0; display: flex; justify-content: center; }
+  #dots .pill { display: flex; gap: 8px; padding: 7px 12px; border-radius: 14px; }
+  #dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  #dots i.on { background: #fff; }
+  #dock { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 112px; border-radius: 38px;
+          display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 0 12px; }
+  #dock .label { display: none; }
+  #indicator { position: absolute; bottom: 7px; left: 50%; width: 150px; height: 5px; margin-left: -75px;
+               background: rgba(255,255,255,.9); border-radius: 3px; z-index: 60; cursor: pointer; }
+
+  /* Overlays */
+  .ov { position: absolute; inset: 0; z-index: 40; transition: transform .45s cubic-bezier(.2,.9,.3,1.05), opacity .3s; }
+  .hidden-top { transform: translateY(-100%); }
+  .hidden-right { transform: translateX(100%); }
+  .hidden-fade { opacity: 0; pointer-events: none; }
+
+  #cc { padding: 52px 22px; background: rgba(0,0,0,.25); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  #cc .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 96px; gap: 14px; }
+  .mod { border-radius: 26px; display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 12px; gap: 4px; cursor: pointer; }
+  .mod.sq { grid-column: span 2; grid-row: span 2; display: grid; grid-template-columns: 1fr 1fr; padding: 14px; gap: 12px; }
+  .btn { width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+         background: rgba(255,255,255,.18); margin: auto; cursor: pointer; transition: background .2s, transform .15s; }
+  .btn.on { background: #0a84ff; } .btn.on.g { background: #30d158; } .btn.on.o { background: #ff9f0a; }
+  .btn:active { transform: scale(.92); }
+  .btn svg, .mod svg { width: 28px; height: 28px; }
+  .slider { grid-row: span 2; border-radius: 26px; overflow: hidden; position: relative; cursor: ns-resize; }
+  .slider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.92); }
+  .slider svg { position: absolute; bottom: 14px; left: 50%; margin-left: -14px; z-index: 2; }
+
+  #lock { background: inherit; display: flex; flex-direction: column; align-items: center; padding-top: 70px; cursor: grab; }
+  #lock .date { font-size: 20px; font-weight: 600; opacity: .9; }
+  #lock .time { font-size: 104px; font-weight: 700; letter-spacing: -2px; line-height: 1;
+                background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6));
+                -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #lock .hint { position: absolute; bottom: 34px; font-size: 14px; opacity: .8; }
+  #faceid { margin-top: 26px; width: 60px; height: 60px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+  #faceid svg { width: 36px; height: 36px; }
+  .scan svg { animation: pulse .6s 2; } @keyframes pulse { 50% { transform: scale(.8); } }
+
+  #spot { padding: 56px 18px; background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+  #spot input { width: 100%; height: 46px; border-radius: 23px; border: 0; padding: 0 18px; font-size: 17px; color: #fff; outline: none; }
+  #spot input::placeholder { color: rgba(255,255,255,.7); }
+  #spot .res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 22px; }
+
+  #lib { padding: 52px 18px; background: rgba(0,0,0,.25); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); overflow-y: auto; }
+  #lib .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  #lib .cat { border-radius: 30px; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #lib .cat .icon { width: 74px; height: 74px; border-radius: 20px; margin: auto; }
+  #lib .cname { grid-column: span 2; text-align: center; font-size: 13px; opacity: .85; }
+
+  #panel { position: fixed; right: 16px; top: 16px; width: 230px; color: #ddd; font-size: 13px; line-height: 1.5; }
+  #panel b { color: #fff; } #panel input { width: 100%; } #panel button { margin: 2px 2px 0 0; padding: 3px 8px; }
+  @media (max-width: 1000px) { #panel { display: none; } }
+</style>
+</head>
+<body>
+<div id="phone">
+  <div id="wall" class="w0"></div>
+
+  <div id="status"><span id="clock">9:41</span>
+    <span class="right">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="#fff"><path d="M8.5 2.5c2.4 0 4.6.9 6.2 2.5l1.3-1.3C14 1.8 11.4.7 8.5.7S3 1.8 1 3.7L2.3 5c1.6-1.6 3.8-2.5 6.2-2.5zm0 3.4c1.5 0 2.8.6 3.8 1.5l1.3-1.3C12.3 4.8 10.5 4 8.5 4s-3.8.8-5.1 2.1l1.3 1.3c1-.9 2.3-1.5 3.8-1.5zm0 3.4c-.6 0-1.1.2-1.5.6L8.5 11.4 10 9.9c-.4-.4-.9-.6-1.5-.6z"/></svg>
+      <span class="batt"><i></i></span>
+    </span>
+  </div>
+
+  <div id="home">
+    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div></div>
+    <div id="dots"><span class="pill glass"><i class="on"></i><i></i></span></div>
+    <div id="dock" class="glass"></div>
+    <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
+  </div>
+
+  <!-- Control Center -->
+  <div id="cc" class="ov hidden-top">
+    <div class="grid">
+      <div class="mod sq glass">
+        <div class="btn on o" data-t title="Airplane">✈</div>
+        <div class="btn on g" data-t title="Cellular"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 18h3v3H4zM10 13h3v8h-3zM16 7h3v14h-3z"/></svg></div>
+        <div class="btn on" data-t title="Wi-Fi"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 6c3.3 0 6.3 1.3 8.5 3.5l1.6-1.6C19.5 5.3 15.9 3.8 12 3.8S4.5 5.3 1.9 7.9l1.6 1.6C5.7 7.3 8.7 6 12 6zm0 4.5c2.1 0 4 .8 5.3 2.2l1.6-1.6C17.1 9.3 14.7 8.3 12 8.3s-5.1 1-6.9 2.8l1.6 1.6c1.3-1.4 3.2-2.2 5.3-2.2zM12 15c-.9 0-1.7.4-2.3 1l2.3 2.3 2.3-2.3c-.6-.6-1.4-1-2.3-1z"/></svg></div>
+        <div class="btn on" data-t title="Bluetooth"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+      </div>
+      <div class="mod sq glass" style="grid-template-columns:1fr;text-align:center">
+        <div style="font-size:14px;font-weight:600">Not Playing</div>
+        <div style="display:flex;justify-content:space-around;font-size:26px"><span>⏮</span><span data-play style="cursor:pointer">▶</span><span>⏭</span></div>
+      </div>
+      <div class="mod glass"><div class="btn" data-t title="Rotation lock">🔒</div></div>
+      <div class="mod glass"><div class="btn" data-t title="Silent">🔕</div></div>
+      <div class="slider glass" data-s><div class="fill" style="height:60%"></div><svg viewBox="0 0 24 24" fill="#888"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#888" stroke-width="2"/></svg></div>
+      <div class="slider glass" data-s><div class="fill" style="height:40%"></div><svg viewBox="0 0 24 24" fill="#888"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
+      <div class="mod glass"><div class="btn" data-t title="Flashlight">🔦</div></div>
+      <div class="mod glass"><div class="btn" data-t title="Timer">⏱</div></div>
+    </div>
+  </div>
+
+  <!-- Spotlight -->
+  <div id="spot" class="ov hidden-fade">
+    <input class="glass" id="q" placeholder="🔍  Search" oninput="search()">
+    <div class="res" id="results"></div>
+  </div>
+
+  <!-- App Library -->
+  <div id="lib" class="ov hidden-right">
+    <input class="glass" style="width:100%;height:42px;border-radius:21px;border:0;padding:0 18px;color:#fff;font-size:16px" placeholder="App Library">
+    <div class="cats" id="cats"></div>
+  </div>
+
+  <!-- Lock screen -->
+  <div id="lock" class="ov">
+    <div class="date" id="ldate"></div>
+    <div class="time" id="ltime">9:41</div>
+    <div id="faceid" class="glass"><svg viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg></div>
+    <div class="hint">Swipe up to open</div>
+  </div>
+
+  <div id="indicator" title="Home"></div>
+</div>
+
+<div id="panel">
+  <b>iOS 27.2.1 Mini Launcher – preview</b><br>
+  Long-press icon → jiggle mode<br>
+  Drag down from top-right → Control Center<br>
+  Drag down mid-screen → Spotlight<br>
+  Swipe left past last page → App Library<br>
+  Click home pill → home / unlock<br><br>
+  Glass translucency <input type="range" min="0" max="100" value="55" oninput="document.documentElement.style.setProperty('--glass', this.value/100)"><br>
+  Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><br>
+  <button onclick="lock()">Lock</button>
+</div>
+
+<script>
+const G = {
+  phone:'<path fill="#fff" d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 013 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>',
+  browser:'<circle cx="12" cy="12" r="9" fill="none" stroke="#1a8cff" stroke-width="1.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#ff3b30"/><path d="M8.5 15.5l2-5 3 3z" fill="#fff" stroke="#8e8e93" stroke-width=".5"/>',
+  messages:'<path fill="#fff" d="M12 3.5c5 0 9 3.3 9 7.4s-4 7.4-9 7.4c-.9 0-1.8-.1-2.6-.3L5 20l1-3.8C4.2 14.9 3 13 3 10.9 3 6.8 7 3.5 12 3.5z"/>',
+  music:'<path fill="#fff" d="M9 17.5V6l11-2.5v11.8"/><circle cx="7" cy="17.5" r="2.6" fill="#fff"/><circle cx="18" cy="15.3" r="2.6" fill="#fff"/>',
+  mail:'<rect x="2.5" y="5.5" width="19" height="13" rx="2" fill="#fff"/><path d="M3 6.5l9 6.5 9-6.5" fill="none" stroke="#1a8cff" stroke-width="1.4"/>',
+  calendar:'<text x="12" y="8.5" font-size="5" text-anchor="middle" fill="#ff3b30" font-weight="700" font-family="sans-serif">WED</text><text x="12" y="20" font-size="12" text-anchor="middle" fill="#111" font-family="sans-serif">9</text>',
+  photos:[['#ff9f0a',0],['#ffd60a',45],['#30d158',90],['#64d2ff',135],['#0a84ff',180],['#bf5af2',225],['#ff375f',270],['#ff3b30',315]].map(([c,r])=>`<ellipse cx="12" cy="7" rx="2.6" ry="4.6" fill="${c}" opacity=".85" transform="rotate(${r} 12 12)"/>`).join(''),
+  camera:'<rect x="2.5" y="7" width="19" height="12" rx="2.5" fill="#3a3a3c"/><path d="M8.5 7l1.5-2.5h4L15.5 7" fill="#3a3a3c"/><circle cx="12" cy="13" r="4" fill="#1c1c1e" stroke="#8e8e93" stroke-width="1.2"/>',
+  maps:'<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z" fill="#9be15d"/><path d="M15 5v16" stroke="#fff" stroke-width="2.4"/><circle cx="9" cy="10" r="2.6" fill="#0a84ff" stroke="#fff"/>',
+  weather:'<circle cx="9" cy="9" r="4" fill="#ffd60a"/><path fill="#fff" d="M8 19a4 4 0 010-8 5 5 0 019.6 1.5A3.3 3.3 0 0117 19z"/>',
+  clock:'<circle cx="12" cy="12" r="9.5" fill="#fff"/><path d="M12 6v6l4 2" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M12 12l-3 5" stroke="#ff9f0a" stroke-width="1"/>',
+  notes:'<rect x="4" y="3" width="16" height="18" rx="2" fill="#fff"/><rect x="4" y="3" width="16" height="4.5" rx="2" fill="#ffd60a"/><path d="M7 11h10M7 14h10M7 17h7" stroke="#c7c7cc"/>',
+  reminders:'<circle cx="6" cy="7" r="1.6" fill="#0a84ff"/><circle cx="6" cy="12" r="1.6" fill="#ff3b30"/><circle cx="6" cy="17" r="1.6" fill="#ff9f0a"/><path d="M10 7h10M10 12h10M10 17h10" stroke="#c7c7cc" stroke-width="1.4"/>',
+  settings:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-dasharray="2.2 1.8"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#fff"/>',
+  store:'<path d="M9.5 5l6 10.5M14.5 5l-6 10.5M6 15.5h12M8 19l1-2M16 19l-1-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+  calculator:'<g fill="#a5a5a5"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/></g><circle cx="18" cy="6" r="2" fill="#ff9f0a"/><g fill="#505050"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/></g><circle cx="18" cy="12" r="2" fill="#ff9f0a"/><circle cx="18" cy="18" r="2" fill="#ff9f0a"/>',
+  files:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="#64b5ff"/><path d="M3 10h18" stroke="#fff" stroke-width=".8"/>',
+  contacts:'<circle cx="12" cy="9" r="3.6" fill="#8e8e93"/><path d="M5 19c1-3.6 4-5 7-5s6 1.4 7 5" fill="#8e8e93"/>',
+};
+const BG = { phone:'linear-gradient(#5df57a,#29c443)', browser:'linear-gradient(#fff,#e6e6eb)', messages:'linear-gradient(#5df57a,#29c443)',
+  music:'linear-gradient(#ff6782,#fa233b)', mail:'linear-gradient(#45b4ff,#1a7cf5)', calendar:'#fff', photos:'#fff', camera:'linear-gradient(#e5e5ea,#aeaeb2)',
+  maps:'linear-gradient(#f2efe6,#e2dcc9)', weather:'linear-gradient(#4fb3ff,#1c6fd6)', clock:'#111', notes:'linear-gradient(#fffbe6,#fff2b3)', reminders:'#fff',
+  settings:'linear-gradient(#a3a3a8,#6e6e73)', store:'linear-gradient(#26c4ff,#1572f0)', calculator:'#1c1c1e', files:'#fff', contacts:'linear-gradient(#e5e5ea,#c7c7cc)' };
+const NAMES = { browser:'Browser', store:'Store' };
+const name = k => NAMES[k] || k[0].toUpperCase() + k.slice(1);
+const icon = k => `<div class="icon" style="background:${BG[k]}"><svg viewBox="0 0 24 24">${G[k]}</svg></div>`;
+const app = k => `<div class="app" data-k="${k}"><span class="badge">–</span>${icon(k)}<span class="label">${name(k)}</span></div>`;
+
+const now = new Date();
+const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')}`;
+
+document.getElementById('p0').innerHTML =
+  `<div class="widget glass"><div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div></div>
+   <div class="widget glass"><div class="wt" style="color:#ff453a">${days[now.getDay()].toUpperCase()}</div><div class="big">${now.getDate()}</div>
+     <div class="sub" style="margin-top:14px">No more events today</div></div>` +
+  ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
+document.getElementById('p1').innerHTML =
+  `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+     <div><div class="wt">Battery</div><div class="big">80%</div><div class="sub">Charging off</div></div>
+     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br>${months[now.getMonth()]} ${now.getDate()}</div></div></div>` +
+  ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
+document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
+
+const ALL = Object.keys(G);
+document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages','browser','music']],['Productivity',['mail','notes','reminders','files']],
+  ['Photo & Video',['photos','camera','music','clock']],['Utilities',['settings','calculator','store','contacts']],['Travel',['maps','weather','calendar','clock']]]
+  .map(([n,a])=>`<div class="cat glass">${a.map(icon).join('')}<div class="cname">${n}</div></div>`).join('');
+
+function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
+  ldate.textContent=`${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`; }
+tick(); setInterval(tick, 10000);
+
+const home = document.getElementById('home'), pages = document.getElementById('pages');
+let page = 0;
+function setPage(p){ page=Math.max(0,Math.min(1,p)); pages.style.transform=`translateX(${-480*page}px)`;
+  document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('on',i===page)); }
+function setJiggle(on){ home.classList.toggle('jiggle', on); }
+function show(id, on){ const e=document.getElementById(id);
+  e.classList.toggle({cc:'hidden-top',spot:'hidden-fade',lib:'hidden-right',lock:'hidden-top'}[id], !on);
+  home.style.filter = on && id!=='lock' ? 'blur(6px)' : ''; if(id==='spot'&&on) setTimeout(()=>q.focus(),300); }
+function closeAll(){ ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
+function wall(i){ wall_.className='w'+i; } const wall_=document.getElementById('wall');
+function lock(){ closeAll(); show('lock', true); }
+function unlock(){ const f=document.getElementById('faceid'); f.classList.add('scan');
+  setTimeout(()=>{ f.classList.remove('scan'); show('lock',false);
+    home.animate([{transform:'scale(1.15)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:450,easing:'cubic-bezier(.2,.9,.3,1.1)'}); }, 650); }
+function search(){ const s=q.value.toLowerCase(); results.innerHTML = s ? ALL.filter(k=>name(k).toLowerCase().includes(s)).map(app).join('') : ''; }
+
+document.getElementById('indicator').onclick = () => document.getElementById('lock').classList.contains('hidden-top') ? closeAll() : unlock();
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); b.classList.toggle('on'); });
+document.querySelector('[data-play]').onclick=e=>{ e.target.textContent = e.target.textContent==='▶'?'⏸':'▶'; };
+document.querySelectorAll('[data-s]').forEach(s=>{ const f=s.firstElementChild;
+  const set=e=>{ const r=s.getBoundingClientRect(); f.style.height=Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100))+'%'; };
+  s.onpointerdown=e=>{ e.stopPropagation(); s.setPointerCapture(e.pointerId); set(e); s.onpointermove=set; s.onpointerup=()=>s.onpointermove=null; }; });
+
+// Gestures
+const phone = document.getElementById('phone');
+let sx, sy, st, lp, moved;
+phone.addEventListener('pointerdown', e => {
+  if (e.target.closest('[data-s],input,#panel')) return;
+  const r = phone.getBoundingClientRect(); sx = e.clientX - r.left; sy = e.clientY - r.top; st = Date.now(); moved = false;
+  const a = e.target.closest('.app');
+  if (a && !document.querySelector('.ov:not(.hidden-top):not(.hidden-fade):not(.hidden-right):not(#lock)'))
+    lp = setTimeout(() => { setJiggle(true); moved = true; navigator.vibrate && navigator.vibrate(10); }, 500);
+});
+phone.addEventListener('pointermove', e => {
+  if (sx == null) return; const r = phone.getBoundingClientRect();
+  if (Math.hypot(e.clientX - r.left - sx, e.clientY - r.top - sy) > 10) clearTimeout(lp);
+});
+phone.addEventListener('pointerup', e => {
+  clearTimeout(lp); if (sx == null) return;
+  const r = phone.getBoundingClientRect(), dx = e.clientX - r.left - sx, dy = e.clientY - r.top - sy; const x0 = sx, y0 = sy; sx = null;
+  const lockOpen = !document.getElementById('lock').classList.contains('hidden-top');
+  if (lockOpen) { if (dy < -80) unlock(); return; }
+  const cc = !document.getElementById('cc').classList.contains('hidden-top');
+  const sp = !document.getElementById('spot').classList.contains('hidden-fade');
+  const lb = !document.getElementById('lib').classList.contains('hidden-right');
+  if (cc) { if (dy < -60 || (Math.abs(dy) < 8 && !e.target.closest('.mod,.slider'))) show('cc', false); return; }
+  if (sp) { if (dy < -60 || (Math.abs(dy)<8 && !e.target.closest('input,.app'))) show('spot', false); return; }
+  if (lb) { if (dx > 80) show('lib', false); return; }
+  if (moved) return;
+  if (dy > 60 && Math.abs(dx) < dy) { if (y0 < 50 && x0 > 300) show('cc', true); else show('spot', true); return; }
+  if (Math.abs(dx) > 60) { if (dx < 0) { page === 1 ? show('lib', true) : setPage(page + 1); } else setPage(page - 1); return; }
+  const a = e.target.closest('.app');
+  if (a && home.classList.contains('jiggle') && e.target.classList.contains('badge')) { a.remove(); return; }
+  if (a && !home.classList.contains('jiggle')) a.querySelector('.icon').animate([{transform:'scale(1)'},{transform:'scale(1.6)',opacity:0}],{duration:300});
+  else if (!a && home.classList.contains('jiggle') && !e.target.closest('#done')) setJiggle(false);
+});
+</script>
+</body>
+</html>
