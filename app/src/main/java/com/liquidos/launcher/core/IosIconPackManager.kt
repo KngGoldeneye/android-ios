@@ -27,7 +27,7 @@ import kotlin.math.sin
  * Turns every Android launcher icon into an iOS-style squircle icon.
  *  1. Known system apps (Phone, Messages, Camera, Settings, Gallery, Browser, Clock, Calculator,
  *     Play Store, Mail, Calendar, Music, Contacts, Files, Maps, Notes, Weather…) are replaced by the
- *     bundled `res/drawable/ic_ios_*.xml` artwork and relabelled.
+ *     bundled `res/drawable-nodpi/ic_ios_*.png` artwork and relabelled.
  *  2. Adaptive icons are rendered full-bleed (both layers) and masked.
  *  3. Legacy icons get a full-bleed tile (white, or the icon itself if it is already square) and are masked.
  * The mask is a continuous-curvature superellipse (n≈5) whose corner reads as Apple's ~22.5% radius.
@@ -130,7 +130,7 @@ object IosIconPackManager {
         val c = Canvas(square)
         if (rep != null) {
             drawRes(ctx, c, rep.res, size)
-            if (rep.res == R.drawable.ic_ios_calendar) drawCalendarFace(c, size)
+            drawLiveFace(c, rep.res, size)
         } else {
             val d = try { info.getIcon(0) } catch (t: Throwable) { null }
             drawForeign(ctx, c, d, size)
@@ -142,7 +142,7 @@ object IosIconPackManager {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         drawRes(ctx, c, res, size)
-        if (res == R.drawable.ic_ios_calendar) drawCalendarFace(c, size)
+        drawLiveFace(c, res, size)
         return mask(square, size)
     }
 
@@ -181,6 +181,33 @@ object IosIconPackManager {
             c.save(); c.scale(0.8f, 0.8f, size / 2f, size / 2f); c.drawBitmap(tmp, 0f, 0f, p); c.restore()
         }
         tmp.recycle()
+    }
+
+    private fun drawLiveFace(c: Canvas, res: Int, size: Int) {
+        if (res == R.drawable.ic_ios_calendar) drawCalendarFace(c, size)
+        else if (res == R.drawable.ic_ios_clock) drawClockHands(c, size)
+    }
+
+    /** Hour/minute hands and orange second hand, set to the time the icon is built. */
+    private fun drawClockHands(c: Canvas, size: Int) {
+        val now = Calendar.getInstance()
+        val cx = size / 2f
+        val m = now.get(Calendar.MINUTE) + now.get(Calendar.SECOND) / 60f
+        val h = (now.get(Calendar.HOUR) + m / 60f) * 30f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.strokeCap = Paint.Cap.ROUND
+        p.setShadowLayer(size * 0.012f, 0f, size * 0.008f, 0x55000000)
+        fun hand(deg: Float, len: Float, w: Float, color: Int, tail: Float = 0f) {
+            p.color = color; p.strokeWidth = size * w
+            val a = Math.toRadians(deg.toDouble())
+            val sx = Math.sin(a).toFloat(); val cy = -Math.cos(a).toFloat()
+            c.drawLine(cx - sx * size * tail, cx - cy * size * tail, cx + sx * size * len, cx + cy * size * len, p)
+        }
+        hand(h, 0.2f, 0.035f, 0xFF1C1C1E.toInt())
+        hand(m * 6f, 0.31f, 0.025f, 0xFF1C1C1E.toInt())
+        hand(now.get(Calendar.SECOND) * 6f, 0.34f, 0.011f, 0xFFFF6A00.toInt(), 0.07f)
+        p.clearShadowLayer(); p.color = 0xFFFF6A00.toInt(); c.drawCircle(cx, cx, size * 0.028f, p)
+        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cx, size * 0.011f, p)
     }
 
     /** Live calendar face: red weekday + big date numeral. */
