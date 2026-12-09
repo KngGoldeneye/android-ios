@@ -195,13 +195,20 @@ class IosSettingsActivity : Activity() {
         })
     }
 
+    private fun lighten(c: Int): Int {
+        fun f(v: Int) = (v + (255 - v) * 0.22f).toInt()
+        return android.graphics.Color.rgb(f(android.graphics.Color.red(c)), f(android.graphics.Color.green(c)), f(android.graphics.Color.blue(c)))
+    }
+
     private fun iconView(glyph: Glyphs.G?, color: Int, bitmap: Bitmap? = null): View = object : View(this) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
             if (bitmap != null) { c.drawBitmap(bitmap, null, android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat()), p); return }
             p.color = color
+            p.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), lighten(color), color, android.graphics.Shader.TileMode.CLAMP)
             val path = IosIconPackManager.squircle(width.toFloat())
             c.drawPath(path, p)
+            p.shader = null
             glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.66f, 0xFFFFFFFF.toInt()) }
         }
     }
@@ -242,11 +249,11 @@ class IosSettingsActivity : Activity() {
     // ------------------------------------------------------------------ pages
     private fun buildMain(): View = scrollPage("Settings") {
         section {
-            row("Appearance", Glyphs.G.MOON, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
+            row("Appearance", Glyphs.G.HALF, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
                 onClick = { push("Appearance", buildAppearance()) })
-            row("Wallpaper", Glyphs.G.PHOTO, 0xFF32ADE6.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
-            row("Dynamic Island", Glyphs.G.PLUS, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
-            row("Liquid Glass", Glyphs.G.SUN, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+            row("Wallpaper", Glyphs.G.PHOTO, 0xFF30B0C7.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
+            row("Dynamic Island", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
+            row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
         }
@@ -264,11 +271,11 @@ class IosSettingsActivity : Activity() {
                 onClick = { open(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) })
             row("Modify System Settings", Glyphs.G.SUN, 0xFF007AFF.toInt(), value = if (Settings.System.canWrite(context)) "On" else "Off",
                 onClick = { open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) })
-            row("Location (Weather)", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "On" else "Off",
+            row("Location (Weather)", Glyphs.G.LOCATION, 0xFF007AFF.toInt(), value = if (granted(Manifest.permission.ACCESS_COARSE_LOCATION)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1) })
-            row("Contacts (Search)", Glyphs.G.SEARCH, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
+            row("Contacts (Search)", Glyphs.G.PERSON, 0xFF8E8E93.toInt(), value = if (granted(Manifest.permission.READ_CONTACTS)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 2) })
-            row("Calendars (Widgets)", Glyphs.G.TIMER, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
+            row("Calendars (Widgets)", Glyphs.G.CALENDAR, 0xFFFF3B30.toInt(), value = if (granted(Manifest.permission.READ_CALENDAR)) "On" else "Off",
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 3) })
         }
         section("Device") {
@@ -276,7 +283,7 @@ class IosSettingsActivity : Activity() {
             row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
             row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
             row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
-            row("Sounds", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
+            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
             row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
             row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })

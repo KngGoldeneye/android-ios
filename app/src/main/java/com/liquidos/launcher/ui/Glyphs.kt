@@ -11,7 +11,7 @@ import android.graphics.RectF
  */
 object Glyphs {
     enum class G { AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, ROTATION_LOCK, BELL, CALCULATOR, CAMERA, TIMER, SUN, SPEAKER,
-        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR }
+        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR, HALF, ISLAND, DROP, LOCATION, PERSON, CALENDAR }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -180,6 +180,44 @@ object Glyphs {
                 r.set(cx + s * 0.1f, cy - s * 0.2f, cx + s * 0.1f + q, cy - s * 0.2f + q); c.drawRect(r, p)
                 r.set(cx - s * 0.2f, cy + s * 0.1f, cx - s * 0.2f + q, cy + s * 0.1f + q); c.drawRect(r, p)
                 r.set(cx + s * 0.08f, cy + s * 0.08f, cx + s * 0.08f + q, cy + s * 0.08f + q); c.drawRect(r, p)
+            }
+            G.HALF -> {      // Appearance: circle, right half filled
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                c.drawCircle(cx, cy, s * 0.36f, p)
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.36f, cy - s * 0.36f, cx + s * 0.36f, cy + s * 0.36f); c.drawArc(r, -90f, 180f, true, p)
+            }
+            G.ISLAND -> {
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.42f, cy - s * 0.12f, cx + s * 0.42f, cy + s * 0.12f); c.drawRoundRect(r, s * 0.12f, s * 0.12f, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.7f
+                r.set(cx - s * 0.2f, cy - s * 0.3f, cx + s * 0.2f, cy + s * 0.3f); c.drawRoundRect(r, s * 0.14f, s * 0.14f, p)
+            }
+            G.DROP -> {      // Liquid Glass
+                p.style = Paint.Style.FILL
+                path.moveTo(cx, cy - s * 0.42f); path.cubicTo(cx + s * 0.1f, cy - s * 0.2f, cx + s * 0.34f, cy, cx + s * 0.34f, cy + s * 0.16f)
+                path.cubicTo(cx + s * 0.34f, cy + s * 0.36f, cx + s * 0.18f, cy + s * 0.44f, cx, cy + s * 0.44f)
+                path.cubicTo(cx - s * 0.18f, cy + s * 0.44f, cx - s * 0.34f, cy + s * 0.36f, cx - s * 0.34f, cy + s * 0.16f)
+                path.cubicTo(cx - s * 0.34f, cy, cx - s * 0.1f, cy - s * 0.2f, cx, cy - s * 0.42f); path.close()
+                c.drawPath(path, p)
+            }
+            G.LOCATION -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(cx + s * 0.4f, cy - s * 0.4f); path.lineTo(cx - s * 0.36f, cy - s * 0.06f); path.lineTo(cx - s * 0.04f, cy + s * 0.06f)
+                path.lineTo(cx + s * 0.08f, cy + s * 0.38f); path.close()
+                c.drawPath(path, p)
+            }
+            G.PERSON -> {
+                p.style = Paint.Style.FILL
+                c.drawCircle(cx, cy - s * 0.16f, s * 0.17f, p)
+                r.set(cx - s * 0.32f, cy + s * 0.06f, cx + s * 0.32f, cy + s * 0.46f); c.drawRoundRect(r, s * 0.3f, s * 0.3f, p)
+            }
+            G.CALENDAR -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.36f, cy - s * 0.3f, cx + s * 0.36f, cy + s * 0.4f); c.drawRoundRect(r, s * 0.1f, s * 0.1f, p)
+                c.drawLine(cx - s * 0.36f, cy - s * 0.1f, cx + s * 0.36f, cy - s * 0.1f, p)
+                c.drawLine(cx - s * 0.18f, cy - s * 0.4f, cx - s * 0.18f, cy - s * 0.2f, p); c.drawLine(cx + s * 0.18f, cy - s * 0.4f, cx + s * 0.18f, cy - s * 0.2f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy + s * 0.14f, s * 0.07f, p)
             }
             G.POWER -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = sw
