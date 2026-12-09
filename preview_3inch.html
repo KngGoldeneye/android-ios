@@ -144,6 +144,28 @@
   #sett .opt .rd { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c7c7cc; display: flex; align-items: center; justify-content: center; }
   #sett .opt.sel .rd { background: #007aff; border-color: #007aff; } #sett .opt.sel .rd::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 700; }
 
+  /* Settings: controls */
+  #sett input[type=range] { width: 100%; accent-color: #007aff; margin: 8px 0 2px; }
+  #sett .box { padding: 12px 16px; } #sett .box .l { font-size: 15px; display: flex; justify-content: space-between; } #sett .box .l span { color: #8a8a8e; }
+  #sett .seg { display: flex; background: #eeeeef; border-radius: 9px; padding: 2px; margin: 12px 16px; } #sett .seg div { flex: 1; text-align: center; padding: 6px 0; border-radius: 7px; font-size: 14px; cursor: pointer; }
+  #sett .seg div.sel { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
+  #sett .wps { display: flex; gap: 10px; padding: 14px 14px 6px; flex-wrap: wrap; } #sett .wp { width: 84px; cursor: pointer; text-align: center; font-size: 12px; }
+  #sett .wp i { display: block; height: 150px; border-radius: 12px; margin-bottom: 4px; border: 2.5px solid transparent; background-size: cover; background-position: center; } #sett .wp.sel i { border-color: #007aff; }
+  #sett .pv { height: 150px; margin: 14px 16px 0; border-radius: 14px; position: relative; overflow: hidden; } #sett .pv i { position: absolute; inset: 0; }
+  #sett .pv .glass { position: absolute; left: 24px; right: 24px; top: 43px; height: 64px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #fff; }
+  #sett .row .sub { font-size: 13px; color: #8a8a8e; } #sett .row .ck { margin-left: auto; color: #007aff; font-weight: 700; }
+  #pin { position: absolute; inset: 0; z-index: 5; background: #f2f2f7; display: none; flex-direction: column; align-items: center; padding-top: 140px; }
+  #pin h2 { font-size: 20px; font-weight: 600; margin-bottom: 24px; } #pin .dots { display: flex; gap: 16px; margin-bottom: 36px; } #pin .dots i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #000; } #pin .dots i.f { background: #000; }
+  #pin .keys { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px; } #pin .keys div { height: 76px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 30px; cursor: pointer; } #pin .keys div:active { background: #d1d1d6; } #pin .cancel { margin-top: 24px; color: #007aff; cursor: pointer; }
+  #dimmer { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 90; }
+  #toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%) translateY(10px); background: rgba(30,30,32,.92); color: #fff; padding: 10px 18px; border-radius: 18px; font-size: 14px; z-index: 95; opacity: 0; transition: .25s; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #lnotifs .n { width: 430px; margin: 0 0 10px; height: 66px; border-radius: 22px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.25; }
+  #lnotifs { top: 478px; left: 25px; display: none; } #lnotifs.on { display: block; } #lnotifs img { width: 40px; height: 40px; border-radius: 10px; } #lnotifs b { display: block; font-size: 15px; } #lnotifs small { opacity: .7; }
+  body.nolabels .label { display: none; }
+  .page { overflow: hidden; height: 640px; } body.cols3 .widget { grid-column: span 3 !important; } body.cols3 .widget.wide { grid-column: span 3 !important; } body.cols3 .widget { grid-row: span 1 !important; overflow: hidden; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
+  #pages { --cols: 4; --isz: 82px; } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
+  #island { top: calc(10px + var(--idy, 0px)); } #island:not(.scan) { margin-left: calc(-59px + var(--idx, 0px)); } #island.scan { margin-left: calc(-82px + var(--idx, 0px)); } #island:not(.scan) { transform: scale(var(--isc, 1)); transform-origin: 50% 0; }
   /* Overlays */
   .ov { position: absolute; inset: 0; z-index: 40; transition: transform .45s cubic-bezier(.2,.9,.3,1.05), opacity .3s; }
   .hidden-top { transform: translateY(-100%); }
@@ -219,6 +241,7 @@
 
   <div id="sett"><div class="nav"><div class="back" id="sback" style="display:none"></div><div class="ttl" id="sttl"></div></div></div>
 
+  <div id="dimmer"></div><div id="toast"></div><input type="file" id="wpfile" accept="image/*" style="display:none">
   <div id="vol"><div class="fill" id="volfill" style="height:50%"></div><svg id="volico" viewBox="0 0 24 24" fill="#6d6d72"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
   <div id="status"><span id="clock">9:41</span>
@@ -286,6 +309,8 @@
     <div class="time" id="ltime">9:24</div>
     <div class="lw glass"><div><b id="ltemp">72°</b><small>Weather</small></div><div><span class="dow" id="ldow">WED</span><b id="lday">9</b></div></div>
     <div class="lbtn glass" id="lflash"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 2h8v4l-2 3v3h-4V9L8 6zM10 13h4v9h-4z"/></svg></div>
+    <div id="lnotifs"><div class="n glass"><img src="app/src/main/res/drawable-nodpi/ic_ios_messages.png"><div><b>Messages</b>Are we still on for lunch?<br><small>now</small></div></div>
+      <div class="n glass"><img src="app/src/main/res/drawable-nodpi/ic_ios_calendar.png"><div><b>Calendar</b>Design review in 15 minutes<br><small>5m ago</small></div></div></div>
     <div class="hint">Swipe up to open</div>
     <div class="lbtn glass" id="lcam"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zm0 2a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg></div>
   </div>
@@ -322,22 +347,27 @@ const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Satur
 const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')}`;
 
-document.getElementById('p0').innerHTML =
-  `<div class="widget glass"><div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div></div>
-   <div class="widget glass"><div class="wt" style="color:#ff453a">${days[now.getDay()].toUpperCase()}</div><div class="big">${now.getDate()}</div>
-     <div class="sub" style="margin-top:14px">No more events today</div></div>` +
-  ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
-document.getElementById('p1').innerHTML =
-  `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
-     <div><div class="wt">Battery</div><div class="big">80%</div><div class="sub">Charging off</div></div>
-     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br>${months[now.getMonth()]} ${now.getDate()}</div></div></div>` +
-  ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
-document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
-
 const ALL = Object.keys(G);
-document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages','browser','music']],['Productivity',['mail','notes','reminders','files']],
-  ['Photo & Video',['photos','camera','music','clock']],['Utilities',['settings','calculator','store','contacts']],['Travel',['maps','weather','calendar','clock']]]
-  .map(([n,a])=>`<div class="cat glass">${a.map(icon).join('')}<div class="cname">${n}</div></div>`).join('');
+const vis = k => !S.hidden.includes(k);
+function buildHome(){
+  const wx = S.loc ? `<div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div>`
+                   : `<div class="wt">Weather</div><div class="big" style="font-size:30px;margin-top:14px">Location Off</div><div class="sub" style="margin-top:14px">Turn on in Settings</div>`;
+  document.getElementById('p0').innerHTML =
+    `<div class="widget glass">${wx}</div>
+     <div class="widget glass"><div class="wt" style="color:#ff453a">${days[now.getDay()].toUpperCase()}</div><div class="big">${now.getDate()}</div>
+       <div class="sub" style="margin-top:14px">No more events today</div></div>` +
+    ['mail','calendar','photos','camera','maps','weather','clock','notes'].filter(vis).map(app).join('');
+  document.getElementById('p1').innerHTML =
+    `<div class="widget wide glass" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+       <div><div class="wt">Battery</div><div class="big">${S.batt}%</div><div class="sub">${S.lowp ? 'Low Power' : 'Charging off'}</div></div>
+       <div><div class="wt">Up Next</div><div class="sub" style="margin-top:8px">Nothing scheduled<br>${months[now.getMonth()]} ${now.getDate()}</div></div></div>` +
+    ['reminders','settings','store','calculator','files','contacts'].filter(vis).map(app).join('');
+  document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].filter(vis).map(app).join('');
+  document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages','browser','music']],['Productivity',['mail','notes','reminders','files']],
+    ['Photo & Video',['photos','camera','music','clock']],['Utilities',['settings','calculator','store','contacts']],['Travel',['maps','weather','calendar','clock']]]
+    .map(([n,a])=>`<div class="cat glass">${a.filter(vis).map(icon).join('')}<div class="cname">${n}</div></div>`).join('');
+  faces();
+}
 
 function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px'; const w=t.scrollWidth||1;
   const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:400 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
@@ -359,21 +389,54 @@ const home = document.getElementById('home'), pages = document.getElementById('p
 let page = 0;
 function setPage(p){ page=Math.max(0,Math.min(1,p)); pages.style.transform=`translateX(${-480*page}px)`;
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('on',i===page)); }
-let vol = 50, volT;
-function setVol(d){ vol = Math.max(0, Math.min(100, vol + d)); const v = document.getElementById('vol');
-  document.getElementById('volfill').style.height = vol + '%';
-  document.getElementById('volico').setAttribute('fill', vol > 14 ? '#6d6d72' : '#fff');
-  v.classList.add('show'); clearTimeout(volT); volT = setTimeout(() => v.classList.remove('show'), 1600); }
+let volT;
+function setVol(d){ S.vol = Math.max(0, Math.min(100, S.vol + d)); apply(); const v = document.getElementById('vol');
+  document.getElementById('volico').setAttribute('fill', S.vol > 14 ? '#6d6d72' : '#fff');
+  v.classList.add('show'); clearTimeout(volT); volT = setTimeout(() => v.classList.remove('show'), 1600); if (sett.classList.contains('open')) sref(); }
 (function(){ const v=document.getElementById('vol'); let drag=false;
-  const set=e=>{ const r=v.getBoundingClientRect(); setVol(Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100))-vol); };
+  const set=e=>{ const r=v.getBoundingClientRect(); setVol(Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100))-S.vol); };
   v.addEventListener('pointerdown',e=>{ drag=true; v.setPointerCapture(e.pointerId); e.stopPropagation(); set(e); });
   v.addEventListener('pointermove',e=>{ if(drag) set(e); });
   v.addEventListener('pointerup',()=>{ drag=false; }); })();
 document.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { setVol(8); e.preventDefault(); } if (e.key === 'ArrowDown') { setVol(-8); e.preventDefault(); } });
-function setDark(m){ document.getElementById('wall').style.filter = m ? 'brightness(.68)' : ''; }
+function setDark(m){ S.auto=false; sset('dark', !!m); }
 function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.classList.toggle('jig', on); }
 
-// ---------- Settings app
+// ---------- State (persisted) + Settings app: every row does what it does on the phone
+const S = Object.assign({ dark:false, auto:false, glass:55, idx:0, idy:0, isc:1, cols:4, labels:true, lock:true, haptics:true, shade:true, notif:false, loc:true,
+  air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:0, sys:true },
+  (()=>{ try { return JSON.parse(localStorage.getItem('liqS')||'{}'); } catch(e) { return {}; } })());
+let customWall = null;
+const save = () => { try { localStorage.setItem('liqS', JSON.stringify(S)); } catch(e) {} };
+const isDark = () => S.auto ? (new Date().getHours() >= 19 || new Date().getHours() < 7) : S.dark;
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2000); }
+function buzz(){ if (S.haptics && navigator.vibrate) navigator.vibrate(10); }
+
+const CCMAP = { 'Airplane':'air', 'Cellular':'cell', 'Wi-Fi':'wifi', 'Bluetooth':'bt', 'Rotation lock':'rot', 'Silent':'silent', 'Flashlight':'torch' };
+let lastHome = '';
+function apply(){
+  const r = document.documentElement.style;
+  r.setProperty('--glass', S.glass/100);
+  r.setProperty('--idx', S.idx*480+'px'); r.setProperty('--idy', S.idy*480+'px'); r.setProperty('--isc', S.isc);
+  document.getElementById('wall').style.filter = isDark() ? 'brightness(.68)' : '';
+  const pg = document.getElementById('pages'); pg.style.setProperty('--cols', S.cols); pg.style.setProperty('--isz', S.cols===3 ? '100px' : '82px');
+  document.querySelectorAll('.page').forEach(p=>p.style.gridAutoRows = S.cols===3 ? '128px' : '108px');
+  document.body.classList.toggle('nolabels', !S.labels); document.body.classList.toggle('cols3', S.cols === 3);
+  document.getElementById('dimmer').style.opacity = (1 - S.bright/100) * 0.7;
+  document.getElementById('lnotifs').classList.toggle('on', S.notif);
+  // battery in the status bar
+  const bt = document.querySelector('.batt'); bt.querySelector('i').style.width = S.batt+'%'; bt.querySelector('b').textContent = S.batt;
+  bt.querySelector('i').style.background = S.lowp ? '#ffcc00' : (S.batt <= 20 ? '#ff3b30' : '#fff');
+  // connectivity state → control center + status icons
+  const sv = document.querySelectorAll('#status .right > svg'); if (sv[0]) sv[0].style.opacity = S.cell && !S.air ? 1 : .3; if (sv[1]) sv[1].style.opacity = S.wifi ? 1 : .3;
+  document.querySelectorAll('[data-t]').forEach(b => { const k = CCMAP[b.title]; if (k) b.classList.toggle('on', !!S[k]); });
+  document.querySelectorAll('[data-s]').forEach((sl,i) => { sl.firstElementChild.style.height = (i===0 ? S.bright : S.vol) + '%'; });
+  document.getElementById('volfill').style.height = S.vol + '%';
+  const key = [S.hidden.join(), S.loc, S.batt, S.lowp].join('|'); if (key !== lastHome) { lastHome = key; buildHome(); }
+  save();
+}
+function sset(k, v, rerender){ S[k] = v; if (k==='air') { S.cell = !v; S.wifi = !v; S.bt = !v; } apply(); if (rerender) sref(); }
+
 const IC = {
   half:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="8" fill="none"/><path d="M12 4a8 8 0 010 16z"/></svg>',
   photo:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 3 3-3 4 4z"/></svg>',
@@ -386,49 +449,91 @@ const IC = {
   loc:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg>',
   wifi:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 6c3.3 0 6.3 1.3 8.5 3.5l1.6-1.6C19.5 5.3 15.9 3.8 12 3.8S4.5 5.3 1.9 7.9l1.6 1.6C5.7 7.3 8.7 6 12 6zm0 4.5c2.1 0 4 .8 5.3 2.2l1.6-1.6C17.1 9.3 14.7 8.3 12 8.3s-5.1 1-6.9 2.8l1.6 1.6c1.3-1.4 3.2-2.2 5.3-2.2zM12 15c-.9 0-1.7.4-2.3 1l2.3 2.3 2.3-2.3c-.6-.6-1.4-1-2.3-1z"/></svg>',
   bt:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>',
+  cell:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="14" width="3" height="6" rx="1"/><rect x="9" y="10" width="3" height="10" rx="1"/><rect x="14" y="6" width="3" height="14" rx="1"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>',
   spk:'<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" stroke-linejoin="round"/><path d="M15.5 9a4 4 0 010 6" fill="none"/></svg>',
   batt:'<svg viewBox="0 0 24 24" fill="#fff"><rect x="3" y="8" width="16" height="8" rx="2.5"/><rect x="20" y="10.5" width="1.6" height="3" rx=".8"/></svg>',
-  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
+  plane:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>'
 };
-const sett = document.getElementById('sett'); let sStack = [];
-const row = (t,ic,col,v,go,chev=true) => `<div class="row" ${go?`onclick="${go}"`:''}><div class="ico" style="background:linear-gradient(180deg,${col}cc,${col})">${IC[ic]||''}</div>${t}<span class="v">${v||''}</span>${chev&&go?'<span class="chev">›</span>':''}</div>`;
-const swrow = (t,ic,col,on) => `<div class="row" onclick="this.querySelector('.sw').classList.toggle('on')"><div class="ico" style="background:linear-gradient(180deg,${col}cc,${col})">${IC[ic]||''}</div>${t}<div class="sw ${on?'on':''}"></div></div>`;
-const darkNow = () => document.getElementById('wall').style.filter !== '';
+const tile = (ic,col) => `<div class="ico" style="background:linear-gradient(180deg,${col}cc,${col})">${IC[ic]||''}</div>`;
+const row = (t,ic,col,v,go,chev=true) => `<div class="row" ${go?`onclick="${go}"`:''}>${ic?tile(ic,col):''}${t}<span class="v">${v==null?'':v}</span>${chev&&go?'<span class="chev">›</span>':''}</div>`;
+const sw = (t,ic,col,key,extra='') => `<div class="row" onclick="${extra||`sset('${key}',!S.${key},true)`}">${ic?tile(ic,col):''}${t}<div class="sw ${S[key]?'on':''}"></div></div>`;
+const rng = (label,key,min,max,fmt,after='') => `<div class="box"><div class="l">${label}<span id="r_${key}">${fmt(S[key])}</span></div><input type="range" min="${min}" max="${max}" step="${(max-min)/100}" value="${S[key]}" oninput="S.${key}=+this.value;document.getElementById('r_${key}').textContent=(${fmt.toString()})(+this.value);apply();${after}"></div>`;
+const wallBg = i => ['radial-gradient(120% 70% at 20% 10%,#ff9a6b,transparent 55%),radial-gradient(90% 60% at 90% 40%,#8a5cff,transparent 60%),radial-gradient(100% 70% at 30% 100%,#1fb6ff,transparent 60%),#2a1f5c','linear-gradient(160deg,#0f2027,#203a43 50%,#2c5364)','radial-gradient(100% 80% at 50% 0%,#ffd56b,#ff6b9a 50%,#5b2a86)'][i];
+const pct = v => Math.round(v)+'%';
+
 const sPages = {
   main: () => `<h1>Settings</h1>
-   <div class="grp">${row('Appearance','half','#1c1c1e',darkNow()?'Dark':'Light',"spush('appearance','Appearance')")}${row('Wallpaper','photo','#30b0c7','',"spush('wallpaper','Wallpaper')")}${row('Dynamic Island','island','#1c1c1e','',null)}${row('Liquid Glass','drop','#5ac8fa','Balanced',null)}${row('Home Screen & App Library','grid','#5e5ce6','4×4',null)}</div>
-   <div class="grp">${swrow('iOS Lock Screen','lock','#8e8e93',1)}${swrow('Block Android Pull-Down Shade','hand','#ff3b30',1)}${swrow('Haptics','bell','#ff2d55',1)}</div>
-   <div class="grp">${row('Digital Detox · Hidden Apps','lock','#34c759','',null)}</div>
-   <div class="grp">${row('Notification Access','bell','#ff3b30','Off',null)}${row('Location (Weather)','loc','#007aff','On',null)}</div>
-   <div class="grp">${row('Wi-Fi','wifi','#007aff','',null)}${row('Bluetooth','bt','#007aff','',null)}${row('Display & Brightness','sun','#007aff','',null)}${row('Sounds & Haptics','spk','#ff2d55','',null)}${row('Battery','batt','#34c759','',null)}${row('All Android Settings','gear','#8e8e93','',null)}</div>`,
+   <div class="grp">${row('Appearance','half','#1c1c1e',S.auto?'Automatic':isDark()?'Dark':'Light',"spush('appearance','Appearance')")}${row('Wallpaper','photo','#30b0c7','',"spush('wallpaper','Wallpaper')")}${row('Dynamic Island','island','#1c1c1e','',"spush('island','Dynamic Island')")}${row('Liquid Glass','drop','#5ac8fa',S.glass<20?'Clear':S.glass<60?'Balanced':'Tinted',"spush('glass','Liquid Glass')")}${row('Home Screen & App Library','grid','#5e5ce6',S.cols+'×4',"spush('home','Home Screen')")}</div>
+   <div class="grp">${sw('iOS Lock Screen','lock','#8e8e93','lock')}${sw('Block Android Pull-Down Shade','hand','#ff3b30','shade',"sset('shade',!S.shade,true);toast('Applies on the phone (blocks the Android shade)')")}${sw('Haptics','bell','#ff2d55','haptics')}</div>
+   <div class="grp">${row('Digital Detox · Hidden Apps','lock','#34c759',S.hidden.length||'',"detox()")}</div>
+   <div class="grp">${sw('Notification Access','bell','#ff3b30','notif')}${sw('Location (Weather)','loc','#007aff','loc')}</div>
+   <div class="grp">${row('Wi-Fi','wifi','#007aff',S.wifi?'Connected':'Off',"spush('wifi','Wi-Fi')")}${row('Bluetooth','bt','#007aff',S.bt?'On':'Off',"spush('bt','Bluetooth')")}${row('Mobile Data','cell','#34c759',S.cell?'On':'Off',"spush('cell','Mobile Data')")}${row('Display & Brightness','sun','#007aff','',"spush('display','Display & Brightness')")}${row('Sounds & Haptics','spk','#ff2d55','',"spush('sounds','Sounds & Haptics')")}${row('Battery','batt','#34c759',S.batt+'%',"spush('battery','Battery')")}${row('All Android Settings','gear','#8e8e93','',"toast('Opens Android system settings on the phone')")}</div>
+   <div class="foot">Liquid Home 1.0 · Android 9 (API 28) · 480×854</div>`,
   appearance: () => `<h1>Appearance</h1><div class="grp"><div class="opts">
-     <div class="opt ${darkNow()?'':'sel'}" onclick="setDark(false);sref()"><div class="th"><i class="${document.getElementById('wall').className}"></i></div>Light<div class="rd"></div></div>
-     <div class="opt ${darkNow()?'sel':''}" onclick="setDark(true);sref()"><div class="th"><i class="${document.getElementById('wall').className}" style="filter:brightness(.6)"></i></div>Dark<div class="rd"></div></div></div>
-     ${swrow('Automatic','','#8e8e93',0).replace(/<div class="ico".*?<\/div>/,'')}</div>
-     <div class="grp">${row('Liquid Glass','','#5ac8fa','Balanced',null).replace(/<div class="ico".*?<\/div>/,'')}</div><div class="foot">Dark dims the wallpaper and Home Screen.</div>`,
-  wallpaper: () => `<h1>Wallpaper</h1><div class="grp">${row('Add Your Own Photo…','photo','#ff9500','',"alert('On Android this opens your photo picker')",false)}${swrow('Also Set as Android Wallpaper','',' #8e8e93',1).replace(/<div class="ico".*?<\/div>/,'')}</div>
-     <div class="grp"><div class="row" onclick="wall(0)">Aurora</div><div class="row" onclick="wall(1)">Ocean</div><div class="row" onclick="wall(2)">Sunset</div></div>`
+     <div class="opt ${!S.auto&&!S.dark?'sel':''}" onclick="S.auto=false;sset('dark',false,true)"><div class="th"><i style="background:${wallBg(S.wall)}"></i></div>Light<div class="rd"></div></div>
+     <div class="opt ${!S.auto&&S.dark?'sel':''}" onclick="S.auto=false;sset('dark',true,true)"><div class="th"><i style="background:${wallBg(S.wall)};filter:brightness(.6)"></i></div>Dark<div class="rd"></div></div></div>
+     ${sw('Automatic','','','auto')}</div>
+     <div class="grp">${row('Liquid Glass','','',S.glass<20?'Clear':S.glass<60?'Balanced':'Tinted',"spush('glass','Liquid Glass')")}</div><div class="foot">Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.</div>`,
+  wallpaper: () => `<h1>Wallpaper</h1><div class="grp">${row('Add Your Own Photo…','photo','#ff9500','',"document.getElementById('wpfile').click()",false)}${sw('Also Set as Android Wallpaper','','','sys')}</div>
+     <div class="grp"><div class="wps">${[0,1,2].map(i=>`<div class="wp ${S.wall===i&&!customWall?'sel':''}" onclick="wall(${i});sref()"><i style="background:${wallBg(i)}"></i>${['Aurora','Ocean','Sunset'][i]}</div>`).join('')}
+       ${customWall?`<div class="wp ${S.wall===-1?'sel':''}" onclick="wall(-1);sref()"><i style="background-image:url(${customWall})"></i>Custom</div>`:''}</div></div>`,
+  island: () => `<h1>Dynamic Island</h1><div class="grp">${rng('Horizontal','idx',-.1,.1,v=>(v*100).toFixed(1)+'%')}${rng('Vertical','idy',-.06,.06,v=>(v*100).toFixed(1)+'%')}${rng('Size','isc',.6,1.6,v=>v.toFixed(2)+'×')}
+     ${row('Reset','','','',"S.idx=0;S.idy=0;S.isc=1;apply();sref()",false).replace('class="row"','class="row" style="color:#ff3b30"')}</div>
+     <div class="foot">Nudge or resize the black pill until it sits exactly over your camera hole.</div>`,
+  glass: () => `<h1>Liquid Glass</h1><div class="pv"><i style="background:${wallBg(S.wall)}"></i><div class="glass">Liquid Glass</div></div>
+     <div class="grp" style="margin-top:18px">${rng('Translucency','glass',0,100,v=>v<20?'Clear':v<60?'Balanced':'Tinted')}</div><div class="foot">Updates the dock, widgets, Control Center and every glass panel instantly.</div>`,
+  home: () => `<h1>Home Screen</h1><div class="grp"><div class="seg"><div class="${S.cols===4?'sel':''}" onclick="sset('cols',4,true)">4 × 4</div><div class="${S.cols===3?'sel':''}" onclick="sset('cols',3,true)">3 × 4</div></div></div>
+     <div class="foot">4×4 fits more apps; 3×4 uses larger icons that are easier to tap on a 3" screen.</div><div class="grp">${sw('Show App Labels','','','labels')}</div>`,
+  wifi: () => `<h1>Wi-Fi</h1><div class="grp">${sw('Wi-Fi','','','wifi')}</div>${S.wifi&&!S.air?`<div class="grp">${row('Home Network','','','✓',null).replace('class="v">✓','class="ck">✓')}${row('Coffee Shop','','','',null)}${row('Guest','','','',null)}</div>`:'<div class="foot">Wi-Fi is off.</div>'}`,
+  bt: () => `<h1>Bluetooth</h1><div class="grp">${sw('Bluetooth','','','bt')}</div>${S.bt&&!S.air?`<div class="grp">${row('Headphones','','','Connected',null)}${row('Car Audio','','','Not Connected',null)}</div>`:'<div class="foot">Bluetooth is off.</div>'}`,
+  cell: () => `<h1>Mobile Data</h1><div class="grp">${sw('Mobile Data','','','cell')}${sw('Airplane Mode','','','air')}</div>`,
+  display: () => `<h1>Display & Brightness</h1><div class="grp">${rng('Brightness','bright',10,100,pct)}</div>`,
+  sounds: () => `<h1>Sounds & Haptics</h1><div class="grp">${rng('Volume','vol',0,100,pct)}${sw('Silent Mode','','','silent')}${sw('Haptics','','','haptics')}</div>`,
+  battery: () => `<h1>Battery</h1><div class="grp">${rng('Battery Level','batt',5,100,pct)}${sw('Low Power Mode','','','lowp')}</div><div class="foot">The slider simulates the charge level; on the phone it follows the real battery.</div>`,
+  detox: () => `<h1>Hidden Apps</h1><div class="foot" style="margin:0 0 14px">Hidden apps disappear from the Home Screen, App Library and Spotlight. They stay installed. Protected by your passcode.</div>
+     <div class="grp">${ALL.filter(k=>k!=='settings').map(k=>`<div class="row" onclick="togHide('${k}')"><div class="ico" style="background:none;padding:0"><img src="${ICON_DIR}ic_ios_${k}.png" width="32" height="32"></div>${name(k)}<div class="sw ${S.hidden.includes(k)?'on':''}"></div></div>`).join('')}</div>
+     <div class="grp">${row('Change Passcode','','','',"pinPad('set')",false).replace('class="row"','class="row" style="color:#007aff"')}${row('Turn Passcode Off','','','',"S.pin=null;S.hidden=[];apply();toast('Passcode removed');sback()",false).replace('class="row"','class="row" style="color:#ff3b30"')}</div>`
 };
-function sref(){ const cur=document.querySelector('#sett .pg:last-of-type'); if(!cur) return; const k=cur.dataset.k; cur.innerHTML=sPages[k](); }
+function togHide(k){ const i=S.hidden.indexOf(k); if(i>=0) S.hidden.splice(i,1); else S.hidden.push(k); apply(); sref(); }
+function sref(){ const pgs=sett.querySelectorAll('.pg'); const cur=pgs[pgs.length-1]; if(!cur) return; const sc=cur.scrollTop; cur.innerHTML=sPages[cur.dataset.k](); cur.scrollTop=sc; }
 function spage(k){ const d=document.createElement('div'); d.className='pg'; d.dataset.k=k; d.innerHTML=sPages[k](); return d; }
+const sett = document.getElementById('sett'); let sStack = [];
 function spush(k,title){ const prev=sett.querySelector('.pg:last-of-type'); prev.classList.add('off'); const d=spage(k); d.classList.add('next'); sett.appendChild(d);
   requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.remove('next'))); sStack.push(title); snav(); }
 function sback(){ if(!sStack.length) return closeSettings(); const pgs=sett.querySelectorAll('.pg'); const cur=pgs[pgs.length-1]; cur.classList.add('next'); setTimeout(()=>cur.remove(),300);
   pgs[pgs.length-2].classList.remove('off'); sStack.pop(); snav(); setTimeout(sref,310); }
 function snav(){ const b=document.getElementById('sback'), t=document.getElementById('sttl');
-  b.style.display=''; b.textContent='‹ '+(sStack.length>1?sStack[sStack.length-2]:'Settings'); t.textContent=sStack.length?sStack[sStack.length-1]:''; t.style.opacity=sStack.length?1:0; }
+  b.style.display=sStack.length?'':'none'; b.textContent='‹ '+(sStack.length>1?sStack[sStack.length-2]:'Settings'); t.textContent=sStack.length?sStack[sStack.length-1]:''; t.style.opacity=sStack.length?1:0; }
 document.getElementById('sback').onclick=()=>sback();
-function openSettings(){ closeAll(); sStack=[]; sett.querySelectorAll('.pg').forEach(e=>e.remove()); sett.appendChild(spage('main')); document.getElementById('sback').style.display='none'; document.getElementById('sttl').style.opacity=0;
+function openSettings(){ closeAll(); sStack=[]; sett.querySelectorAll('.pg').forEach(e=>e.remove()); sett.appendChild(spage('main')); snav();
   sett.classList.add('open'); document.body.classList.add('sett'); }
-function closeSettings(){ sett.classList.remove('open'); document.body.classList.remove('sett'); }
+function closeSettings(){ sett.classList.remove('open'); document.body.classList.remove('sett'); document.getElementById('pin')?.remove(); }
+
+// passcode pad (Digital Detox)
+function pinPad(mode, then){ document.getElementById('pin')?.remove(); let first=null, buf=''; const el=document.createElement('div'); el.id='pin'; el.style.display='flex';
+  const title=()=> mode==='verify' ? 'Enter Passcode' : first===null ? 'Create a Passcode' : 'Re-enter Passcode';
+  const draw=()=>{ el.innerHTML=`<h2>${title()}</h2><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<buf.length?'f':''}"></i>`).join('')}</div>
+    <div class="keys">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>`<div data-k="${k}" style="${k===''?'visibility:hidden':''}">${k}</div>`).join('')}</div><div class="cancel">Cancel</div>`;
+    el.querySelector('.cancel').onclick=()=>el.remove();
+    el.querySelectorAll('.keys div').forEach(d=>d.onclick=()=>{ const k=d.dataset.k; if(k==='⌫') buf=buf.slice(0,-1); else if(k!==''&&buf.length<4) buf+=k; draw();
+      if(buf.length===4) setTimeout(()=>{ if(mode==='verify'){ if(buf===S.pin){ el.remove(); then&&then(); } else { buf=''; toast('Wrong passcode'); draw(); } }
+        else if(first===null){ first=buf; buf=''; draw(); } else if(buf===first){ S.pin=buf; save(); el.remove(); then&&then(); } else { first=null; buf=''; toast("Passcodes didn't match"); draw(); } },150); }); };
+  draw(); sett.appendChild(el); }
+let pinOK = false;
+function detox(){ if (pinOK) return spush('detox','Hidden Apps'); pinPad(S.pin?'verify':'set', () => { pinOK = true; spush('detox','Hidden Apps'); }); }
+
+document.getElementById('wpfile').onchange = e => { const f=e.target.files[0]; if(!f) return; customWall = URL.createObjectURL(f); wall(-1); sref(); toast('Wallpaper set'); };
 function show(id, on){ const e=document.getElementById(id);
   e.classList.toggle({cc:'hidden-top',spot:'hidden-fade',lib:'hidden-right',lock:'hidden-top'}[id], !on);
   home.style.filter = on && id!=='lock' ? 'blur(6px)' : '';
   if(id==='lock') document.body.classList.toggle('locked', on); if(id==='spot'&&on) setTimeout(()=>q.focus(),300); }
 function closeAll(){ if (typeof closeSettings==='function') closeSettings();  ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
-function wall(i){ wall_.className='w'+i; lwall.className='lwall w'+i; } const wall_=document.getElementById('wall');
-function lock(){ closeAll(); show('lock', true); }
+function wall(i){ S.wall = i; const bg = i === -1 && customWall ? `url(${customWall}) center/cover` : '';
+  wall_.className = i === -1 ? '' : 'w'+i; lwall.className = i === -1 ? 'lwall' : 'lwall w'+i; wall_.style.background = bg; lwall.style.background = bg; apply(); }
+const wall_=document.getElementById('wall');
+function lock(){ if (!S.lock) { toast('iOS Lock Screen is off in Settings'); return; } closeAll(); show('lock', true); }
 function unlock(){ const isl=document.getElementById('island');
   if (isl.classList.contains('scan')) return;
   isl.classList.remove('done'); isl.classList.add('scan');            // scan starts the instant the swipe is released
@@ -439,10 +544,10 @@ function unlock(){ const isl=document.getElementById('island');
 function search(){ const s=q.value.toLowerCase(); results.innerHTML = s ? ALL.filter(k=>name(k).toLowerCase().includes(s)).map(app).join('') : ''; }
 
 document.getElementById('indicator').onclick = () => document.getElementById('lock').classList.contains('hidden-top') ? closeAll() : unlock();
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); b.classList.toggle('on'); });
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); buzz(); const k=CCMAP[b.title]; if(k){ sset(k,!S[k]); if(sett.classList.contains('open')) sref(); } else b.classList.toggle('on'); });
 document.querySelector('[data-play]').onclick=e=>{ const pl=e.currentTarget; pl.innerHTML = pl.dataset.on ? '<svg viewBox="0 0 24 24" fill="#fff" width="32" height="32"><path d="M7 4.5v15l13-7.5z"/></svg>' : '<svg viewBox="0 0 24 24" fill="#fff" width="32" height="32"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'; pl.dataset.on = pl.dataset.on ? '' : '1'; };
 document.querySelectorAll('[data-s]').forEach(s=>{ const f=s.firstElementChild;
-  const set=e=>{ const r=s.getBoundingClientRect(); f.style.height=Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100))+'%'; };
+  const idx=[...document.querySelectorAll('[data-s]')].indexOf(s); const set=e=>{ const r=s.getBoundingClientRect(); const v=Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100)); f.style.height=v+'%'; if(idx===0) S.bright=Math.max(10,v); else S.vol=v; apply(); };
   s.onpointerdown=e=>{ e.stopPropagation(); s.setPointerCapture(e.pointerId); set(e); s.onpointermove=set; s.onpointerup=()=>s.onpointermove=null; }; });
 
 // Gestures
@@ -453,7 +558,7 @@ phone.addEventListener('pointerdown', e => {
   const r = phone.getBoundingClientRect(); sx = e.clientX - r.left; sy = e.clientY - r.top; st = Date.now(); moved = false;
   const a = e.target.closest('.app');
   if (a && !document.querySelector('.ov:not(.hidden-top):not(.hidden-fade):not(.hidden-right):not(#lock)'))
-    lp = setTimeout(() => { setJiggle(true); moved = true; navigator.vibrate && navigator.vibrate(10); }, 500);
+    lp = setTimeout(() => { setJiggle(true); moved = true; buzz(); }, 500);
 });
 phone.addEventListener('pointermove', e => {
   if (sx == null) return; const r = phone.getBoundingClientRect();
@@ -480,6 +585,8 @@ phone.addEventListener('pointerup', e => {
   if (a && !home.classList.contains('jiggle')) a.querySelector('.icon').animate([{transform:'scale(1)'},{transform:'scale(1.6)',opacity:0}],{duration:300});
   else if (!a && home.classList.contains('jiggle') && !e.target.closest('#done')) setJiggle(false);
 });
+if (S.wall !== 0 && S.wall !== -1) wall(S.wall);
+apply();
 </script>
 </body>
 </html>
