@@ -101,14 +101,27 @@
   .slider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.92); }
   .slider svg { position: absolute; bottom: 14px; left: 50%; margin-left: -14px; z-index: 2; }
 
-  #lock { background: inherit; display: flex; flex-direction: column; align-items: center; padding-top: 70px; cursor: grab; }
-  #lock .date { font-size: 20px; font-weight: 600; opacity: .9; }
-  #lock .time { font-size: 104px; font-weight: 700; letter-spacing: -2px; line-height: 1;
-                background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6));
-                -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #lock .hint { position: absolute; bottom: 34px; font-size: 14px; opacity: .8; }
-  #faceid { margin-top: 26px; width: 60px; height: 60px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
-  #faceid svg { width: 36px; height: 36px; }
+  /* Lock screen: solid, full-screen iOS 27.2.1 cover. Zero Home Screen bleed-through. */
+  #lock { z-index: 45; background: #10131C; cursor: grab; overflow: hidden; }
+  #lock .lwall { position: absolute; inset: 0; z-index: 0; }
+  #lock > :not(.lwall) { position: absolute; z-index: 1; }
+  #lfid { top: 42px; left: 50%; width: 30px; height: 30px; margin-left: -15px; display: flex; align-items: center; justify-content: center; }
+  #lfid svg { width: 26px; height: 26px; }
+  #lock .date { top: 82px; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 500; line-height: 26px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  #lock .time { top: 112px; left: 0; right: 0; text-align: center; font-size: 96px; font-weight: 800; letter-spacing: -2px; line-height: 100px; color: #fff;
+                text-shadow: 0 3px 10px rgba(0,0,0,.28); }
+  #lock .lw { top: 232px; left: 50%; width: 330px; height: 66px; margin-left: -165px; border-radius: 33px; display: flex; align-items: center; }
+  #lock .lw > div { flex: 1; text-align: center; line-height: 1.1; }
+  #lock .lw > div + div { border-left: 1px solid rgba(255,255,255,.22); }
+  #lock .lw b { display: block; font-size: 26px; font-weight: 600; } #lock .lw small { font-size: 13px; opacity: .8; }
+  #lock .lw .dow { color: #ff453a; font-size: 13px; font-weight: 700; }
+  #lock .lbtn { bottom: 70px; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #lock .lbtn svg { width: 26px; height: 26px; }
+  #lock #lflash { left: 36px; } #lock #lcam { right: 36px; }
+  #lock .hint { bottom: 70px; left: 108px; right: 108px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; opacity: .85; }
+  /* home indicator: white bar pinned at the very bottom (8dp ≈ 12px) */
+  #indicator { bottom: 12px !important; }
+  body.locked #status #clock { visibility: hidden; }
   .scan svg { animation: pulse .6s 2; } @keyframes pulse { 50% { transform: scale(.8); } }
 
   #spot { padding: 56px 18px; background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
@@ -127,7 +140,7 @@
   @media (max-width: 1000px) { #panel { display: none; } }
 </style>
 </head>
-<body>
+<body class="locked">
 <div id="phone">
   <div id="wall" class="w0"></div>
 
@@ -182,10 +195,14 @@
 
   <!-- Lock screen -->
   <div id="lock" class="ov">
+    <div class="lwall w0" id="lwall"></div>
+    <div id="lfid"><svg viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg></div>
     <div class="date" id="ldate"></div>
-    <div class="time" id="ltime">9:41</div>
-    <div id="faceid" class="glass"><svg viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg></div>
+    <div class="time" id="ltime">9:24</div>
+    <div class="lw glass"><div><b id="ltemp">72°</b><small>Weather</small></div><div><span class="dow" id="ldow">WED</span><b id="lday">9</b></div></div>
+    <div class="lbtn glass" id="lflash"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 2h8v4l-2 3v3h-4V9L8 6zM10 13h4v9h-4z"/></svg></div>
     <div class="hint">Swipe up to open</div>
+    <div class="lbtn glass" id="lcam"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9zm0 2a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg></div>
   </div>
 
   <div id="indicator" title="Home"></div>
@@ -236,7 +253,8 @@ document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages',
   .map(([n,a])=>`<div class="cat glass">${a.map(icon).join('')}<div class="cname">${n}</div></div>`).join('');
 
 function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
-  ldate.textContent=`${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`; }
+  ldate.textContent=`${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  ldow.textContent=days[d.getDay()].slice(0,3).toUpperCase(); lday.textContent=d.getDate(); }
 function faces(){ const d=new Date();
   document.querySelectorAll('.cal-day').forEach(e=>e.textContent=days[d.getDay()].slice(0,3).toUpperCase());
   document.querySelectorAll('.cal-num').forEach(e=>e.textContent=d.getDate());
@@ -253,13 +271,14 @@ function setPage(p){ page=Math.max(0,Math.min(1,p)); pages.style.transform=`tran
 function setJiggle(on){ home.classList.toggle('jiggle', on); }
 function show(id, on){ const e=document.getElementById(id);
   e.classList.toggle({cc:'hidden-top',spot:'hidden-fade',lib:'hidden-right',lock:'hidden-top'}[id], !on);
-  home.style.filter = on && id!=='lock' ? 'blur(6px)' : ''; if(id==='spot'&&on) setTimeout(()=>q.focus(),300); }
+  home.style.filter = on && id!=='lock' ? 'blur(6px)' : '';
+  if(id==='lock') document.body.classList.toggle('locked', on); if(id==='spot'&&on) setTimeout(()=>q.focus(),300); }
 function closeAll(){ ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
-function wall(i){ wall_.className='w'+i; } const wall_=document.getElementById('wall');
+function wall(i){ wall_.className='w'+i; lwall.className='lwall w'+i; } const wall_=document.getElementById('wall');
 function lock(){ closeAll(); show('lock', true); }
-function unlock(){ const f=document.getElementById('faceid'); f.classList.add('scan');
+function unlock(){ const f=document.getElementById('lfid'); f.classList.add('scan');
   setTimeout(()=>{ f.classList.remove('scan'); show('lock',false);
-    home.animate([{transform:'scale(1.15)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:450,easing:'cubic-bezier(.2,.9,.3,1.1)'}); }, 650); }
+    home.animate([{transform:'translateY(24px) scale(.94)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}],{duration:450,easing:'cubic-bezier(.2,.9,.3,1.1)'}); }, 650); }
 function search(){ const s=q.value.toLowerCase(); results.innerHTML = s ? ALL.filter(k=>name(k).toLowerCase().includes(s)).map(app).join('') : ''; }
 
 document.getElementById('indicator').onclick = () => document.getElementById('lock').classList.contains('hidden-top') ? closeAll() : unlock();
