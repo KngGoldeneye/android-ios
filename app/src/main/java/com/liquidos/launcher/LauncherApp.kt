@@ -13,6 +13,7 @@ class LauncherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        com.liquidos.launcher.ui.Fonts.init(this)
         GlassEngine.init(this)
         SystemStateMonitor.init(this)
         AppRepository.init(this)

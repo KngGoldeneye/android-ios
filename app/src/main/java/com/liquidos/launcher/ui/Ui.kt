@@ -17,13 +17,28 @@ fun View.dp(v: Float): Float = context.dp(v)
 fun View.dpi(v: Float): Int = context.dpi(v)
 
 /** Bundled-free typography: Android's Roboto family, tuned with tabular figures to read like SF Pro. */
+/**
+ * Inter is bundled as the closest freely licensable match to Apple's SF Pro (which cannot be redistributed).
+ * [init] swaps the system fallbacks for the bundled weights at app start.
+ */
 object Fonts {
-    val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
-    val light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    val thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
-    val condensed: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+    var regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL); private set
+    var medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); private set
+    var bold: Typeface = Typeface.create("sans-serif", Typeface.BOLD); private set
+    var light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); private set
+    var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL); private set
+    var condensed: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); private set
+
+    fun init(ctx: android.content.Context) {
+        try {
+            regular = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_regular)
+            medium = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_medium)
+            bold = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_bold)
+            light = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_light)
+            thin = ctx.resources.getFont(com.liquidos.launcher.R.font.inter_thin)
+            condensed = bold
+        } catch (_: Exception) { /* keep system fonts */ }
+    }
 }
 
 object Haptics {

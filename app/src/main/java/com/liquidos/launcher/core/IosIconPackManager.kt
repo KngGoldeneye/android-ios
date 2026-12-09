@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import com.liquidos.launcher.R
+import com.liquidos.launcher.ui.Fonts
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -229,11 +230,11 @@ object IosIconPackManager {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         p.textAlign = Paint.Align.CENTER
         p.color = 0xFFFFFFFF.toInt()
-        p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        p.typeface = Fonts.medium
         p.textSize = size * 0.125f
         c.drawText(day, size / 2f, size * 0.225f, p)
         p.color = 0xFF1C1C1E.toInt()
-        p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        p.typeface = Fonts.light
         p.textSize = size * 0.5f
         c.drawText(now.get(Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.8f, p)
     }
