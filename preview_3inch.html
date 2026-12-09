@@ -41,6 +41,13 @@
   .batt b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; color: #000; letter-spacing: -.3px; mix-blend-mode: normal; }
   .battwrap { position: relative; display: flex; align-items: center; }
   .battwrap::after { content: ""; width: 2.5px; height: 6px; margin-left: -2px; background: rgba(255,255,255,.4); border-radius: 0 2px 2px 0; }
+  /* iOS volume HUD (replaces Android's volume panel) */
+  #vol { position: absolute; left: 14px; top: 100px; width: 52px; height: 220px; border-radius: 26px; z-index: 65; overflow: hidden; opacity: 0; transform: translateX(-20px);
+         transition: opacity .2s, transform .2s; pointer-events: none; background: rgba(40,40,44,.45); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+         box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 8px 24px rgba(0,0,0,.25); }
+  #vol.show { opacity: 1; transform: none; }
+  #vol .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); transition: height .12s; }
+  #vol svg { position: absolute; left: 14px; bottom: 14px; width: 24px; height: 24px; }
   /* Dynamic Island: also the Face ID unlock animation */
   #island { position: absolute; top: 10px; left: 50%; width: 118px; height: 34px; margin-left: -59px; background: #000; border-radius: 20px;
             z-index: 70; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -86,7 +93,12 @@
            background: rgba(120,120,128,.85); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
            font-size: 22px; line-height: 24px; text-align: center; z-index: 3; color: #fff; }
   .jiggle .badge { display: block; }
-  #done { display: none; position: absolute; top: 40px; right: 18px; padding: 6px 16px; border-radius: 16px; font-weight: 600; z-index: 30; cursor: pointer; }
+  /* "+" and "Done" replace the clock / indicators, centred in the two ears beside the island */
+  #done { display: none; position: absolute; top: -37px; left: 305px; width: 70px; height: 28px; line-height: 28px; text-align: center; border-radius: 14px; font-weight: 600; font-size: 15px; z-index: 55; cursor: pointer; }
+  #addw { display: none; position: absolute; top: -37px; left: 76px; width: 28px; height: 28px; border-radius: 50%; z-index: 55; cursor: pointer; align-items: center; justify-content: center; }
+  #addw svg { width: 15px; height: 15px; }
+  #home.jiggle #addw { display: flex; }
+  body.jig #status > * { opacity: 0; transition: opacity .15s; }
   .jiggle ~ #done, #home.jiggle #done { display: block; }
 
   #dots { position: absolute; top: 650px; left: 0; right: 0; display: flex; justify-content: center; }
@@ -167,6 +179,7 @@
 <div id="phone">
   <div id="wall" class="w0"></div>
 
+  <div id="vol"><div class="fill" id="volfill" style="height:50%"></div><svg id="volico" viewBox="0 0 24 24" fill="#6d6d72"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
   <div id="status"><span id="clock">9:41</span>
     <span class="right">
@@ -180,6 +193,7 @@
     <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div></div>
     <div id="dots"><span class="pill glass"><i class="on"></i><i></i></span></div>
     <div id="dock" class="glass"></div>
+    <div id="addw" class="glass"><svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
     <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
   </div>
 
@@ -217,7 +231,8 @@
 
   <!-- App Library -->
   <div id="lib" class="ov hidden-right">
-    <input class="glass" style="width:100%;height:42px;border-radius:21px;border:0;padding:0 18px;color:#fff;font-size:16px" placeholder="App Library">
+    <div style="display:flex;align-items:center;gap:12px"><input id="libq" class="glass" style="flex:1;height:42px;border-radius:21px;border:0;padding:0 18px;color:#fff;font-size:16px;outline:0" placeholder="App Library" onfocus="document.getElementById('libcancel').style.display='block'">
+      <span id="libcancel" style="display:none;font-weight:500;font-size:16px;cursor:pointer" onclick="const q=document.getElementById('libq');q.value='';q.blur();this.style.display='none'">Cancel</span></div>
     <div class="cats" id="cats"></div>
   </div>
 
@@ -245,6 +260,8 @@
   Click home pill → home / unlock<br><br>
   Glass translucency <input type="range" min="0" max="100" value="55" oninput="document.documentElement.style.setProperty('--glass', this.value/100)"><br>
   Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><br>
+  Appearance <button onclick="setDark(false)">Light</button><button onclick="setDark(true)">Dark</button><br>
+  Volume <button onclick="setVol(-8)">–</button><button onclick="setVol(8)">+</button> (or ↑ ↓ keys)<br>
   <button onclick="lock()">Lock</button>
 </div>
 
@@ -296,7 +313,14 @@ const home = document.getElementById('home'), pages = document.getElementById('p
 let page = 0;
 function setPage(p){ page=Math.max(0,Math.min(1,p)); pages.style.transform=`translateX(${-480*page}px)`;
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('on',i===page)); }
-function setJiggle(on){ home.classList.toggle('jiggle', on); }
+let vol = 50, volT;
+function setVol(d){ vol = Math.max(0, Math.min(100, vol + d)); const v = document.getElementById('vol');
+  document.getElementById('volfill').style.height = vol + '%';
+  document.getElementById('volico').setAttribute('fill', vol > 14 ? '#6d6d72' : '#fff');
+  v.classList.add('show'); clearTimeout(volT); volT = setTimeout(() => v.classList.remove('show'), 1600); }
+document.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { setVol(8); e.preventDefault(); } if (e.key === 'ArrowDown') { setVol(-8); e.preventDefault(); } });
+function setDark(m){ document.getElementById('wall').style.filter = m ? 'brightness(.68)' : ''; }
+function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.classList.toggle('jig', on); }
 function show(id, on){ const e=document.getElementById(id);
   e.classList.toggle({cc:'hidden-top',spot:'hidden-fade',lib:'hidden-right',lock:'hidden-top'}[id], !on);
   home.style.filter = on && id!=='lock' ? 'blur(6px)' : '';
@@ -342,7 +366,7 @@ phone.addEventListener('pointerup', e => {
   const lb = !document.getElementById('lib').classList.contains('hidden-right');
   if (cc) { if (dy < -60 || (Math.abs(dy) < 8 && !e.target.closest('.mod,.slider'))) show('cc', false); return; }
   if (sp) { if (dy < -60 || (Math.abs(dy)<8 && !e.target.closest('input,.app'))) show('spot', false); return; }
-  if (lb) { if (dx > 80) show('lib', false); return; }
+  if (lb) { if (dx > 50 || (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.target.id === 'lib')) show('lib', false); return; }
   if (moved) return;
   if (dy > 60 && Math.abs(dx) < dy) { if (y0 < 50 && x0 > 300) show('cc', true); else show('spot', true); return; }
   if (Math.abs(dx) > 60) { if (dx < 0) { page === 1 ? show('lib', true) : setPage(page + 1); } else setPage(page - 1); return; }
