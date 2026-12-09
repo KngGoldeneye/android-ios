@@ -260,7 +260,7 @@ class IosSettingsActivity : Activity() {
         section {
             switchRow("iOS Lock Screen", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockScreenEnabled) { Prefs.lockScreenEnabled = it }
             switchRow("Block Android Pull-Down Shade", Glyphs.G.HAND, 0xFFFF3B30.toInt(), Prefs.blockSystemShade) { Prefs.blockSystemShade = it }
-            switchRow("Haptics", Glyphs.G.BELL, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
         }
         section {
             row("Digital Detox · Hidden Apps", Glyphs.G.KEY, 0xFF34C759.toInt(), value = Prefs.hiddenApps.size.takeIf { it > 0 }?.toString(),
@@ -279,12 +279,13 @@ class IosSettingsActivity : Activity() {
                 onClick = { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 3) })
         }
         section("Device") {
-            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
-            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
-            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
-            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
-            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
-            row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
+            val sm = com.liquidos.launcher.core.SystemStateMonitor
+            row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) })
+            row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) })
+            row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) })
+            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
+            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
+            row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
             row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
             row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
@@ -369,6 +370,58 @@ class IosSettingsActivity : Activity() {
             row("Reset", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
                 Prefs.islandDx = 0f; Prefs.islandDy = 0f; Prefs.islandScale = 1f; pop()
             })
+        }
+    }
+
+    /** Brightness slider (needs "Modify system settings"), like the preview's Display & Brightness page. */
+    private fun buildDisplay(): View = scrollPage {
+        section(footer = if (Settings.System.canWrite(context)) "Adjusts the system brightness." else "Allow \"Modify System Settings\" on the main Settings page to change brightness here.") {
+            val cur = try { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+            box.addView(TextView(context).apply { text = "Brightness"; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+            box.addView(IosSlider(context).apply {
+                value = cur / 255f
+                onChange = { v ->
+                    if (Settings.System.canWrite(context)) {
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 255).toInt().coerceIn(3, 255))
+                    }
+                }
+            })
+            addView(box)
+            row("More Display Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
+        }
+    }
+
+    /** Volume slider, Silent Mode and Haptics, like the preview's Sounds & Haptics page. */
+    private fun buildSounds(): View = scrollPage {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        section {
+            val stream = com.liquidos.launcher.ui.VolumeControl.stream(am)
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
+            box.addView(TextView(context).apply { text = if (stream == android.media.AudioManager.STREAM_MUSIC) "Media Volume" else "Ringer Volume"; textSize = 15f; setTextColor(0xFF000000.toInt()) })
+            box.addView(IosSlider(context).apply {
+                value = com.liquidos.launcher.ui.VolumeControl.level(am, stream)
+                onChange = { v -> com.liquidos.launcher.ui.VolumeControl.set(am, stream, v) }
+            })
+            addView(box)
+            switchRow("Silent Mode", Glyphs.G.BELL, 0xFFFF2D55.toInt(), am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) { on ->
+                try { am.ringerMode = if (on) android.media.AudioManager.RINGER_MODE_VIBRATE else android.media.AudioManager.RINGER_MODE_NORMAL }
+                catch (_: SecurityException) { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+            }
+            switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            row("More Sound Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
+        }
+    }
+
+    /** Live battery level, charging and Low Power state (read-only: Android doesn't let apps change it). */
+    private fun buildBattery(): View = scrollPage {
+        val sm = com.liquidos.launcher.core.SystemStateMonitor
+        section(footer = "Shows the real battery. Low Power Mode is controlled by Android.") {
+            row("Battery Level", value = "${sm.batteryLevel}%", chevron = false)
+            row("Charging", value = if (sm.charging) "Yes" else "No", chevron = false)
+            row("Low Power Mode", value = if (sm.powerSave) "On" else "Off", chevron = false)
+            row("Battery Usage", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
         }
     }
 
