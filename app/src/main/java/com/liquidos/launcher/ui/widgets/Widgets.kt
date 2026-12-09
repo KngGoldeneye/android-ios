@@ -327,7 +327,7 @@ class DashboardWidget(ctx: Context) : BaseWidget(ctx) {
         val ev = CalendarRepository.next
         val nextLine = when {
             ev != null -> (if (ev.allDay) "" else DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm " else "h:mm ", ev.begin).toString()) + ev.title
-            LauncherNotificationService.mediaTitle != null -> LauncherNotificationService.mediaTitle
+            LauncherNotificationService.mediaTitle != null -> LauncherNotificationService.mediaTitle.orEmpty()
             else -> "No more events today"
         }
         text(c, nextLine, pad, h - pad * 1.05f, h * 0.085f, Fonts.medium, 0xD9FFFFFF.toInt(), maxW = split - pad * 1.5f)
