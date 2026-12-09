@@ -219,7 +219,7 @@ const months = ['January','February','March','April','May','June','July','August
 const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')}`;
 
 document.getElementById('p0').innerHTML =
-  `<div class="widget glass"><div class="wt">Cupertino ➤</div><div class="big">22°</div><div style="margin-top:22px;font-size:20px">☀</div><div class="sub">Sunny<br>H:25° L:14°</div></div>
+  `<div class="widget glass" id="wx"><div class="wt"><span data-wx="place">Cupertino</span> ➤</div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;font-size:20px" data-wx="icon">☀</div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
    <div class="widget glass"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
      <div class="sub" style="margin-top:14px">No more events today</div></div>` +
   ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
@@ -245,6 +245,26 @@ function faces(){ const d=new Date();
   const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
   document.querySelectorAll('svg.hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
     v.querySelector('.m').setAttribute('transform',`rotate(${m*6} 50 50)`); v.querySelector('.s').setAttribute('transform',`rotate(${s*6} 50 50)`); }); }
+// Live weather from open-meteo (free, no API key) – same source as the Android WeatherRepository.
+const WMO = [[0,'Clear','☀'],[1,'Mostly Clear','🌤'],[2,'Partly Cloudy','⛅'],[3,'Cloudy','☁'],[48,'Fog','🌫'],[57,'Drizzle','🌦'],
+  [67,'Rain','🌧'],[77,'Snow','❄'],[82,'Showers','🌦'],[86,'Snow Showers','🌨'],[99,'Thunderstorm','⛈']];
+const wmo = c => WMO.find(([max]) => c <= max) || WMO[3];
+function setWx(k, v){ document.querySelectorAll(`[data-wx="${k}"]`).forEach(e=>e.textContent=v); }
+async function loadWeather(lat, lon, place){
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+    const j = await r.json(); const [, cond, ic] = wmo(j.current.weather_code);
+    setWx('place', place); setWx('temp', Math.round(j.current.temperature_2m) + '°');
+    setWx('icon', ic === '☀' && !j.current.is_day ? '🌙' : ic); setWx('cond', cond);
+    setWx('hilo', `H:${Math.round(j.daily.temperature_2m_max[0])}° L:${Math.round(j.daily.temperature_2m_min[0])}°`);
+  } catch (e) { setWx('cond', 'Weather unavailable'); }
+}
+let wxPos = [37.323, -122.032, 'Cupertino'];
+function refreshWeather(){ loadWeather(...wxPos); }
+refreshWeather(); setInterval(refreshWeather, 15 * 60 * 1000);
+if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+  p => { wxPos = [p.coords.latitude.toFixed(3), p.coords.longitude.toFixed(3), 'My Location']; refreshWeather(); }, () => {}, { timeout: 8000, maximumAge: 3600000 });
+
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
 
