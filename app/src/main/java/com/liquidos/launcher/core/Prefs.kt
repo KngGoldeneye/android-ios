@@ -113,6 +113,11 @@ object Prefs {
         get() = sp.getBoolean("live_activities", true)
         set(v) = sp.edit().putBoolean("live_activities", v).apply()
 
+    /** Controls shown in Control Center, in order, comma separated ids; null = the default set. */
+    var controlsEnabled: String?
+        get() = sp.getString("cc_controls", null)
+        set(v) = sp.edit().putString("cc_controls", v).apply()
+
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)
         set(v) = sp.edit().putBoolean("labels", v).apply()

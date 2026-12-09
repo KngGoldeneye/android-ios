@@ -12,10 +12,30 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.animation.ObjectAnimator
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.dynamicanimation.animation.FloatPropertyCompat
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
+import com.liquidos.launcher.core.LiveActivities
+import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.ui.ConnPanelView
+import com.liquidos.launcher.ui.ControlGalleryView
+import com.liquidos.launcher.ui.HomePagerView
+import com.liquidos.launcher.ui.NowPlayingPanelView
+import com.liquidos.launcher.ui.PageDotsView
+import com.liquidos.launcher.ui.RemoveBadgeView
+import com.liquidos.launcher.ui.Springs
+import com.liquidos.launcher.ui.TimerPanelView
+import com.liquidos.launcher.ui.invalidateGlass
+import kotlin.math.min
 import com.liquidos.launcher.R
 import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.IosIconPackManager
@@ -37,14 +57,34 @@ import com.liquidos.launcher.ui.WallpaperView
  *  Airplane/Cellular → system panels (not toggleable by third-party apps), Brightness → Settings.System +
  *  window brightness, Volume → AudioManager, Flashlight → CameraManager.setTorchMode,
  *  Rotation lock → Settings.System.ACCELEROMETER_ROTATION, Now Playing → MediaSession / media keys.
+ *
+ * Two pages (swipe sideways): the control grid, and a large Now Playing + Connectivity page. Long-press a
+ * module (connectivity, now playing, timer, brightness, volume) and it morphs into a bigger panel. The "+"
+ * button edits the grid: remove controls with the "-" badge, bring them back with "Add a Control".
  */
 class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(context, host), SystemStateMonitor.Listener {
 
     override val dismissDirection = Dismiss.UP
     override val zLevel = 3
 
+    /** Page 1: blocks its children's touches while editing so tiles can't be pressed. */
+    private class Page(ctx: Context) : FrameLayout(ctx) {
+        var block = false
+        init { clipChildren = false }
+        override fun onInterceptTouchEvent(e: MotionEvent) = block
+    }
+
+    private class Ctl(val id: String, val title: String, val glyph: Glyphs.G, val sx: Int, val sy: Int, val view: View)
+
     private val backdrop = WallpaperView(context).apply { blurred = true; dim = 0.28f }
-    private val content = android.widget.FrameLayout(context).apply { clipChildren = false }
+    private val pager = HomePagerView(context)
+    private val content = Page(context)
+    private val page2 = FrameLayout(context).apply { clipChildren = false }
+    private val dots = PageDotsView(context)
+    private val editLayer = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
+    private val scrim = View(context).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f; visibility = View.GONE }
+    private val holder = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
+
     private val status = StatusBarView(context)
     private val carrier = TextView(context)
     private val connectivity = ConnectivityModule(context)
@@ -56,40 +96,117 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val brightness = GlassSlider(context, Glyphs.G.SUN, 0xFFFFB800.toInt())
     private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF0A84FF.toInt())
     private val flashlight = CcButton(context, Glyphs.G.FLASHLIGHT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
-    private val timer = CcButton(context, Glyphs.G.TIMER)
+    private val timer = CcButton(context, Glyphs.G.TIMER, 0xFFFF9F0A.toInt(), 0xFFFFFFFF.toInt())
     private val calculator = CcButton(context, Glyphs.G.CALCULATOR)
     private val camera = CcButton(context, Glyphs.G.CAMERA)
     private val dnd = com.liquidos.launcher.ui.FocusTile(context)
-    private val settings = CcButton(context, Glyphs.G.PLUS)
+    private val darkMode = CcButton(context, Glyphs.G.HALF, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
+    private val haptics = CcButton(context, Glyphs.G.HAND, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
+    private val lowPower = CcButton(context, Glyphs.G.BATTERY, 0xFFFFD60A.toInt(), 0xFF1C1C1E.toInt())
+    private val gear = CcButton(context, Glyphs.G.GEAR)
+    private val plus = CcButton(context, Glyphs.G.PLUS)
     private val power = CcButton(context, Glyphs.G.POWER)
+    private val doneBtn = pill("Done")
+    private val addBtn = pill("Add a Control")
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var askedWriteSettings = false
     private val mediaListener: () -> Unit = { updateMedia() }
+    private val liveListener: () -> Unit = { timer.active = LiveActivities.timerActive }
+
+    // page 2 and the expanded panels (each view is created once and reused)
+    private val bigNp = NowPlayingPanelView(context)
+    private val bigConn = ConnPanelView(context)
+    private val npPanel = NowPlayingPanelView(context)
+    private val connPanel = ConnPanelView(context)
+    private val timerPanel = TimerPanelView(context)
+
+    private val ctls = ArrayList<Ctl>()
+    private val enabled = ArrayList<String>()
+    private var editing = false
+    private val badges = ArrayList<View>()
+    private val jiggles = ArrayList<ObjectAnimator>()
+
+    // grid metrics, set in onSizeChanged
+    private var cu = 0; private var cgap = 0; private var cmargin = 0; private var ctop = 0
+
+    // morph panel state
+    private var panelOpen = false
+    private var panelProgress = 0f
+    private var panelSrc: View? = null
+    private var panelView: View? = null
+    private var s0x = 1f; private var s0y = 1f; private var tx0 = 0f; private var ty0 = 0f
+    private val panelSpring = SpringAnimation(this, object : FloatPropertyCompat<ControlCenterOverlay>("panel") {
+        override fun getValue(o: ControlCenterOverlay) = o.panelProgress
+        override fun setValue(o: ControlCenterOverlay, v: Float) { o.panelProgress = v; o.applyPanel(v) }
+    }).apply {
+        setMinimumVisibleChange(0.002f)
+        setSpring(SpringForce().setStiffness(Springs.MORPH_STIFFNESS).setDampingRatio(Springs.MORPH_DAMPING))
+        addEndListener { _, _, value, _ -> if (!panelOpen && value <= 0.01f) finishPanel() }
+    }
+
+    private fun pill(text: String) = TextView(context).apply {
+        this.text = text; setTextColor(0xFFFFFFFF.toInt()); typeface = Fonts.medium; gravity = Gravity.CENTER; textSize = 14f
+        background = GradientDrawable().apply { setColor(0x55FFFFFF); cornerRadius = 1000f }
+        visibility = View.GONE
+    }
 
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        pager.addView(content); pager.addView(page2)
+        addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(dots, LayoutParams(0, 0))
+        addView(editLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        scrim.setOnClickListener { hidePanel() }
+        pager.listener = object : HomePagerView.Listener {
+            override fun onPageScrolled(position: Float) { dots.pos = position }
+            override fun onPageSelected(page: Int) {}
+            override fun onOverscrollPastEnd() {}
+            override fun shouldBlockIntercept(x: Float, y: Float) = editing
+            override fun onEmptyTap() { if (!editing) close() }
+            override fun onEmptyLongPress() { if (!editing && !panelOpen) enterEdit() }
+        }
+
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
-        listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd, settings, power)
-            .forEach { content.addView(it, LayoutParams(0, 0)) }
-        listOf(settings, power).forEach { it.circle = true }
+        listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
+            darkMode, haptics, lowPower, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
+        page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
+        listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
+        listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
-        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera).forEach { it.circle = true; it.glyphScale = 0.46f }
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
         calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
-        rotation.let { }
+
+        ctls += Ctl("connectivity", "Connectivity", Glyphs.G.WIFI, 2, 2, connectivity)
+        ctls += Ctl("nowplaying", "Now Playing", Glyphs.G.PLAY, 2, 2, nowPlaying)
+        ctls += Ctl("rotation", "Rotation Lock", Glyphs.G.ROTATION_LOCK, 1, 1, rotation)
+        ctls += Ctl("silent", "Silent Mode", Glyphs.G.BELL, 1, 1, silent)
+        ctls += Ctl("brightness", "Brightness", Glyphs.G.SUN, 1, 2, brightness)
+        ctls += Ctl("volume", "Volume", Glyphs.G.SPEAKER, 1, 2, volume)
+        ctls += Ctl("focus", "Focus", Glyphs.G.MOON, 2, 1, dnd)
+        ctls += Ctl("flashlight", "Flashlight", Glyphs.G.FLASHLIGHT, 1, 1, flashlight)
+        ctls += Ctl("timer", "Timer", Glyphs.G.TIMER, 1, 1, timer)
+        ctls += Ctl("calculator", "Calculator", Glyphs.G.CALCULATOR, 1, 1, calculator)
+        ctls += Ctl("camera", "Camera", Glyphs.G.CAMERA, 1, 1, camera)
+        ctls += Ctl("mirror", "Screen Mirroring", Glyphs.G.MIRROR, 1, 1, mirror)
+        ctls += Ctl("qr", "Code Scanner", Glyphs.G.QR, 1, 1, qr)
+        ctls += Ctl("settings", "Launcher Settings", Glyphs.G.GEAR, 1, 1, gear)
+        ctls += Ctl("darkmode", "Dark Mode", Glyphs.G.HALF, 1, 1, darkMode)
+        ctls += Ctl("haptics", "Haptics", Glyphs.G.HAND, 1, 1, haptics)
+        ctls += Ctl("lowpower", "Low Power Mode", Glyphs.G.BATTERY, 1, 1, lowPower)
+        loadEnabled()
 
         connectivity.onTap = { i -> toggleConnectivity(i) }
-        connectivity.onLongPress = { i ->
-            host.startIntentSafely(Intent(when (i) {
-                0 -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
-                1 -> Settings.ACTION_DATA_ROAMING_SETTINGS
-                2 -> Settings.ACTION_WIFI_SETTINGS
-                else -> Settings.ACTION_BLUETOOTH_SETTINGS
-            }))
-        }
+        connectivity.onLongPress = { _ -> showConnPanel() }
+        for (v in listOf(bigConn, connPanel)) { v.onTap = { i -> toggleConnectivity(i) }; v.onLong = { i -> openRadioSettings(i) } }
+        for (v in listOf(bigNp, npPanel)) { v.onPlayPause = { LauncherNotificationService.playPause(context); postDelayed({ updateMedia() }, 250) }
+            v.onNext = { LauncherNotificationService.next(context) }; v.onPrev = { LauncherNotificationService.previous(context) } }
         brightness.onChange = { v, done -> setBrightness(v, done) }
-        volume.onChange = { v, _ -> com.liquidos.launcher.ui.VolumeControl.set(audio, com.liquidos.launcher.ui.VolumeControl.stream(audio), v) }
+        volume.onChange = { v, _ -> setVolume(v) }
+        brightness.onLongPress = { showSliderPanel(brightness) { v, done -> setBrightness(v, done) } }
+        volume.onLongPress = { showSliderPanel(volume) { v, _ -> setVolume(v) } }
         flashlight.setOnClickListener { toggleTorch() }
         rotation.setOnClickListener { toggleRotation() }
         silent.setOnClickListener {
@@ -103,95 +220,262 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         power.setOnClickListener { Haptics.tick(it); host.openOverlay("lock") }
         dnd.setOnClickListener { host.startIntentSafely(Intent("android.settings.ZEN_MODE_SETTINGS")) }
         timer.setOnClickListener { openApp(R.drawable.ic_ios_clock, Intent("android.intent.action.SET_TIMER").putExtra("android.intent.extra.alarm.SKIP_UI", false)) }
+        timer.setOnLongClickListener { Haptics.heavy(it); showTimerPanel(); true }
+        timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
         calculator.setOnClickListener { openApp(R.drawable.ic_ios_calculator, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)) }
         camera.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
-        settings.setOnClickListener {
+        darkMode.setOnClickListener { Prefs.autoAppearance = false; Prefs.darkMode = !Prefs.isDarkNow(); Haptics.tick(it); refresh() }
+        haptics.setOnClickListener { Prefs.hapticsEnabled = !Prefs.hapticsEnabled; if (Prefs.hapticsEnabled) Haptics.tick(it); refresh() }
+        lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+        gear.setOnClickListener {
             close()
             host.startIntentSafely(Intent().setComponent(ComponentName(context, "com.liquidos.launcher.IosSettingsActivity")))
         }
-        nowPlaying.onPlayPause = { LauncherNotificationService.playPause(context); postDelayed({ updateMedia() }, 250) }
-        nowPlaying.onNext = { LauncherNotificationService.next(context) }
-        nowPlaying.onPrev = { LauncherNotificationService.previous(context) }
-        nowPlaying.onOpen = {
-            if (!LauncherNotificationService.isEnabled(context)) {
-                Toast.makeText(context, "Allow Notification access to show Now Playing", Toast.LENGTH_LONG).show()
-                host.startIntentSafely(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        plus.setOnClickListener { Haptics.tick(it); enterEdit() }
+        doneBtn.setOnClickListener { Haptics.tick(it); exitEdit() }
+        addBtn.setOnClickListener { Haptics.tick(it); showGallery() }
+        for (v in listOf<NowPlayingModule>(nowPlaying)) {
+            v.onPlayPause = { LauncherNotificationService.playPause(context); postDelayed({ updateMedia() }, 250) }
+            v.onNext = { LauncherNotificationService.next(context) }
+            v.onPrev = { LauncherNotificationService.previous(context) }
+            v.onLongPress = { showNpPanel() }
+            v.onOpen = {
+                if (!LauncherNotificationService.isEnabled(context)) {
+                    Toast.makeText(context, "Allow Notification access to show Now Playing", Toast.LENGTH_LONG).show()
+                    host.startIntentSafely(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                }
             }
         }
     }
 
+    // ------------------------------------------------------------------ layout
+    private fun loadEnabled() {
+        enabled.clear()
+        val saved = Prefs.controlsEnabled?.split(",")?.filter { id -> ctls.any { it.id == id } }
+        if (saved != null) enabled.addAll(saved)
+        else enabled.addAll(listOf("connectivity", "nowplaying", "rotation", "silent", "brightness", "volume", "focus", "flashlight", "timer",
+            "calculator", "camera", "mirror", "qr", "settings"))
+    }
+
+    private fun saveEnabled() { Prefs.controlsEnabled = enabled.joinToString(",") }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         val pr = host.profile
-        val margin = (w * 0.075f).toInt()
-        val gap = (w * 0.04f).toInt()
-        val u = (w - margin * 2 - gap * 3) / 4
-        val top = (pr.statusBarH * 2.6f).toInt()
-        fun place(v: View, col: Int, row: Int, sx: Int, sy: Int, yOff: Int = 0) {
-            val lp = v.layoutParams as LayoutParams
-            lp.width = u * sx + gap * (sx - 1); lp.height = u * sy + gap * (sy - 1)
-            lp.leftMargin = margin + col * (u + gap); lp.topMargin = top + row * (u + gap) + yOff
-            lp.gravity = Gravity.TOP or Gravity.START
-            v.layoutParams = lp
-        }
+        cmargin = (w * 0.075f).toInt()
+        cgap = (w * 0.04f).toInt()
+        cu = (w - cmargin * 2 - cgap * 3) / 4
+        ctop = (pr.statusBarH * 2.6f).toInt()
         (status.layoutParams as LayoutParams).apply { width = w; height = pr.statusBarH; topMargin = (pr.statusBarH * 0.9f).toInt() }
-        (carrier.layoutParams as LayoutParams).apply { width = w / 2; height = pr.statusBarH; leftMargin = margin; topMargin = (pr.statusBarH * 0.9f).toInt() }
+        (carrier.layoutParams as LayoutParams).apply { width = w / 2; height = pr.statusBarH; leftMargin = cmargin; topMargin = (pr.statusBarH * 0.9f).toInt() }
         carrier.gravity = Gravity.CENTER_VERTICAL
         status.showClock = false
-        place(connectivity, 0, 0, 2, 2)
-        place(nowPlaying, 2, 0, 2, 2)
-        place(rotation, 0, 2, 1, 1)
-        place(silent, 1, 2, 1, 1)
-        place(dnd, 0, 3, 2, 1)
-        place(brightness, 2, 2, 1, 2)
-        place(volume, 3, 2, 1, 2)
-        place(flashlight, 0, 4, 1, 1)
-        place(timer, 1, 4, 1, 1)
-        place(calculator, 2, 4, 1, 1)
-        place(camera, 3, 4, 1, 1)
-        place(mirror, 0, 5, 1, 1)
-        place(qr, 1, 5, 1, 1)
-        // top bar: "+" (launcher settings) on the left, power (lock) on the right
-        val tb = (u * 0.42f).toInt()
-        (settings.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = margin; topMargin = top - tb - gap; gravity = Gravity.TOP or Gravity.START }
-        (power.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = w - margin - tb; topMargin = top - tb - gap; gravity = Gravity.TOP or Gravity.START }
-        val corner = u * 0.42f
-        connectivity.cornerRadius = corner; nowPlaying.cornerRadius = corner
-        dnd.cornerRadius = corner
+        // top bar: "+" (edit) on the left, power (lock) on the right; edit mode swaps them for "Add a Control" / "Done"
+        val tb = (cu * 0.42f).toInt()
+        (plus.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = cmargin; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
+        (power.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = w - cmargin - tb; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
+        (addBtn.layoutParams as LayoutParams).apply { width = cu * 2 + cgap; height = tb; leftMargin = cmargin; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
+        (doneBtn.layoutParams as LayoutParams).apply { width = (cu * 1.1f).toInt(); height = tb; leftMargin = w - cmargin - width; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
+        listOf(addBtn, doneBtn).forEach { it.textSize = tb * 0.3f / resources.displayMetrics.scaledDensity }
+        val corner = cu * 0.42f
+        connectivity.cornerRadius = corner; nowPlaying.cornerRadius = corner; dnd.cornerRadius = corner
+        // page 2: big Now Playing over the Connectivity list
+        val pw = w - cmargin * 2
+        (bigNp.layoutParams as LayoutParams).apply { width = pw; height = (pw * 1.2f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
+        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop + (pw * 1.2f).toInt() + cgap; gravity = Gravity.TOP or Gravity.START }
+        (dots.layoutParams as LayoutParams).apply { width = (w * 0.2f).toInt(); height = (w * 0.016f).toInt().coerceAtLeast(4); leftMargin = (w - width) / 2; topMargin = h - pr.homeIndicatorZone - height * 5; gravity = Gravity.TOP or Gravity.START }
+        relayout()
+    }
+
+    private fun place(v: View, col: Int, row: Int, sx: Int, sy: Int) {
+        val lp = v.layoutParams as LayoutParams
+        lp.width = cu * sx + cgap * (sx - 1); lp.height = cu * sy + cgap * (sy - 1)
+        lp.leftMargin = cmargin + col * (cu + cgap); lp.topMargin = ctop + row * (cu + cgap)
+        lp.gravity = Gravity.TOP or Gravity.START
+        v.layoutParams = lp
+    }
+
+    /** First-fit packing of the enabled controls into the 4-column grid, in order. */
+    private fun relayout() {
+        if (cu <= 0) return
+        val occ = Array(12) { BooleanArray(4) }
+        val shown = HashSet<String>()
+        for (id in enabled) {
+            val c = ctls.firstOrNull { it.id == id } ?: continue
+            var done = false
+            for (r in 0 until 12 - c.sy + 1) {
+                for (col in 0..4 - c.sx) {
+                    var free = true
+                    for (dy in 0 until c.sy) for (dx in 0 until c.sx) if (occ[r + dy][col + dx]) free = false
+                    if (free) {
+                        for (dy in 0 until c.sy) for (dx in 0 until c.sx) occ[r + dy][col + dx] = true
+                        place(c.view, col, r, c.sx, c.sy); shown.add(id); done = true; break
+                    }
+                }
+                if (done) break
+            }
+        }
+        for (c in ctls) c.view.visibility = if (c.id in shown) View.VISIBLE else View.GONE
+        if (editing) buildBadges()
+        content.requestLayout()
+    }
+
+    // ------------------------------------------------------------------ edit mode
+    private fun enterEdit() {
+        if (editing || panelOpen) return
+        editing = true; content.block = true
+        plus.visibility = View.GONE; power.visibility = View.GONE
+        editLayer.visibility = View.VISIBLE; doneBtn.visibility = View.VISIBLE; addBtn.visibility = View.VISIBLE
+        buildBadges()
+        pager.snapToPage(0)
+    }
+
+    private fun exitEdit() {
+        if (!editing) return
+        editing = false; content.block = false
+        hidePanelNow()
+        stopJiggle(); clearBadges()
+        editLayer.visibility = View.GONE; doneBtn.visibility = View.GONE; addBtn.visibility = View.GONE
+        plus.visibility = View.VISIBLE; power.visibility = View.VISIBLE
+    }
+
+    private fun clearBadges() { badges.forEach { editLayer.removeView(it) }; badges.clear() }
+
+    private fun stopJiggle() { jiggles.forEach { it.cancel() }; jiggles.clear(); ctls.forEach { it.view.rotation = 0f } }
+
+    private fun buildBadges() {
+        clearBadges(); stopJiggle()
+        val b = (cu * 0.3f).toInt()
+        for (id in enabled) {
+            val c = ctls.firstOrNull { it.id == id } ?: continue
+            if (c.view.visibility != View.VISIBLE) continue
+            val lp = c.view.layoutParams as LayoutParams
+            val badge = RemoveBadgeView(context)
+            badge.setOnClickListener { Haptics.tick(it); removeControl(id) }
+            editLayer.addView(badge, LayoutParams(b, b).apply { gravity = Gravity.TOP or Gravity.START; leftMargin = lp.leftMargin - b / 4; topMargin = lp.topMargin - b / 4 })
+            badges.add(badge)
+            jiggles += ObjectAnimator.ofFloat(c.view, View.ROTATION, -1.1f, 1.1f).apply {
+                duration = 110L + (id.hashCode() and 31); repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+                interpolator = LinearInterpolator(); start()
+            }
+        }
+    }
+
+    private fun removeControl(id: String) { enabled.remove(id); saveEnabled(); relayout() }
+
+    private fun showGallery() {
+        val off = ctls.filter { it.id !in enabled }
+        if (off.isEmpty()) { Toast.makeText(context, "All controls are already on", Toast.LENGTH_SHORT).show(); return }
+        val g = ControlGalleryView(context, off.map { Triple(it.id, it.title, it.glyph) })
+        g.onPick = { id -> enabled.add(id); saveEnabled(); hidePanel(); relayout() }
+        val pw = (width * 0.82f).toInt()
+        val ph = min((pw * 0.17f * (off.size + 1)).toInt(), (height * 0.7f).toInt())
+        showPanel(addBtn, g, pw, ph)
+    }
+
+    // ------------------------------------------------------------------ morph panels
+    private fun showConnPanel() { updateRadioRows(); showPanel(connectivity, connPanel, (width * 0.8f).toInt(), (width * 0.66f).toInt()) }
+    private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.84f).toInt(), (width * 1.05f).toInt()) }
+    private fun showTimerPanel() { showPanel(timer, timerPanel, (width * 0.78f).toInt(), (width * 0.86f).toInt()) }
+    private fun showSliderPanel(src: GlassSlider, set: (Float, Boolean) -> Unit) {
+        val big = GlassSlider(context, src.glyph, src.accent)
+        big.value = src.value
+        big.onChange = { v, d -> set(v, d); src.value = v }
+        showPanel(src, big, (width * 0.46f).toInt(), (height * 0.5f).toInt())
+    }
+
+    private fun showPanel(src: View, panel: View, pw: Int, ph: Int) {
+        if (panelOpen) return
+        val srcLp = src.layoutParams as LayoutParams
+        val srcW = src.width.toFloat().coerceAtLeast(1f); val srcH = src.height.toFloat().coerceAtLeast(1f)
+        val cx = srcLp.leftMargin + srcW / 2f; val cy = srcLp.topMargin + srcH / 2f
+        val left = ((width - pw) / 2).coerceAtLeast(0)
+        val top = (cy - ph / 2f).toInt().coerceIn((host.profile.statusBarH * 1.8f).toInt(), (height - ph - cmargin).coerceAtLeast(0))
+        holder.removeAllViews()
+        holder.addView(panel, LayoutParams(pw, ph).apply { leftMargin = left; topMargin = top; gravity = Gravity.TOP or Gravity.START })
+        panel.pivotX = pw / 2f; panel.pivotY = ph / 2f
+        s0x = srcW / pw; s0y = srcH / ph
+        tx0 = cx - (left + pw / 2f); ty0 = cy - (top + ph / 2f)
+        panelSrc = src; panelView = panel; panelOpen = true
+        scrim.visibility = View.VISIBLE; holder.visibility = View.VISIBLE
+        src.alpha = 0f
+        panelProgress = 0f; applyPanel(0f)
+        panelSpring.animateToFinalPosition(1f)
+    }
+
+    private fun applyPanel(p: Float) {
+        val v = panelView ?: return
+        v.scaleX = s0x + (1f - s0x) * p; v.scaleY = s0y + (1f - s0y) * p
+        v.translationX = tx0 * (1f - p); v.translationY = ty0 * (1f - p)
+        v.alpha = (0.35f + p).coerceIn(0f, 1f)
+        scrim.alpha = p.coerceIn(0f, 1f)
+        v.invalidateGlass()
+    }
+
+    private fun hidePanel() {
+        if (!panelOpen) return
+        panelOpen = false
+        panelSpring.animateToFinalPosition(0f)
+    }
+
+    private fun hidePanelNow() {
+        if (panelView == null) return
+        panelOpen = false; panelSpring.cancel(); panelProgress = 0f; finishPanel()
+    }
+
+    private fun finishPanel() {
+        panelSrc?.alpha = 1f
+        holder.removeAllViews(); holder.visibility = View.GONE; scrim.visibility = View.GONE; scrim.alpha = 0f
+        panelView?.let { it.scaleX = 1f; it.scaleY = 1f; it.translationX = 0f; it.translationY = 0f; it.alpha = 1f }
+        panelView = null; panelSrc = null
     }
 
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
         backdrop.alpha = c
-        content.alpha = c
-        content.translationY = -(1f - p) * height * 0.1f
+        pager.alpha = c; dots.alpha = c
+        pager.translationY = -(1f - p) * height * 0.1f
         val s = 0.92f + 0.08f * c
-        content.scaleX = s; content.scaleY = s
-        content.pivotX = width.toFloat(); content.pivotY = 0f
+        pager.scaleX = s; pager.scaleY = s
+        pager.pivotX = width.toFloat(); pager.pivotY = 0f
     }
 
     override fun onWillOpen() {
         SystemStateMonitor.add(this)
         LauncherNotificationService.add(mediaListener)
+        LiveActivities.add(liveListener)
         SystemStateMonitor.refreshRadios()
+        loadEnabled(); relayout()
+        pager.snapToPage(0, animate = false)
         refresh()
         updateMedia()
+        timer.active = LiveActivities.timerActive
         val cur = try { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
         brightness.value = cur / 255f
         volume.value = com.liquidos.launcher.ui.VolumeControl.level(audio)
     }
 
     override fun onClosed() {
+        exitEdit(); hidePanelNow()
         SystemStateMonitor.remove(this)
         LauncherNotificationService.remove(mediaListener)
+        LiveActivities.remove(liveListener)
+    }
+
+    /** While a panel is open or the grid is being edited, "close" first goes back one step. */
+    override fun onCloseRequested(): Boolean {
+        if (panelOpen) { hidePanel(); open(); return true }
+        if (editing) { exitEdit(); open(); return true }
+        return false
     }
 
     override fun onSystemStateChanged() = refresh()
 
     override fun canStartDismiss(x: Float, y: Float): Boolean {
+        if (editing || panelOpen) return false
         // never steal a drag that starts on a slider
         for (v in listOf(brightness, volume)) {
-            if (x >= v.left && x <= v.right && y >= v.top + content.translationY && y <= v.bottom + content.translationY) return false
+            if (v.visibility == View.VISIBLE && x >= v.left && x <= v.right && y >= v.top + pager.translationY && y <= v.bottom + pager.translationY) return false
         }
         return true
     }
@@ -205,18 +489,42 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         connectivity.toggles[2].on = s.wifiEnabled
         connectivity.toggles[3].on = s.bluetoothOn
         connectivity.invalidate()
+        updateRadioRows()
         flashlight.active = s.torchOn
         rotation.active = s.rotationLocked
         dnd.active = false
         silent.active = s.ringerSilent
+        darkMode.active = Prefs.isDarkNow()
+        haptics.active = Prefs.hapticsEnabled
+        lowPower.active = s.powerSave
         carrier.text = if (s.airplaneOn) "Airplane Mode" else s.carrier.ifEmpty { if (s.hasSim) "" else "No SIM" }
         status.invalidate()
+    }
+
+    private fun updateRadioRows() {
+        val s = SystemStateMonitor
+        for (v in listOf(bigConn, connPanel)) {
+            v.rows[0].on = s.airplaneOn; v.rows[1].on = s.mobileDataOn && !s.airplaneOn; v.rows[2].on = s.wifiEnabled; v.rows[3].on = s.bluetoothOn
+            v.invalidate()
+        }
     }
 
     private fun updateMedia() {
         val L = LauncherNotificationService
         nowPlaying.update(L.mediaTitle, L.mediaArtist, L.mediaArt, L.isPlaying)
+        for (v in listOf(bigNp, npPanel)) v.update(L.mediaTitle, L.mediaArtist, L.mediaArt, L.isPlaying)
     }
+
+    private fun openRadioSettings(i: Int) {
+        host.startIntentSafely(Intent(when (i) {
+            0 -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            1 -> Settings.ACTION_DATA_ROAMING_SETTINGS
+            2 -> Settings.ACTION_WIFI_SETTINGS
+            else -> Settings.ACTION_BLUETOOTH_SETTINGS
+        }))
+    }
+
+    private fun setVolume(v: Float) = com.liquidos.launcher.ui.VolumeControl.set(audio, com.liquidos.launcher.ui.VolumeControl.stream(audio), v)
 
     private fun toggleConnectivity(i: Int) {
         val s = SystemStateMonitor
@@ -226,12 +534,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
             2 -> try {
                 val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
                 if (!wm.setWifiEnabled(!s.wifiEnabled)) host.startIntentSafely(Intent(Settings.ACTION_WIFI_SETTINGS))
-                connectivity.toggles[2].on = !s.wifiEnabled; connectivity.invalidate()
+                connectivity.toggles[2].on = !s.wifiEnabled; connectivity.invalidate(); updateRadioRows()
             } catch (_: Exception) { host.startIntentSafely(Intent(Settings.ACTION_WIFI_SETTINGS)) }
             3 -> try {
                 val bt = BluetoothAdapter.getDefaultAdapter()
                 if (bt == null) Toast.makeText(context, "Bluetooth not available", Toast.LENGTH_SHORT).show()
-                else { if (bt.isEnabled) bt.disable() else bt.enable(); connectivity.toggles[3].on = !bt.isEnabled; connectivity.invalidate() }
+                else { if (bt.isEnabled) bt.disable() else bt.enable(); connectivity.toggles[3].on = !bt.isEnabled; connectivity.invalidate(); updateRadioRows() }
             } catch (_: Exception) { host.startIntentSafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         }
         postDelayed({ SystemStateMonitor.notifyChanged() }, 700)
