@@ -216,7 +216,6 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
         return true
     }
-    }
 
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */
     fun playFaceId(success: Boolean) {
