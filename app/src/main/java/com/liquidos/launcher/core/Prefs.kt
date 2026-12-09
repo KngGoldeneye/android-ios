@@ -108,6 +108,11 @@ object Prefs {
     const val CLOCK_GLASS = 0
     const val CLOCK_WALLPAPER = 1
 
+    /** Show music and timers in the Dynamic Island (Settings → Dynamic Island). */
+    var liveActivities: Boolean
+        get() = sp.getBoolean("live_activities", true)
+        set(v) = sp.edit().putBoolean("live_activities", v).apply()
+
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)
         set(v) = sp.edit().putBoolean("labels", v).apply()

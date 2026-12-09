@@ -124,7 +124,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         dockGlass = findViewById(R.id.dock)
         homeIndicator = findViewById(R.id.home_indicator)
         overlayLayer = findViewById(R.id.overlay_layer)
-        island = com.liquidos.launcher.ui.IslandView(this)
+        island = com.liquidos.launcher.ui.IslandView(this).also { iv -> iv.suppressWhen = { openOverlays.any { it is LockScreenOverlay && it.locked } } }
         (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
         volumeHud = com.liquidos.launcher.ui.VolumeHudView(this)
         (overlayLayer.parent as FrameLayout).addView(volumeHud, FrameLayout.LayoutParams(10, 10))
@@ -336,10 +336,11 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     override fun onOverlayOpened(o: SystemOverlay) {
         openOverlays.add(o)
+        (island as? com.liquidos.launcher.ui.IslandView)?.refresh()
         if (o !is ActionSheetOverlay && o !is FolderOverlay) controller.exitJiggle()
     }
 
-    override fun onOverlayClosed(o: SystemOverlay) { openOverlays.remove(o); hideSystemUi() }
+    override fun onOverlayClosed(o: SystemOverlay) { openOverlays.remove(o); hideSystemUi(); (island as? com.liquidos.launcher.ui.IslandView)?.refresh() }
 
     override fun openOverlay(kind: String) {
         when (kind) {

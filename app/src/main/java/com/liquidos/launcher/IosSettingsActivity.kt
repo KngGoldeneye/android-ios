@@ -460,6 +460,9 @@ class IosSettingsActivity : Activity() {
     }
 
     private fun buildIsland(): View = scrollPage {
+        section(footer = "Music that is playing and countdown timers appear inside the Dynamic Island. Tap it to expand. Content always stays clear of the camera hole.") {
+            switchRow("Live Activities", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), Prefs.liveActivities) { Prefs.liveActivities = it }
+        }
         section(footer = "Nudge or resize the black pill until it sits exactly over your camera hole. Changes show on the Home Screen the next time it opens.") {
             fun slider(title: String, get: () -> Float, set: (Float) -> Unit, lo: Float, hi: Float) {
                 val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }

@@ -126,17 +126,6 @@ class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemState
     }
 }
 
-/** Static Dynamic Island: the black pill between the status-bar ears. Draws nothing else and never takes touches. */
-class IslandView(context: Context) : View(context) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
-    private val rect = RectF()
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        Island.rect(w, rect)
-        c.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, p)
-    }
-}
-
 /**
  * Face ID island: the resting black pill (same geometry as [IslandView]) expands, scans with the face
  * glyph, morphs into an animated green checkmark and collapses back.
