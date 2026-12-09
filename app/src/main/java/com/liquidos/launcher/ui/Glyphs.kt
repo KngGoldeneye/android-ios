@@ -11,7 +11,7 @@ import android.graphics.RectF
  */
 object Glyphs {
     enum class G { AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, ROTATION_LOCK, BELL, CALCULATOR, CAMERA, TIMER, SUN, SPEAKER,
-        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY }
+        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -158,6 +158,25 @@ object Glyphs {
                 path.addCircle(cx, cy, s * 0.36f, Path.Direction.CW)
                 val cut = Path().apply { addCircle(cx + s * 0.2f, cy - s * 0.16f, s * 0.3f, Path.Direction.CW) }
                 path.op(cut, Path.Op.DIFFERENCE); c.drawPath(path, p)
+            }
+            G.MIRROR -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.36f, cy - s * 0.3f, cx + s * 0.36f, cy + s * 0.14f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, p)
+                p.style = Paint.Style.FILL
+                path.moveTo(cx - s * 0.16f, cy + s * 0.36f); path.lineTo(cx, cy + s * 0.14f); path.lineTo(cx + s * 0.16f, cy + s * 0.36f); path.close()
+                c.drawPath(path, p)
+            }
+            G.POWER -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.3f, cy - s * 0.26f, cx + s * 0.3f, cy + s * 0.34f); c.drawArc(r, -60f, 300f, false, p)
+                c.drawLine(cx, cy - s * 0.4f, cx, cy - s * 0.04f, p)
+            }
+            G.HEADPHONES -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                r.set(cx - s * 0.36f, cy - s * 0.36f, cx + s * 0.36f, cy + s * 0.36f); c.drawArc(r, 180f, 180f, false, p)
+                p.style = Paint.Style.FILL
+                r.set(cx - s * 0.42f, cy - s * 0.04f, cx - s * 0.2f, cy + s * 0.34f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                r.set(cx + s * 0.2f, cy - s * 0.04f, cx + s * 0.42f, cy + s * 0.34f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
             }
             G.GEAR -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.14f
