@@ -137,6 +137,47 @@ class FaceIdPillView(context: Context) : View(context) {
     private var anim: ValueAnimator? = null
     private val ease = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var scanLoop: ValueAnimator? = null
+    private var scanStart = 0L
+    /** True between [startScan] and [finish]. */
+    var scanning = false; private set
+
+    private fun animate(from: Float, to: Float, ms: Long, ip: android.view.animation.Interpolator? = null, step: (Float) -> Unit, done: (() -> Unit)? = null) {
+        ValueAnimator.ofFloat(from, to).apply {
+            duration = ms; if (ip != null) interpolator = ip
+            addUpdateListener { step(it.animatedValue as Float); invalidate() }
+            if (done != null) addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { done() } })
+            start()
+        }
+    }
+
+    /** Island opens and the Face ID glyph pulses until [finish] is called (play this the moment the swipe is released). */
+    fun startScan() {
+        anim?.cancel(); scanLoop?.cancel(); handler.removeCallbacksAndMessages(null)
+        scanning = true; failed = false; success = 0f; scanStart = System.currentTimeMillis()
+        animate(expand, 1f, 240, ease, { expand = it })
+        scanLoop = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900; repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { scan = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    /** Result arrived: glyph becomes a green check (or a red face), then the island collapses and [end] runs. */
+    fun finish(succeeded: Boolean, end: () -> Unit) {
+        if (!scanning) { end(); return }
+        val wait = (800 - (System.currentTimeMillis() - scanStart)).coerceAtLeast(0)
+        handler.postDelayed({
+            scanning = false; scanLoop?.cancel(); failed = !succeeded
+            animate(0f, 1f, 280, null, { success = it }) {
+                handler.postDelayed({
+                    animate(1f, 0f, 260, ease, { expand = it }) { success = 0f; failed = false; invalidate(); end() }
+                }, if (succeeded) 520 else 700)
+            }
+        }, wait)
+    }
+
     fun playUnlock(succeeded: Boolean, end: () -> Unit) {
         anim?.cancel()
         failed = !succeeded

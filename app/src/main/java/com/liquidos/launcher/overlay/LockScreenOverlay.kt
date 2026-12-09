@@ -206,19 +206,19 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         if (unlocking) { open(); return true }
         unlocking = true
         open()
+        faceId.startScan()                       // scan starts the instant the swipe is released
         host.requestUnlock { ok ->
             unlocking = false
-            if (ok) {
-                locked = false
-                Haptics.confirm(this)
-                postDelayed({ if (!locked) close() }, 1150)
-            } // refused / cancelled: the cover simply stays
+            if (ok) locked = false
+            if (ok) Haptics.confirm(this)
+            faceId.finish(ok) { if (ok && !locked) close() }   // check → collapse → then slide the cover away
         }
         return true
     }
 
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */
     fun playFaceId(success: Boolean) {
+        if (faceId.scanning) return              // the swipe-release scan already owns the animation
         faceId.playUnlock(success) {}
         if (success) postDelayed({ padlock.open = true; padlock.invalidate() }, 1000)
     }
