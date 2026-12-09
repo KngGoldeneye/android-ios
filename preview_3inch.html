@@ -83,6 +83,17 @@
                 -webkit-user-select: text; user-select: text; white-space: pre-wrap;
                 background: repeating-linear-gradient(transparent 0 20px, rgba(0,0,0,.08) 20px 21px); background-position: 0 6px; }
   .notes-body:empty::before { content: attr(data-placeholder); opacity: .45; }
+#remw { padding: 12px 14px; display: flex; flex-direction: column; }
+  .rem-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .rem-count { font-size: 28px; font-weight: 700; color: #0a84ff; text-shadow: 0 0 1px rgba(255,255,255,.6); }
+  .rem-list { flex: 1; overflow-y: auto; }
+  .rem-item { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; transition: opacity .4s; }
+  .rem-item .ck { width: 17px; height: 17px; flex: none; border-radius: 50%; border: 1.6px solid rgba(255,255,255,.8); cursor: pointer; }
+  .rem-item.done { opacity: .45; } .rem-item.done .ck { background: #0a84ff; border-color: #0a84ff; box-shadow: inset 0 0 0 2.5px rgba(0,0,0,.25); }
+  .rem-item.done span { text-decoration: line-through; }
+  .rem-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rem-add { border: 0; background: rgba(255,255,255,.18); color: #fff; border-radius: 10px; height: 28px; padding: 0 10px; font-size: 13px; outline: none; }
+  .rem-add::placeholder { color: rgba(255,255,255,.7); }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -298,7 +309,11 @@ document.getElementById('p2').innerHTML =
   ['maps','weather','photos','clock'].map(app).join('') +
   `<div class="widget glass notes-w" id="notew">
      <div class="notes-head"><span>Notes</span><span class="sub" data-note="ago"></span></div>
-     <div class="notes-body" contenteditable="true" spellcheck="false" data-placeholder="Tap to write a note…"></div></div>`;
+     <div class="notes-body" contenteditable="true" spellcheck="false" data-placeholder="Tap to write a note…"></div></div>` +
+  `<div class="widget glass" id="remw">
+     <div class="rem-head"><span class="rem-count" data-rem="count">0</span><span class="wt">Reminders</span></div>
+     <div class="rem-list"></div>
+     <input class="rem-add" placeholder="+ New Reminder" maxlength="80"></div>`;
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -496,6 +511,29 @@ noteBody.addEventListener('input', () => {
 noteBody.addEventListener('pointerdown', e => e.stopPropagation());   // don't start page swipes / jiggle while editing
 window.addEventListener('storage', e => { if (e.key === 'previewNote') { Object.assign(noteStore, JSON.parse(e.newValue || '{}')); noteBody.innerText = noteStore.text || ''; renderNoteAgo(); } });
 renderNoteAgo(); setInterval(renderNoteAgo, 30000);
+
+// Reminders: a checklist saved in this browser. Add with Enter; tap the circle to complete (it clears after a moment).
+const remw = document.getElementById('remw'), remList = remw.querySelector('.rem-list'), remAdd = remw.querySelector('.rem-add');
+let reminders = (() => { try { return JSON.parse(localStorage.getItem('previewReminders') || '[]'); } catch (e) { return []; } })();
+const saveRem = () => localStorage.setItem('previewReminders', JSON.stringify(reminders));
+function renderRem(){
+  const esc = t => t.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  remList.innerHTML = reminders.length ? reminders.map(r => `<div class="rem-item${r.done ? ' done' : ''}" data-id="${r.id}"><i class="ck"></i><span>${esc(r.text)}</span></div>`).join('')
+    : '<div class="sub" style="padding-top:4px">No reminders</div>';
+  remw.querySelector('[data-rem="count"]').textContent = reminders.filter(r => !r.done).length;
+}
+remAdd.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !remAdd.value.trim()) return;
+  reminders.push({ id: Date.now(), text: remAdd.value.trim(), done: false }); remAdd.value = ''; saveRem(); renderRem();
+});
+remList.addEventListener('click', e => {
+  const it = e.target.closest('.rem-item'); if (!it || !e.target.classList.contains('ck')) return;
+  const r = reminders.find(x => x.id == it.dataset.id); r.done = !r.done; saveRem(); renderRem();
+  if (r.done) setTimeout(() => { if (r.done) { reminders = reminders.filter(x => x !== r); saveRem(); renderRem(); } }, 2500);
+});
+remw.addEventListener('pointerdown', e => e.stopPropagation());
+window.addEventListener('storage', e => { if (e.key === 'previewReminders') { reminders = JSON.parse(e.newValue || '[]'); renderRem(); } });
+reminders = reminders.filter(r => !r.done); saveRem(); renderRem();
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
