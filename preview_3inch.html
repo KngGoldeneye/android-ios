@@ -191,6 +191,7 @@
   <div id="indicator" title="Home"></div>
 </div>
 
+<input type="file" id="icsfile" accept=".ics,text/calendar" style="display:none">
 <div id="panel">
   <b>iOS 27.2.1 Mini Launcher – preview</b><br>
   Long-press icon → jiggle mode<br>
@@ -199,6 +200,7 @@
   Swipe left past last page → App Library<br>
   Click home pill → home / unlock<br><br>
   Glass translucency <input type="range" min="0" max="100" value="55" oninput="document.documentElement.style.setProperty('--glass', this.value/100)"><br>
+  Calendar <button onclick="icsfile.click()">Import .ics</button><button onclick="localStorage.removeItem('previewEvents');renderEvents()">Clear</button><br>
   Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><br>
   <button onclick="lock()">Lock</button>
 </div>
@@ -220,15 +222,15 @@ const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')
 
 document.getElementById('p0').innerHTML =
   `<div class="widget glass" id="wx"><div class="wt"><span data-wx="place">Cupertino</span> ➤</div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;font-size:20px" data-wx="icon">☀</div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
-   <div class="widget glass"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
-     <div class="sub" style="margin-top:14px">No more events today</div></div>` +
+   <div class="widget glass" id="calw" style="cursor:pointer"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
+     <div class="sub" style="margin-top:10px" data-ev="list">No more events today</div><div class="sub" data-ev="hint" style="font-size:11px;opacity:.6;margin-top:4px">Tap to import .ics</div></div>` +
   ['mail','calendar','photos','camera','maps','weather','clock','notes'].map(app).join('');
 document.getElementById('p1').innerHTML =
   `<div class="widget wide glass" id="dash" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px 14px">
      <div><div class="wt" data-live="weekday"></div><div class="big" style="font-size:38px" data-live="time"></div><div class="sub" data-live="monthday"></div></div>
      <div><div class="wt"><span data-wx="place">Cupertino</span></div><div class="big" style="font-size:38px"><span data-wx="temp">--°</span> <span style="font-size:24px" data-wx="icon"></span></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo"></span></div></div>
      <div><div class="wt">Battery</div><div class="big" style="font-size:38px" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
-     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
+     <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px" data-ev="next">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
   `<div class="widget glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px">
      <svg class="dial" viewBox="0 0 100 100" style="width:150px;height:150px">
        <circle cx="50" cy="50" r="48" fill="#fff"/>
@@ -292,6 +294,53 @@ if (navigator.getBattery) navigator.getBattery().then(b => {
   ['levelchange','chargingchange'].forEach(ev => b.addEventListener(ev, () => showBattery(b)));
 }).catch(() => {});
 else document.querySelectorAll('[data-bat="state"]').forEach(e=>e.textContent='Sample (browser has no battery API)');
+
+// Calendar events: a browser page can't read the phone's calendar, so import an .ics export
+// (Google Calendar, Outlook, Apple Calendar). Parsed locally, kept in localStorage, never uploaded.
+function parseIcsDate(v){
+  const m = v.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/); if (!m) return null;
+  const [_, y, mo, d, h='0', mi='0', se='0', z] = m;
+  return { t: z ? Date.UTC(y, mo-1, d, h, mi, se) : new Date(y, mo-1, d, h, mi, se).getTime(), allDay: !m[4] };
+}
+function parseIcs(text){
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/); const out = []; let ev = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') ev = {};
+    else if (line === 'END:VEVENT') { if (ev && ev.start) out.push(ev); ev = null; }
+    else if (ev) {
+      const i = line.indexOf(':'); if (i < 0) continue;
+      const key = line.slice(0, i).split(';')[0], val = line.slice(i + 1);
+      if (key === 'SUMMARY') ev.title = val.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
+      else if (key === 'DTSTART') { const d = parseIcsDate(val); if (d) { ev.start = d.t; ev.allDay = d.allDay; } }
+      else if (key === 'DTEND') { const d = parseIcsDate(val); if (d) ev.end = d.t; }
+    }
+  }
+  return out;
+}
+function loadEvents(){ try { return JSON.parse(localStorage.getItem('previewEvents') || '[]'); } catch (e) { return []; } }
+function renderEvents(){
+  const evs = loadEvents(), now = Date.now(), d = new Date();
+  const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  const upcoming = evs.filter(e => (e.end || e.start + 3600000) > now).sort((a, b) => a.start - b.start);
+  const today = upcoming.filter(e => e.start < dayEnd);
+  const fmt = e => e.allDay ? 'All day' : hm(new Date(e.start));
+  const esc = t => (t || '(No title)').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  document.querySelectorAll('[data-ev="list"]').forEach(el => el.innerHTML = today.length
+    ? today.slice(0, 3).map(e => `<div style="border-left:3px solid #ff453a;padding-left:6px;margin-bottom:3px"><b>${esc(e.title)}</b><br>${fmt(e)}</div>`).join('')
+    : 'No more events today');
+  document.querySelectorAll('[data-ev="hint"]').forEach(el => el.style.display = evs.length ? 'none' : '');
+  const n = upcoming[0];
+  document.querySelectorAll('[data-ev="next"]').forEach(el => el.innerHTML = n
+    ? `<b>${esc(n.title)}</b><br>${n.start < dayEnd ? '' : months[new Date(n.start).getMonth()].slice(0,3) + ' ' + new Date(n.start).getDate() + ', '}${fmt(n)}`
+    : 'Nothing scheduled');
+}
+document.getElementById('icsfile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const evs = parseIcs(await f.text());
+  localStorage.setItem('previewEvents', JSON.stringify(evs)); e.target.value = ''; renderEvents();
+};
+document.getElementById('calw').addEventListener('click', () => { if (!home.classList.contains('jiggle')) icsfile.click(); });
+renderEvents(); setInterval(renderEvents, 60000);
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
