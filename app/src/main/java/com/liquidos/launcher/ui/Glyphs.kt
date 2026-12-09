@@ -11,7 +11,15 @@ import android.graphics.RectF
  */
 object Glyphs {
     enum class G { AIRPLANE, CELLULAR, WIFI, BLUETOOTH, FLASHLIGHT, ROTATION_LOCK, BELL, CALCULATOR, CAMERA, TIMER, SUN, SPEAKER,
-        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR, HALF, ISLAND, DROP, LOCATION, PERSON, CALENDAR }
+        PLAY, PAUSE, NEXT, PREV, SEARCH, LOCK, UNLOCK, PLUS, MOON, GEAR, CHEVRON_RIGHT, CHECK, XMARK, BATTERY, HAND, GRID, PHOTO, KEY, MIRROR, POWER, HEADPHONES, QR, HALF, ISLAND, DROP, LOCATION, PERSON, CALENDAR,
+        // Control Center / quick settings
+        HOTSPOT, FOCUS, RECORD, LOW_POWER, ALARM, STOPWATCH, AIRPLAY, ACCESSIBILITY, MAGNIFIER, MUTE,
+        // navigation / chrome
+        CHEVRON_LEFT, CHEVRON_UP, CHEVRON_DOWN, ELLIPSIS, INFO, XCIRCLE, SHARE, TRASH, PENCIL, REFRESH, HEART, STAR, BOOKMARK,
+        // weather
+        CLOUD, RAIN, SNOW, BOLT, WIND,
+        // settings pages
+        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -281,6 +289,240 @@ object Glyphs {
                 c.drawLine(cx - s * 0.01f, cy, cx + s * 0.4f, cy, p)
                 c.drawLine(cx + s * 0.3f, cy, cx + s * 0.3f, cy + s * 0.14f, p); c.drawLine(cx + s * 0.18f, cy, cx + s * 0.18f, cy + s * 0.1f, p)
             }
+            else -> drawExtra(c, g, cx, cy, s, sw)
+        }
+    }
+
+    private fun cloud(c: Canvas, cx: Float, cy: Float, s: Float) {
+        p.style = Paint.Style.FILL
+        path.reset()
+        path.addCircle(cx - s * 0.16f, cy + s * 0.04f, s * 0.2f, Path.Direction.CW)
+        path.addCircle(cx + s * 0.04f, cy - s * 0.1f, s * 0.26f, Path.Direction.CW)
+        path.addCircle(cx + s * 0.24f, cy + s * 0.08f, s * 0.18f, Path.Direction.CW)
+        r.set(cx - s * 0.36f, cy + s * 0.04f, cx + s * 0.42f, cy + s * 0.26f); path.addRoundRect(r, s * 0.11f, s * 0.11f, Path.Direction.CW)
+        c.drawPath(path, p); path.reset()
+    }
+
+    private fun chevron(c: Canvas, cx: Float, cy: Float, s: Float, rot: Float) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.09f * 0.9f
+        c.save(); c.rotate(rot, cx, cy)
+        path.reset(); path.moveTo(cx - s * 0.12f, cy - s * 0.26f); path.lineTo(cx + s * 0.14f, cy); path.lineTo(cx - s * 0.12f, cy + s * 0.26f)
+        c.drawPath(path, p); c.restore(); path.reset()
+    }
+
+    private fun star(c: Canvas, cx: Float, cy: Float, rad: Float) {
+        path.reset()
+        for (i in 0 until 10) {
+            val a = Math.toRadians(-90.0 + i * 36.0); val rr = if (i % 2 == 0) rad else rad * 0.45f
+            val x = cx + (rr * Math.cos(a)).toFloat(); val y = cy + (rr * Math.sin(a)).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close(); c.drawPath(path, p); path.reset()
+    }
+
+    private fun bolt(c: Canvas, cx: Float, cy: Float, s: Float) {
+        p.style = Paint.Style.FILL; path.reset()
+        path.moveTo(cx + s * 0.1f, cy - s * 0.42f); path.lineTo(cx - s * 0.22f, cy + s * 0.06f); path.lineTo(cx - s * 0.02f, cy + s * 0.06f)
+        path.lineTo(cx - s * 0.1f, cy + s * 0.42f); path.lineTo(cx + s * 0.22f, cy - s * 0.08f); path.lineTo(cx + s * 0.02f, cy - s * 0.08f); path.close()
+        c.drawPath(path, p); path.reset()
+    }
+
+    private fun drawExtra(c: Canvas, g: G, cx: Float, cy: Float, s: Float, sw: Float) {
+        when (g) {
+            G.HOTSPOT -> {   // two linked rings
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                c.drawCircle(cx - s * 0.15f, cy, s * 0.24f, p); c.drawCircle(cx + s * 0.15f, cy, s * 0.24f, p)
+            }
+            G.FOCUS -> {     // moon inside a circle
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy, s * 0.4f, p)
+                draw(c, G.MOON, cx, cy, s * 0.5f, p.color)
+            }
+            G.RECORD -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw
+                c.drawCircle(cx, cy, s * 0.38f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy, s * 0.2f, p)
+            }
+            G.LOW_POWER -> {
+                draw(c, G.BATTERY, cx, cy, s, p.color)
+                p.color = 0x99000000.toInt(); p.style = Paint.Style.FILL
+                bolt(c, cx - s * 0.04f, cy, s * 0.42f)
+            }
+            G.ALARM -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy + s * 0.06f, s * 0.3f, p)
+                c.drawLine(cx, cy + s * 0.06f, cx, cy - s * 0.1f, p); c.drawLine(cx, cy + s * 0.06f, cx + s * 0.12f, cy + s * 0.12f, p)
+                c.drawLine(cx - s * 0.4f, cy - s * 0.14f, cx - s * 0.24f, cy - s * 0.34f, p); c.drawLine(cx + s * 0.4f, cy - s * 0.14f, cx + s * 0.24f, cy - s * 0.34f, p)
+            }
+            G.STOPWATCH -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy + s * 0.08f, s * 0.32f, p)
+                c.drawLine(cx, cy + s * 0.08f, cx + s * 0.14f, cy - s * 0.08f, p)
+                c.drawLine(cx - s * 0.08f, cy - s * 0.4f, cx + s * 0.08f, cy - s * 0.4f, p); c.drawLine(cx, cy - s * 0.4f, cx, cy - s * 0.24f, p)
+            }
+            G.AIRPLAY -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                path.moveTo(cx - s * 0.16f, cy + s * 0.3f); path.lineTo(cx - s * 0.36f, cy + s * 0.3f); path.lineTo(cx - s * 0.36f, cy - s * 0.34f)
+                path.lineTo(cx + s * 0.36f, cy - s * 0.34f); path.lineTo(cx + s * 0.36f, cy + s * 0.3f); path.lineTo(cx + s * 0.16f, cy + s * 0.3f)
+                c.drawPath(path, p); path.reset()
+                p.style = Paint.Style.FILL
+                path.moveTo(cx, cy + s * 0.04f); path.lineTo(cx + s * 0.22f, cy + s * 0.42f); path.lineTo(cx - s * 0.22f, cy + s * 0.42f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.ACCESSIBILITY -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy, s * 0.4f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy - s * 0.2f, s * 0.06f, p)
+                p.style = Paint.Style.STROKE
+                c.drawLine(cx - s * 0.2f, cy - s * 0.08f, cx + s * 0.2f, cy - s * 0.08f, p)
+                c.drawLine(cx, cy - s * 0.08f, cx, cy + s * 0.08f, p)
+                c.drawLine(cx, cy + s * 0.08f, cx - s * 0.12f, cy + s * 0.26f, p); c.drawLine(cx, cy + s * 0.08f, cx + s * 0.12f, cy + s * 0.26f, p)
+            }
+            G.MAGNIFIER -> {
+                draw(c, G.SEARCH, cx, cy, s, p.color)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.6f
+                c.drawLine(cx - s * 0.15f, cy - s * 0.07f, cx + s * 0.01f, cy - s * 0.07f, p); c.drawLine(cx - s * 0.07f, cy - s * 0.15f, cx - s * 0.07f, cy + s * 0.01f, p)
+            }
+            G.MUTE -> {
+                draw(c, G.SPEAKER, cx - s * 0.08f, cy, s * 0.8f, p.color)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawLine(cx + s * 0.1f, cy - s * 0.14f, cx + s * 0.38f, cy + s * 0.14f, p); c.drawLine(cx + s * 0.38f, cy - s * 0.14f, cx + s * 0.1f, cy + s * 0.14f, p)
+            }
+            G.CHEVRON_LEFT -> chevron(c, cx, cy, s, 180f)
+            G.CHEVRON_UP -> chevron(c, cx, cy, s, -90f)
+            G.CHEVRON_DOWN -> chevron(c, cx, cy, s, 90f)
+            G.ELLIPSIS -> {
+                p.style = Paint.Style.FILL
+                for (i in -1..1) c.drawCircle(cx + i * s * 0.24f, cy, s * 0.07f, p)
+            }
+            G.INFO -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy, s * 0.4f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy - s * 0.17f, s * 0.05f, p)
+                r.set(cx - s * 0.04f, cy - s * 0.06f, cx + s * 0.04f, cy + s * 0.22f); c.drawRoundRect(r, s * 0.04f, s * 0.04f, p)
+            }
+            G.XCIRCLE -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawCircle(cx, cy, s * 0.4f, p)
+                c.drawLine(cx - s * 0.14f, cy - s * 0.14f, cx + s * 0.14f, cy + s * 0.14f, p); c.drawLine(cx + s * 0.14f, cy - s * 0.14f, cx - s * 0.14f, cy + s * 0.14f, p)
+            }
+            G.SHARE -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f
+                path.moveTo(cx - s * 0.14f, cy - s * 0.06f); path.lineTo(cx - s * 0.3f, cy - s * 0.06f); path.lineTo(cx - s * 0.3f, cy + s * 0.4f)
+                path.lineTo(cx + s * 0.3f, cy + s * 0.4f); path.lineTo(cx + s * 0.3f, cy - s * 0.06f); path.lineTo(cx + s * 0.14f, cy - s * 0.06f)
+                c.drawPath(path, p); path.reset()
+                c.drawLine(cx, cy + s * 0.18f, cx, cy - s * 0.42f, p)
+                path.moveTo(cx - s * 0.14f, cy - s * 0.28f); path.lineTo(cx, cy - s * 0.42f); path.lineTo(cx + s * 0.14f, cy - s * 0.28f)
+                c.drawPath(path, p); path.reset()
+            }
+            G.TRASH -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.85f
+                c.drawLine(cx - s * 0.36f, cy - s * 0.22f, cx + s * 0.36f, cy - s * 0.22f, p)
+                c.drawLine(cx - s * 0.1f, cy - s * 0.22f, cx - s * 0.1f, cy - s * 0.36f, p); c.drawLine(cx + s * 0.1f, cy - s * 0.22f, cx + s * 0.1f, cy - s * 0.36f, p)
+                c.drawLine(cx - s * 0.1f, cy - s * 0.36f, cx + s * 0.1f, cy - s * 0.36f, p)
+                path.moveTo(cx - s * 0.28f, cy - s * 0.22f); path.lineTo(cx - s * 0.24f, cy + s * 0.38f); path.lineTo(cx + s * 0.24f, cy + s * 0.38f); path.lineTo(cx + s * 0.28f, cy - s * 0.22f)
+                c.drawPath(path, p); path.reset()
+                c.drawLine(cx - s * 0.08f, cy - s * 0.08f, cx - s * 0.08f, cy + s * 0.24f, p); c.drawLine(cx + s * 0.08f, cy - s * 0.08f, cx + s * 0.08f, cy + s * 0.24f, p)
+            }
+            G.PENCIL -> {
+                p.style = Paint.Style.FILL
+                c.save(); c.rotate(45f, cx, cy)
+                r.set(cx - s * 0.1f, cy - s * 0.42f, cx + s * 0.1f, cy + s * 0.2f); c.drawRoundRect(r, s * 0.03f, s * 0.03f, p)
+                path.moveTo(cx - s * 0.1f, cy + s * 0.26f); path.lineTo(cx + s * 0.1f, cy + s * 0.26f); path.lineTo(cx, cy + s * 0.44f); path.close()
+                c.drawPath(path, p); path.reset(); c.restore()
+            }
+            G.REFRESH -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f
+                val rr = s * 0.34f; r.set(cx - rr, cy - rr, cx + rr, cy + rr)
+                c.drawArc(r, -60f, 290f, false, p)
+                p.style = Paint.Style.FILL
+                val ax = cx + rr * 0.5f; val ay = cy - rr * 0.87f
+                path.moveTo(ax + s * 0.14f, ay - s * 0.02f); path.lineTo(ax - s * 0.06f, ay - s * 0.14f); path.lineTo(ax - s * 0.04f, ay + s * 0.12f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.HEART -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(cx, cy + s * 0.4f)
+                path.cubicTo(cx - s * 0.5f, cy + s * 0.05f, cx - s * 0.46f, cy - s * 0.36f, cx - s * 0.2f, cy - s * 0.36f)
+                path.cubicTo(cx - s * 0.08f, cy - s * 0.36f, cx, cy - s * 0.28f, cx, cy - s * 0.2f)
+                path.cubicTo(cx, cy - s * 0.28f, cx + s * 0.08f, cy - s * 0.36f, cx + s * 0.2f, cy - s * 0.36f)
+                path.cubicTo(cx + s * 0.46f, cy - s * 0.36f, cx + s * 0.5f, cy + s * 0.05f, cx, cy + s * 0.4f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.STAR -> { p.style = Paint.Style.FILL; star(c, cx, cy + s * 0.02f, s * 0.44f) }
+            G.BOOKMARK -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(cx - s * 0.24f, cy - s * 0.4f); path.lineTo(cx + s * 0.24f, cy - s * 0.4f); path.lineTo(cx + s * 0.24f, cy + s * 0.4f)
+                path.lineTo(cx, cy + s * 0.2f); path.lineTo(cx - s * 0.24f, cy + s * 0.4f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.CLOUD -> cloud(c, cx, cy, s)
+            G.RAIN -> {
+                cloud(c, cx, cy - s * 0.12f, s * 0.9f)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                for (i in -1..1) c.drawLine(cx + i * s * 0.2f + s * 0.04f, cy + s * 0.2f, cx + i * s * 0.2f - s * 0.04f, cy + s * 0.38f, p)
+            }
+            G.SNOW -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.7f
+                for (i in 0 until 3) { c.save(); c.rotate(i * 60f, cx, cy); c.drawLine(cx, cy - s * 0.4f, cx, cy + s * 0.4f, p)
+                    c.drawLine(cx - s * 0.08f, cy - s * 0.3f, cx, cy - s * 0.4f, p); c.drawLine(cx + s * 0.08f, cy - s * 0.3f, cx, cy - s * 0.4f, p)
+                    c.drawLine(cx - s * 0.08f, cy + s * 0.3f, cx, cy + s * 0.4f, p); c.drawLine(cx + s * 0.08f, cy + s * 0.3f, cx, cy + s * 0.4f, p); c.restore() }
+            }
+            G.BOLT -> bolt(c, cx, cy, s)
+            G.WIND -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.85f
+                for ((k, y) in listOf(-0.2f, 0f, 0.2f).withIndex()) {
+                    val len = if (k == 1) 0.4f else 0.3f
+                    path.reset(); path.moveTo(cx - s * 0.4f, cy + s * y); path.lineTo(cx + s * (len - 0.1f), cy + s * y)
+                    r.set(cx + s * (len - 0.2f), cy + s * y - s * 0.12f, cx + s * (len + 0.04f), cy + s * y + s * 0.0f)
+                    path.arcTo(r, 90f, -250f, false); c.drawPath(path, p)
+                }
+                path.reset()
+            }
+            G.DISPLAY -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                r.set(cx - s * 0.4f, cy - s * 0.32f, cx + s * 0.4f, cy + s * 0.2f); c.drawRoundRect(r, s * 0.07f, s * 0.07f, p)
+                c.drawLine(cx, cy + s * 0.2f, cx, cy + s * 0.34f, p); c.drawLine(cx - s * 0.16f, cy + s * 0.38f, cx + s * 0.16f, cy + s * 0.38f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy - s * 0.06f, s * 0.1f, p)
+            }
+            G.HAPTICS -> {   // vibrating phone
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                r.set(cx - s * 0.14f, cy - s * 0.34f, cx + s * 0.14f, cy + s * 0.34f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, p)
+                for (sx in listOf(-1f, 1f)) { c.drawLine(cx + sx * s * 0.26f, cy - s * 0.16f, cx + sx * s * 0.26f, cy + s * 0.16f, p); c.drawLine(cx + sx * s * 0.38f, cy - s * 0.08f, cx + sx * s * 0.38f, cy + s * 0.08f, p) }
+            }
+            G.STORAGE -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                r.set(cx - s * 0.4f, cy - s * 0.04f, cx + s * 0.4f, cy + s * 0.3f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, p)
+                path.moveTo(cx - s * 0.34f, cy - s * 0.04f); path.lineTo(cx - s * 0.2f, cy - s * 0.3f); path.lineTo(cx + s * 0.2f, cy - s * 0.3f); path.lineTo(cx + s * 0.34f, cy - s * 0.04f)
+                c.drawPath(path, p); path.reset()
+                p.style = Paint.Style.FILL; c.drawCircle(cx + s * 0.24f, cy + s * 0.13f, s * 0.04f, p)
+            }
+            G.PRIVACY -> {   // shield
+                p.style = Paint.Style.FILL
+                path.moveTo(cx, cy - s * 0.44f); path.lineTo(cx + s * 0.34f, cy - s * 0.3f); path.lineTo(cx + s * 0.34f, cy + s * 0.04f)
+                path.cubicTo(cx + s * 0.34f, cy + s * 0.26f, cx + s * 0.16f, cy + s * 0.38f, cx, cy + s * 0.44f)
+                path.cubicTo(cx - s * 0.16f, cy + s * 0.38f, cx - s * 0.34f, cy + s * 0.26f, cx - s * 0.34f, cy + s * 0.04f)
+                path.lineTo(cx - s * 0.34f, cy - s * 0.3f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.VPN -> {       // globe
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.7f
+                c.drawCircle(cx, cy, s * 0.4f, p)
+                r.set(cx - s * 0.17f, cy - s * 0.4f, cx + s * 0.17f, cy + s * 0.4f); c.drawOval(r, p)
+                c.drawLine(cx - s * 0.4f, cy, cx + s * 0.4f, cy, p)
+            }
+            G.NFC -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.85f
+                for (i in 1..3) { val rr = s * 0.13f * i; r.set(cx - s * 0.3f - rr, cy - rr, cx - s * 0.3f + rr, cy + rr); c.drawArc(r, -50f, 100f, false, p) }
+                p.style = Paint.Style.FILL; c.drawCircle(cx - s * 0.3f, cy, s * 0.05f, p)
+            }
+            G.WALLET -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                r.set(cx - s * 0.4f, cy - s * 0.28f, cx + s * 0.4f, cy + s * 0.32f); c.drawRoundRect(r, s * 0.09f, s * 0.09f, p)
+                c.drawLine(cx - s * 0.3f, cy - s * 0.28f, cx + s * 0.2f, cy - s * 0.4f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx + s * 0.24f, cy + s * 0.02f, s * 0.06f, p)
+            }
+            else -> {}
         }
     }
 
