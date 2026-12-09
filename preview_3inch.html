@@ -43,9 +43,9 @@
   .battwrap::after { content: ""; width: 2.5px; height: 6px; margin-left: -2px; background: rgba(255,255,255,.4); border-radius: 0 2px 2px 0; }
   /* iOS volume HUD (replaces Android's volume panel) */
   #vol { position: absolute; left: 14px; top: 100px; width: 52px; height: 220px; border-radius: 26px; z-index: 65; overflow: hidden; opacity: 0; transform: translateX(-20px);
-         transition: opacity .2s, transform .2s; pointer-events: none; background: rgba(40,40,44,.45); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+         transition: opacity .2s, transform .2s; background: rgba(40,40,44,.45); touch-action: none; cursor: ns-resize; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
          box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 8px 24px rgba(0,0,0,.25); }
-  #vol.show { opacity: 1; transform: none; }
+  #vol.show { opacity: 1; transform: none; pointer-events: auto; }
   #vol .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); transition: height .12s; }
   #vol svg { position: absolute; left: 14px; bottom: 14px; width: 24px; height: 24px; }
   /* Dynamic Island: also the Face ID unlock animation */
@@ -140,20 +140,22 @@
   #lock { z-index: 45; background: #10131C; cursor: grab; overflow: hidden; }
   #lock .lwall { position: absolute; inset: 0; z-index: 0; }
   #lock > :not(.lwall) { position: absolute; z-index: 1; }
-  #lfid { top: 56px; left: 50%; width: 26px; height: 26px; margin-left: -13px; opacity: .92; display: flex; align-items: center; justify-content: center; }
-  #lfid svg { width: 24px; height: 24px; } #lfid.open .shackle { transform: translateY(-2px) rotate(-18deg); transform-origin: 16px 10px; }
-  #lock .date { top: 92px; left: 0; right: 0; text-align: center; font-size: 20px; font-weight: 500; line-height: 26px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
-  #lock .time { top: 120px; left: 0; right: 0; text-align: center; font-size: 96px; font-weight: 700; letter-spacing: -3px; line-height: 100px; color: #fff;
-                text-shadow: 0 3px 10px rgba(0,0,0,.28); }
-  #lock .lw { top: 244px; left: 50%; width: 330px; height: 66px; margin-left: -165px; border-radius: 33px; display: flex; align-items: center; }
+  #lfid { display: none; }
+  #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 500; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  /* tall Liquid Glass clock spanning ~88% of the width (font-size is fitted in JS) */
+  #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 500; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
+                transform: scaleY(1.28); transform-origin: 50% 0; color: transparent;
+                background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.55)); -webkit-background-clip: text; background-clip: text;
+                filter: drop-shadow(0 3px 8px rgba(0,0,0,.25)); }
+  #lock .lw { top: 335px; left: 50%; width: 330px; height: 66px; margin-left: -165px; border-radius: 33px; display: flex; align-items: center; }
   #lock .lw > div { flex: 1; text-align: center; line-height: 1.1; }
   #lock .lw > div + div { border-left: 1px solid rgba(255,255,255,.22); }
   #lock .lw b { display: block; font-size: 26px; font-weight: 600; } #lock .lw small { font-size: 13px; opacity: .8; }
   #lock .lw .dow { color: #ff453a; font-size: 13px; font-weight: 700; }
-  #lock .lbtn { bottom: 70px; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  #lock .lbtn svg { width: 26px; height: 26px; }
-  #lock #lflash { left: 36px; } #lock #lcam { right: 36px; }
-  #lock .hint { bottom: 70px; left: 108px; right: 108px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; opacity: .85; }
+  #lock .lbtn { bottom: 70px; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #lock .lbtn svg { width: 30px; height: 30px; }
+  #lock #lflash { left: 36px; } #lock #lcam { right: 36px; } #lock .lbtn { background: rgba(30,30,34,.38); }
+  #lock .hint { bottom: 70px; left: 112px; right: 112px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; opacity: .85; }
   /* home indicator: white bar pinned at the very bottom (8dp ≈ 12px) */
   #indicator { bottom: 12px !important; }
   body.locked #status #clock { visibility: hidden; }
@@ -297,8 +299,12 @@ document.getElementById('cats').innerHTML = [['Suggestions',['phone','messages',
   ['Photo & Video',['photos','camera','music','clock']],['Utilities',['settings','calculator','store','contacts']],['Travel',['maps','weather','calendar','clock']]]
   .map(([n,a])=>`<div class="cat glass">${a.map(icon).join('')}<div class="cname">${n}</div></div>`).join('');
 
+function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px'; const w=t.scrollWidth||1;
+  const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:500 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
+  const pw=probe.getBoundingClientRect().width||1; probe.remove(); t.style.fontSize=(100*480*0.88/pw)+'px'; }
 function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
-  ldate.textContent=`${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
+  ldate.textContent=`${days[d.getDay()].slice(0,3)} ${months[d.getMonth()].slice(0,3)} ${d.getDate()}`;
+  fitClock();
   ldow.textContent=days[d.getDay()].slice(0,3).toUpperCase(); lday.textContent=d.getDate(); }
 function faces(){ const d=new Date();
   document.querySelectorAll('.cal-day').forEach(e=>e.textContent=days[d.getDay()].slice(0,3).toUpperCase());
@@ -318,6 +324,11 @@ function setVol(d){ vol = Math.max(0, Math.min(100, vol + d)); const v = documen
   document.getElementById('volfill').style.height = vol + '%';
   document.getElementById('volico').setAttribute('fill', vol > 14 ? '#6d6d72' : '#fff');
   v.classList.add('show'); clearTimeout(volT); volT = setTimeout(() => v.classList.remove('show'), 1600); }
+(function(){ const v=document.getElementById('vol'); let drag=false;
+  const set=e=>{ const r=v.getBoundingClientRect(); setVol(Math.max(0,Math.min(100,(r.bottom-e.clientY)/r.height*100))-vol); };
+  v.addEventListener('pointerdown',e=>{ drag=true; v.setPointerCapture(e.pointerId); e.stopPropagation(); set(e); });
+  v.addEventListener('pointermove',e=>{ if(drag) set(e); });
+  v.addEventListener('pointerup',()=>{ drag=false; }); })();
 document.addEventListener('keydown', e => { if (e.key === 'ArrowUp') { setVol(8); e.preventDefault(); } if (e.key === 'ArrowDown') { setVol(-8); e.preventDefault(); } });
 function setDark(m){ document.getElementById('wall').style.filter = m ? 'brightness(.68)' : ''; }
 function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.classList.toggle('jig', on); }
@@ -328,11 +339,13 @@ function show(id, on){ const e=document.getElementById(id);
 function closeAll(){ ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
 function wall(i){ wall_.className='w'+i; lwall.className='lwall w'+i; } const wall_=document.getElementById('wall');
 function lock(){ closeAll(); show('lock', true); }
-function unlock(){ const isl=document.getElementById('island'), l=document.getElementById('lfid');
-  isl.classList.remove('done'); isl.classList.add('scan');
-  setTimeout(()=>{ isl.classList.add('done'); l.classList.add('open'); }, 1000);
-  setTimeout(()=>{ isl.classList.remove('scan'); show('lock',false); l.classList.remove('open'); isl.classList.remove('done');
-    home.animate([{transform:'translateY(24px) scale(.94)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}],{duration:450,easing:'cubic-bezier(.2,.9,.3,1.1)'}); }, 1450); }
+function unlock(){ const isl=document.getElementById('island');
+  if (isl.classList.contains('scan')) return;
+  isl.classList.remove('done'); isl.classList.add('scan');            // scan starts the instant the swipe is released
+  setTimeout(()=>{ isl.classList.add('done'); }, 850);                // result: green check
+  setTimeout(()=>{ isl.classList.remove('scan'); }, 1450);            // island collapses
+  setTimeout(()=>{ show('lock',false); isl.classList.remove('done');  // then the cover slides away
+    home.animate([{transform:'translateY(24px) scale(.94)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}],{duration:450,easing:'cubic-bezier(.2,.9,.3,1.1)'}); }, 1750); }
 function search(){ const s=q.value.toLowerCase(); results.innerHTML = s ? ALL.filter(k=>name(k).toLowerCase().includes(s)).map(app).join('') : ''; }
 
 document.getElementById('indicator').onclick = () => document.getElementById('lock').classList.contains('hidden-top') ? closeAll() : unlock();
