@@ -161,6 +161,12 @@ class IconView(context: Context) : View(context) {
             val cx = pad + (idx % n) * (cell + gap)
             val cy = pad + (idx / n) * (cell + gap)
             drawBitmap(c, a.icon, cx, cy, cell)
+            if (IosIconPackManager.isClock(context, a.component)) {
+                // Static hands for the current time on the mini dial.
+                c.save(); c.translate(cx, cy); c.scale(cell / iconSize, cell / iconSize)
+                IosIconPackManager.drawClockHands(c, iconSize)
+                c.restore()
+            }
         }
     }
 
