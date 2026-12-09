@@ -88,9 +88,8 @@ class IslandView(context: Context) : View(context) {
     private val rect = RectF()
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
-        val pw = w * 0.246f; val ph = w * 0.0708f; val top = w * 0.0208f
-        rect.set(w / 2 - pw / 2, top, w / 2 + pw / 2, top + ph)
-        c.drawRoundRect(rect, ph / 2, ph / 2, p)
+        Island.rect(w, rect)
+        c.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, p)
     }
 }
 
@@ -133,17 +132,18 @@ class FaceIdPillView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
-        val pillW = w * 0.246f; val pillH = w * 0.0708f
-        val expW = w * 0.31f; val expH = w * 0.133f
+        val base = Island.rect(w, rect)
+        val pillW = base.width(); val pillH = base.height()
+        val expW = maxOf(w * 0.31f, pillW * 1.25f); val expH = maxOf(w * 0.133f, pillH * 1.8f)
         val cw = pillW + (expW - pillW) * expand
         val ch = pillH + (expH - pillH) * expand
-        val top = w * 0.0208f
-        rect.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch)
+        val top = base.top; val mid = base.centerX()
+        rect.set(mid - cw / 2, top, mid + cw / 2, top + ch)
         val r = ch * (0.5f - 0.06f * expand)
         p.color = 0xFF000000.toInt()
         c.drawRoundRect(rect, r, r, p)
         if (expand < 0.6f) return
-        val gs = expH * 0.58f
+        val gs = ch * 0.58f
         val cx = rect.centerX(); val cy = rect.centerY()
         stroke.strokeWidth = gs * 0.075f
         if (success <= 0f || failed) {

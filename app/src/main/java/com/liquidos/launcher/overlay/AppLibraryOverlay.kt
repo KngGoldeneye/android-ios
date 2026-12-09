@@ -43,12 +43,13 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
     SystemOverlay(context, host) {
 
     override val dismissDirection = Dismiss.RIGHT
-    override val dismissDistance: Float get() = width * 0.7f
+    override val dismissDistance: Float get() = width * 0.45f
 
     private val backdrop = WallpaperView(context).apply { blurred = true; dim = 0.18f }
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val searchField = LiquidGlassView(context)
     private val input = EditText(context)
+    private val cancel = TextView(context)
     private val pods = RecyclerView(context)
     private val list = RecyclerView(context)
     private val podAdapter = PodAdapter()
@@ -71,6 +72,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         input.isSingleLine = true; input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
         input.setPadding(dpi(6f), 0, 0, 0)
         input.setOnFocusChangeListener { _, f -> if (f) showList(true) }
+        input.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -78,7 +80,13 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         })
         row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         searchField.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        column.addView(searchField, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpi(32f)))
+        val searchRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        searchRow.addView(searchField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        cancel.text = "Cancel"; cancel.textSize = 14f; cancel.setTextColor(0xFFFFFFFF.toInt()); cancel.typeface = Fonts.medium
+        cancel.setPadding(dpi(12f), 0, dpi(2f), 0); cancel.gravity = Gravity.CENTER_VERTICAL; cancel.visibility = View.GONE
+        cancel.setOnClickListener { showList(false) }
+        searchRow.addView(cancel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        column.addView(searchRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpi(36f)))
 
         pods.layoutManager = GridLayoutManager(context, 2)
         pods.adapter = podAdapter
@@ -91,16 +99,24 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = listAdapter
         list.visibility = View.GONE
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(rv: RecyclerView, state: Int) { if (state == RecyclerView.SCROLL_STATE_DRAGGING) hideKeyboard() }
+        })
         column.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun showList(on: Boolean) {
         list.visibility = if (on) View.VISIBLE else View.GONE
         pods.visibility = if (on) View.GONE else View.VISIBLE
+        cancel.visibility = if (on) View.VISIBLE else View.GONE
         if (!on) {
             input.setText(""); input.clearFocus()
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
         } else listAdapter.filter(input.text.toString())
+    }
+
+    private fun hideKeyboard() {
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
     }
 
     override fun applyProgress(p: Float) {
@@ -111,9 +127,13 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
     }
 
     override fun onWillOpen() { podAdapter.rebuild(); showList(false) }
-    override fun onWillClose() { showList(false) }
 
     override fun onBackPressed(): Boolean { if (list.visibility == View.VISIBLE) showList(false) else close(); return true }
+
+    override fun onBackgroundTap(x: Float, y: Float) { if (list.visibility == View.VISIBLE) showList(false) else close() }
+
+    override fun onWillClose() { hideKeyboard(); showList(false) }
+    override fun onClosed() { hideKeyboard(); showList(false) }
 
     override fun canStartDismiss(x: Float, y: Float) = true
 

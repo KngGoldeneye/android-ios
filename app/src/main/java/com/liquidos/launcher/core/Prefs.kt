@@ -14,12 +14,14 @@ object Prefs {
     const val KEY_LOCK = "lock_enabled"
 
     private lateinit var sp: SharedPreferences
+    private lateinit var appCtx: Context
     private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
     private val spListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != null) listeners.forEach { it(key) }
     }
 
     fun init(ctx: Context) {
+        appCtx = ctx.applicationContext
         sp = ctx.getSharedPreferences("liquid_launcher", Context.MODE_PRIVATE)
         sp.registerOnSharedPreferenceChangeListener(spListener)
     }
@@ -31,7 +33,8 @@ object Prefs {
     var gridCols: Int
         get() = sp.getInt(KEY_GRID, 4)
         set(v) = sp.edit().putInt(KEY_GRID, v.coerceIn(3, 4)).apply()
-    val gridRows: Int get() = 4
+    /** Icon rows per page: 4 on 16:9 screens, more on taller phones (see DeviceProfile.autoRows). */
+    val gridRows: Int get() = DeviceProfile(appCtx, gridCols).rows
 
     /** 0 = Clear Glass … 1 = Tinted Frosted. */
     var glassLevel: Float
@@ -58,6 +61,19 @@ object Prefs {
     var hapticsEnabled: Boolean
         get() = sp.getBoolean("haptics", true)
         set(v) = sp.edit().putBoolean("haptics", v).apply()
+
+    /** Appearance: Dark dims the wallpaper; Automatic switches to dark between 19:00 and 07:00. */
+    var darkMode: Boolean
+        get() = sp.getBoolean("dark_mode", false)
+        set(v) = sp.edit().putBoolean("dark_mode", v).apply()
+    var autoAppearance: Boolean
+        get() = sp.getBoolean("auto_appearance", false)
+        set(v) = sp.edit().putBoolean("auto_appearance", v).apply()
+    fun isDarkNow(): Boolean {
+        if (!autoAppearance) return darkMode
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return h >= 19 || h < 7
+    }
 
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)

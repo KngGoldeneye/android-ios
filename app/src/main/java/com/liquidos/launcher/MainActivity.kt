@@ -12,7 +12,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
+import android.app.admin.DevicePolicyManager
+import android.graphics.RectF
+import android.media.AudioManager
 import android.view.KeyEvent
+import android.view.WindowInsets
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -59,6 +63,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private lateinit var homeContent: FrameLayout
     private lateinit var statusBar: StatusBarView
     private lateinit var island: View
+    private lateinit var volumeHud: com.liquidos.launcher.ui.VolumeHudView
     private lateinit var pager: HomePagerView
     private lateinit var indicator: PageIndicatorView
     private lateinit var dockGlass: LiquidGlassView
@@ -87,6 +92,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             Prefs.KEY_GRID, "labels" -> { applyProfile(); AppRepository.onGridChanged() }
             Prefs.KEY_LOCK -> setShowWhenLocked(Prefs.lockScreenEnabled)
             Prefs.KEY_HIDDEN -> adapter.refreshAll()
+            "dark_mode", "auto_appearance" -> applyAppearance()
         }
     }
     private val notifListener: () -> Unit = { adapter.refreshAll() }
@@ -120,8 +126,20 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         overlayLayer = findViewById(R.id.overlay_layer)
         island = com.liquidos.launcher.ui.IslandView(this)
         (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
+        volumeHud = com.liquidos.launcher.ui.VolumeHudView(this)
+        (overlayLayer.parent as FrameLayout).addView(volumeHud, FrameLayout.LayoutParams(10, 10))
         dragLayer = findViewById(R.id.drag_layer)
         jiggleBar = findViewById(R.id.jiggle_bar)
+        // Line the Dynamic Island up with the real camera hole
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val rect = insets.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }
+            val next = rect?.let { RectF(it) }
+            if (next != com.liquidos.launcher.ui.Island.cutout) {
+                com.liquidos.launcher.ui.Island.cutout = next
+                root.post { if (::controller.isInitialized && ::adapter.isInitialized) applyProfile(); island.invalidate() }
+            }
+            insets
+        }
 
         pager = HomePagerView(this)
         findViewById<FrameLayout>(R.id.pager_container).addView(pager, FrameLayout.LayoutParams(-1, -1))
@@ -131,7 +149,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         dockGrid = IconGridLayout(this, isDock = true)
         dockGlass.addView(dockGrid, FrameLayout.LayoutParams(-1, -1))
 
-        profile = DeviceProfile(this, Prefs.gridCols, Prefs.gridRows)
+        profile = DeviceProfile(this, Prefs.gridCols)
         GlassEngine.setScreenSize(profile.screenW, profile.screenH)
 
         controller = HomeScreenController(this, pager, dockGlass, dockGrid, dragLayer, indicator, jiggleBar,
@@ -139,11 +157,13 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         adapter = HomePagerAdapter(this, pager, dockGrid, controller, controller, this)
         controller.adapter = adapter
         pager.listener = controller
+        controller.onJiggleChanged = { on -> statusBar.animate().alpha(if (on) 0f else 1f).setDuration(150).start() }
         root.router = this
         findViewById<View>(R.id.jiggle_done).setOnClickListener { controller.exitJiggle() }
         findViewById<View>(R.id.jiggle_add).setOnClickListener { controller.showWidgetGallery() }
 
         applyProfile()
+        root.requestApplyInsets()
         AppRepository.add(controller)
         AppRepository.load(profile.iconSize.coerceAtLeast(profile.dockIconSize))
         Prefs.addListener(prefListener)
@@ -166,6 +186,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        applyAppearance()
         WeatherRepository.refresh(this)
         val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         if (day != lastDay) { lastDay = day; AppRepository.refreshDynamicIcons() }
@@ -199,19 +220,53 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) { if (!controller.jiggling) controller.enterJiggle() else controller.exitJiggle(); return true }
         if (keyCode == KeyEvent.KEYCODE_SEARCH) { spotlight.open(); return true }
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) { adjustVolume(if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER); return true }
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) { adjustVolume(AudioManager.ADJUST_TOGGLE_MUTE); return true }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    /** Volume keys drive the iOS-style HUD instead of Android's volume panel. */
+    private fun adjustVolume(direction: Int) {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val stream = if (am.isMusicActive) AudioManager.STREAM_MUSIC else AudioManager.STREAM_RING
+        try { am.adjustStreamVolume(stream, direction, 0) } catch (_: SecurityException) { // Do Not Disturb policy access
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
+        }
+        val s = if (am.isMusicActive || stream == AudioManager.STREAM_MUSIC) AudioManager.STREAM_MUSIC else stream
+        volumeHud.show(am.getStreamVolume(s) / am.getStreamMaxVolume(s).toFloat())
     }
 
     // =================================================================== layout
     private fun applyProfile() {
-        profile = DeviceProfile(this, Prefs.gridCols, Prefs.gridRows)
+        profile = DeviceProfile(this, Prefs.gridCols)
         val p = profile
         fun lp(v: View, block: FrameLayout.LayoutParams.() -> Unit) {
             val l = v.layoutParams as FrameLayout.LayoutParams; l.block(); v.layoutParams = l
         }
         lp(statusBar) { height = p.statusBarH; gravity = android.view.Gravity.TOP }
         lp(island) { height = p.statusBarH; gravity = android.view.Gravity.TOP }
-        lp(jiggleBar) { height = (p.statusBarH * 1.3f).toInt(); topMargin = (p.statusBarH * 0.15f).toInt() }
+        lp(jiggleBar) { height = p.statusBarH; topMargin = 0 }
+        // "+" and "Done" take the place of the clock / indicators, centred in the two ears beside the island
+        val ear = (p.screenW * 0.1875f).toInt()
+        val btn = (p.statusBarH * 0.62f).toInt()
+        findViewById<View>(R.id.jiggle_add).let { v ->
+            val l = v.layoutParams as FrameLayout.LayoutParams
+            l.width = btn; l.height = btn; l.marginStart = ear - btn / 2; v.layoutParams = l
+        }
+        findViewById<View>(R.id.jiggle_done).let { v ->
+            val l = v.layoutParams as FrameLayout.LayoutParams
+            l.width = (btn * 2.3f).toInt(); l.height = btn; l.marginEnd = ear - l.width / 2; v.layoutParams = l
+            (v as? android.view.ViewGroup)?.getChildAt(0)?.let { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, btn * 0.46f) }
+        }
+        lp(volumeHud) {
+            width = (p.screenW * 0.115f).toInt(); height = (p.screenW * 0.46f).toInt()
+            leftMargin = (p.screenW * 0.035f).toInt(); topMargin = (p.statusBarH * 2.2f).toInt(); gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
         lp(findViewById(R.id.pager_container)) { height = p.cellH * p.rows; topMargin = p.gridTop }
         val dockBottom = (p.homeIndicatorZone * 0.55f).toInt()
         lp(dockGlass) {
@@ -234,7 +289,17 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     }
 
     @Suppress("DEPRECATION")
+    private fun applyAppearance() {
+        findViewById<com.liquidos.launcher.ui.WallpaperView>(R.id.wallpaper)?.dim = if (Prefs.isDarkNow()) 0.32f else 0f
+    }
+
     private fun hideSystemUi() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             or View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -279,8 +344,21 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             "spotlight" -> spotlight.open()
             "library" -> appLibrary.open()
             "switcher" -> switcher.open()
-            "lock" -> lockScreen.open()
+            "lock" -> lockDevice()
         }
+    }
+
+    /** Really locks the phone (screen off + Android's own lock) via device-admin lockNow; asks for it once. */
+    private fun lockDevice() {
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        val admin = android.content.ComponentName(this, com.liquidos.launcher.core.LockAdminReceiver::class.java)
+        if (dpm.isAdminActive(admin)) { dpm.lockNow(); return }
+        Toast.makeText(this, "Allow Liquid Home as a device admin so it can lock your phone", Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Only used to lock the screen when you tap the lock button."))
+        } catch (_: Exception) { lockScreen.open() }
     }
 
     private fun goHome(animated: Boolean) {

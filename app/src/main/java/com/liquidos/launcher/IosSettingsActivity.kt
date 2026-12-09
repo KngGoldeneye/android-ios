@@ -58,18 +58,39 @@ class IosSettingsActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private var pinUnlocked = false
+    private var islandView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         setContentView(R.layout.activity_settings)
         immersive()
+        val settingsRoot = findViewById<FrameLayout>(R.id.settings_root)
+        settingsRoot.setOnApplyWindowInsetsListener { _, insets ->
+            val r = insets.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }?.let { android.graphics.RectF(it) }
+            if (r != com.liquidos.launcher.ui.Island.cutout) { com.liquidos.launcher.ui.Island.cutout = r; layoutTop() }
+            insets
+        }
         pages = findViewById(R.id.settings_pages)
         titleView = findViewById(R.id.settings_title)
         backView = findViewById(R.id.settings_back)
         backView.setOnClickListener { pop() }
         setupHomeSwipe()
+        islandView = com.liquidos.launcher.ui.IslandView(this)
+        settingsRoot.addView(islandView, FrameLayout.LayoutParams(-1, dpi(60f)))
+        layoutTop()
         push("Settings", buildMain(), animate = false)
+    }
+
+    /** Status bar + nav bar sized from the device profile so the clock/indicators flank the island on any phone. */
+    private fun layoutTop() {
+        val sb = com.liquidos.launcher.core.DeviceProfile(this, Prefs.gridCols).statusBarH
+        val navH = dpi(44f)
+        findViewById<View>(R.id.settings_status).layoutParams.height = sb
+        findViewById<View>(R.id.settings_top).layoutParams.height = sb + navH
+        (pages.layoutParams as FrameLayout.LayoutParams).topMargin = sb + navH
+        islandView?.let { (it.layoutParams as? FrameLayout.LayoutParams)?.height = sb; it.requestLayout() }
+        findViewById<View>(R.id.settings_top).requestLayout(); pages.requestLayout()
     }
 
     override fun onResume() { super.onResume(); immersive(); refreshTop() }
@@ -142,9 +163,9 @@ class IosSettingsActivity : Activity() {
     private fun scrollPage(largeTitle: String? = null, build: LinearLayout.() -> Unit): View {
         val sv = ScrollView(this)
         sv.isFillViewport = true
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(14f), dpi(4f), dpi(14f), dpi(40f)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(60f)) }
         if (largeTitle != null) col.addView(TextView(this).apply {
-            text = largeTitle; textSize = 26f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(2f), dpi(4f), 0, dpi(8f))
+            text = largeTitle; textSize = 34f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(4f), dpi(2f), 0, dpi(10f)); letterSpacing = -0.01f
         })
         col.build()
         sv.addView(col)
@@ -154,11 +175,11 @@ class IosSettingsActivity : Activity() {
 
     private fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
         if (header != null) addView(TextView(context).apply {
-            text = header.uppercase(Locale.getDefault()); textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(14f), 0, dpi(5f))
+            text = header.uppercase(Locale.getDefault()); textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(18f), 0, dpi(6f))
         })
         val group = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(10f) }
+            background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(22f) }
             clipToOutline = true
         }
         group.rows()
@@ -166,11 +187,11 @@ class IosSettingsActivity : Activity() {
         val n = group.childCount
         for (i in n - 1 downTo 1) group.addView(View(context).apply {
             setBackgroundColor(0xFFC6C6C8.toInt())
-            layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(50f) }
+            layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(62f) }
         }, i)
-        addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(18f) else 0 })
+        addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(20f) else 0 })
         if (footer != null) addView(TextView(context).apply {
-            text = footer; textSize = 10f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(14f), dpi(5f), dpi(14f), 0)
+            text = footer; textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(6f), dpi(18f), 0)
         })
     }
 
@@ -181,7 +202,7 @@ class IosSettingsActivity : Activity() {
             p.color = color
             val path = IosIconPackManager.squircle(width.toFloat())
             c.drawPath(path, p)
-            glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.62f, 0xFFFFFFFF.toInt()) }
+            glyph?.let { Glyphs.draw(c, it, width / 2f, height / 2f, width * 0.66f, 0xFFFFFFFF.toInt()) }
         }
     }
 
@@ -190,18 +211,18 @@ class IosSettingsActivity : Activity() {
                                  accessory: View? = null, onClick: (() -> Unit)? = null): TextView {
         val r = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dpi(42f); setPadding(dpi(12f), 0, dpi(12f), 0)
+            minimumHeight = dpi(54f); setPadding(dpi(16f), dpi(6f), dpi(16f), dpi(6f))
             if (onClick != null) { setBackgroundResource(android.R.drawable.list_selector_background); setOnClickListener { onClick() } }
         }
-        if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(26f), dpi(26f)).apply { rightMargin = dpi(12f) })
-        val t = TextView(context).apply { text = title; textSize = 14f; setTextColor(titleColor); maxLines = 2 }
+        if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(32f), dpi(32f)).apply { rightMargin = dpi(14f) })
+        val t = TextView(context).apply { text = title; textSize = 17f; setTextColor(titleColor); maxLines = 2 }
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        val v = TextView(context).apply { text = value ?: ""; textSize = 13f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
+        val v = TextView(context).apply { text = value ?: ""; textSize = 17f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
         r.addView(v)
         if (accessory != null) r.addView(accessory)
         else if (chevron && onClick != null) r.addView(object : View(context) {
             override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.CHEVRON_RIGHT, width / 2f, height / 2f, height.toFloat(), 0xFFC4C4C7.toInt())
-        }, LinearLayout.LayoutParams(dpi(14f), dpi(14f)).apply { leftMargin = dpi(6f) })
+        }, LinearLayout.LayoutParams(dpi(16f), dpi(16f)).apply { leftMargin = dpi(8f) })
         addView(r, LinearLayout.LayoutParams(-1, -2))
         return v
     }
@@ -221,6 +242,8 @@ class IosSettingsActivity : Activity() {
     // ------------------------------------------------------------------ pages
     private fun buildMain(): View = scrollPage("Settings") {
         section {
+            row("Appearance", Glyphs.G.MOON, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
+                onClick = { push("Appearance", buildAppearance()) })
             row("Wallpaper", Glyphs.G.PHOTO, 0xFF32ADE6.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
             row("Liquid Glass", Glyphs.G.SUN, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
@@ -265,6 +288,47 @@ class IosSettingsActivity : Activity() {
     }
 
     private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
+
+    /** Light / Dark phone previews, Automatic switch and the Liquid Glass row, like iOS Settings → Appearance. */
+    private fun buildAppearance(): View = scrollPage {
+        section {
+            val wrap = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(12f), dpi(18f), dpi(12f), dpi(14f)) }
+            val checks = ArrayList<View>()
+            fun option(label: String, dark: Boolean) {
+                val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                val w = dpi(84f); val h = (w * 2.05f).toInt()
+                val thumb = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply { cornerRadius = dp(16f); setColor(0xFF222222.toInt()) }
+                    clipToOutline = true
+                    setColorFilter(if (dark) 0x66000000 else 0x00000000, android.graphics.PorterDuff.Mode.SRC_ATOP)
+                }
+                io.execute { val b = WallpaperFactory.render(Prefs.wallpaperId.coerceAtLeast(0), 120, 250); main.post { thumb.setImageBitmap(b) } }
+                col.addView(thumb, LinearLayout.LayoutParams(w, h))
+                col.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xFF000000.toInt()); setPadding(0, dpi(10f), 0, dpi(8f)) })
+                val tick = object : View(context) {
+                    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                    override fun onDraw(c: Canvas) {
+                        val sel = !Prefs.autoAppearance && Prefs.darkMode == dark
+                        val r = width / 2f - 1f
+                        if (sel) { p.style = Paint.Style.FILL; p.color = 0xFF007AFF.toInt(); c.drawCircle(width / 2f, height / 2f, r, p)
+                            Glyphs.draw(c, Glyphs.G.CHECK, width / 2f, height / 2f, width * 0.6f, 0xFFFFFFFF.toInt()) }
+                        else { p.style = Paint.Style.STROKE; p.strokeWidth = dp(1.5f); p.color = 0xFFC7C7CC.toInt(); c.drawCircle(width / 2f, height / 2f, r - 1f, p) }
+                    }
+                }
+                checks.add(tick)
+                col.addView(tick, LinearLayout.LayoutParams(dpi(22f), dpi(22f)))
+                col.setOnClickListener { Prefs.autoAppearance = false; Prefs.darkMode = dark; Haptics.tick(it); checks.forEach { v -> v.invalidate() } }
+                wrap.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            option("Light", false); option("Dark", true)
+            addView(wrap)
+            switchRow("Automatic", null, 0, Prefs.autoAppearance) { Prefs.autoAppearance = it; checks.forEach { v -> v.invalidate() } }
+        }
+        section(footer = "Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.") {
+            row("Liquid Glass", value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
+        }
+    }
 
     private fun glassName(v: Float) = when {
         v < 0.2f -> "Clear"

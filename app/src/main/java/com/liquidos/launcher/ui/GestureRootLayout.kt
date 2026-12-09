@@ -35,6 +35,21 @@ class GestureRootLayout @JvmOverloads constructor(context: Context, attrs: Attri
 
     var router: Router? = null
 
+    /**
+     * While an icon is being dragged the controller owns the touch stream: the dragged view is moved between
+     * the dock and the pages (removed and re-created), which would otherwise cancel the gesture half-way.
+     */
+    var dragSink: ((MotionEvent) -> Unit)? = null
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        val sink = dragSink
+        if (sink != null && e.actionMasked != MotionEvent.ACTION_DOWN) {
+            sink(e)
+            return true
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
     private enum class Mode { NONE, TOP_OVERLAY, SPOTLIGHT, HOME, EDGE_BACK }
     private var mode = Mode.NONE
     private var zone = 0 // 0 mid, 1 top-left, 2 top-right, 3 bottom, 4 left edge

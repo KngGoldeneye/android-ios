@@ -144,7 +144,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         lp(emptyHint, 0, listTop + dp(8f), w, dp(24f))
         lp(indicator, 0, h - pr.homeIndicatorZone, w, pr.homeIndicatorZone)
         indicator.pillWidth = pr.homeIndicatorW.toFloat(); indicator.pillHeight = pr.homeIndicatorH.toFloat(); indicator.bottomGap = pr.homeIndicatorBottom.toFloat()
-        (faceId.layoutParams as LayoutParams).height = (w * 0.17f).toInt()
+        (faceId.layoutParams as LayoutParams).height = (pr.statusBarH + w * 0.1f).toInt()
         faceId.requestLayout()
     }
 
