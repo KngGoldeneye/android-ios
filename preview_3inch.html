@@ -58,6 +58,11 @@
   .mu-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; width: 100%; }
   .mu-bar i { display: block; height: 100%; width: 0; background: #fff; }
   [data-mu-act] { cursor: pointer; }
+.ph-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; border-radius: inherit; }
+  .ph-img.on { opacity: 1; }
+  .ph-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px; border-radius: 0 0 28px 28px;
+            background: linear-gradient(transparent, rgba(0,0,0,.45)); }
+  #phw:not(.has) .ph-cap { top: 0; background: none; display: flex; flex-direction: column; justify-content: center; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -198,6 +203,7 @@
 </div>
 
 <input type="file" id="audiofiles" accept="audio/*" multiple style="display:none">
+<input type="file" id="photofiles" accept="image/*" multiple style="display:none">
 <audio id="player" preload="metadata"></audio>
 <input type="file" id="icsfile" accept=".ics,text/calendar" style="display:none">
 <div id="panel">
@@ -208,6 +214,7 @@
   Swipe left past last page → App Library<br>
   Click home pill → home / unlock<br><br>
   Glass translucency <input type="range" min="0" max="100" value="55" oninput="document.documentElement.style.setProperty('--glass', this.value/100)"><br>
+  Photos <button onclick="photofiles.click()">Add photos</button><br>
   Music <button onclick="audiofiles.click()">Add audio files</button><br>
   Calendar <button onclick="icsfile.click()">Import .ics</button><button onclick="localStorage.removeItem('previewEvents');renderEvents()">Clear</button><br>
   Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><br>
@@ -258,7 +265,10 @@ document.getElementById('p1').innerHTML =
        <circle cx="50" cy="50" r="2.6" fill="#ff6a00"/><circle cx="50" cy="50" r="1" fill="#fff"/>
      </svg>
      <div class="sub" style="margin-top:6px"><span data-live="time"></span> · Local</div></div>` +
-  ['reminders','settings','store','calculator','files','contacts'].map(app).join('');
+  ['reminders','settings','store','calculator','files','contacts'].map(app).join('') +
+  `<div class="widget glass" id="phw" style="grid-row:span 1;padding:0;overflow:hidden;cursor:pointer;margin-bottom:22px">
+     <img class="ph-img" alt=""><img class="ph-img" alt="">
+     <div class="ph-cap"><div class="wt" data-ph="title">Photos</div><div class="sub" data-ph="sub">Tap to add photos</div></div></div>`;
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -394,6 +404,28 @@ player.addEventListener('ended', () => queue.length > 1 ? playAt(qi + 1) : rende
 if ('mediaSession' in navigator) [['play',()=>player.play()],['pause',()=>player.pause()],['nexttrack',()=>playAt(qi+1)],['previoustrack',()=>playAt(qi-1)]]
   .forEach(([a, f]) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} });
 renderMusic();
+
+// Photos: the page can't open the phone's gallery, so it shows a crossfading slideshow of photos you pick.
+// Images stay on your device (object URLs) and are forgotten on reload.
+let photos = [], pi = 0, phTimer = null, phLayer = 0;
+const phw = document.getElementById('phw'), phImgs = phw.querySelectorAll('.ph-img');
+function setPh(k, v){ phw.querySelector(`[data-ph="${k}"]`).textContent = v; }
+function showPhoto(i){
+  if (!photos.length) return; pi = (i + photos.length) % photos.length;
+  const p = photos[pi], next = phImgs[phLayer ^= 1];
+  next.onload = () => { next.classList.add('on'); phImgs[phLayer ^ 1].classList.remove('on'); };
+  next.src = p.url;
+  const d = new Date(p.date);
+  setPh('title', d.toDateString() === new Date().toDateString() ? 'Today' : `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`);
+  setPh('sub', `${pi + 1} of ${photos.length}`);
+}
+photofiles.onchange = e => {
+  photos.forEach(p => URL.revokeObjectURL(p.url));
+  photos = [...e.target.files].map(f => ({ url: URL.createObjectURL(f), date: f.lastModified })).sort((a, b) => b.date - a.date);
+  e.target.value = ''; phw.classList.toggle('has', photos.length > 0);
+  clearInterval(phTimer); showPhoto(0); if (photos.length > 1) phTimer = setInterval(() => showPhoto(pi + 1), 6000);
+};
+phw.addEventListener('click', () => { if (home.classList.contains('jiggle')) return; photos.length ? showPhoto(pi + 1) : photofiles.click(); });
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
