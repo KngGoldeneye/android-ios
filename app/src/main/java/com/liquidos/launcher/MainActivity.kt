@@ -379,7 +379,12 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     }
 
     // =================================================================== OverlayHost
-    override fun launch(app: AppInfo, from: View?) { AppRepository.launch(this, app, from) }
+    override fun launch(app: AppInfo, from: View?) {
+        // Remember what the launcher looked like when this app was opened, for its App Switcher card.
+        // Skipped when launching from the switcher itself (it would only capture the switcher).
+        if (openOverlays.none { it is AppSwitcherOverlay }) com.liquidos.launcher.core.SwitcherSnapshots.capture(root, app.key)
+        AppRepository.launch(this, app, from)
+    }
 
     override fun startIntentSafely(intent: Intent) {
         try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

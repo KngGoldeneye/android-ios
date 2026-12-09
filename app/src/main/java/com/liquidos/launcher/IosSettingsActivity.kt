@@ -43,7 +43,6 @@ import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.dpi
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * The launcher's own iOS "Settings" app: wallpaper, Liquid Glass translucency, grid size,
@@ -56,7 +55,7 @@ class IosSettingsActivity : Activity() {
     private lateinit var backView: TextView
     private val stack = ArrayList<Pair<String, View>>()
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private var pinUnlocked = false
     private var islandView: View? = null
 

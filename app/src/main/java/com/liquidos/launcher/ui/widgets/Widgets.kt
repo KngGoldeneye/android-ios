@@ -28,7 +28,6 @@ import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.dp
 import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.Executors
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -37,7 +36,7 @@ import kotlin.math.sin
 object CalendarRepository {
     data class Event(val title: String, val begin: Long, val allDay: Boolean)
     var next: Event? = null; private set
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private var lastQuery = 0L
 
