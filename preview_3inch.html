@@ -36,7 +36,7 @@
 
   /* Home */
   #home { position: absolute; inset: 34px 0 0 0; transition: transform .35s cubic-bezier(.2,.9,.3,1.15), filter .3s; }
-  #pages { display: flex; width: 960px; height: 640px; transition: transform .4s cubic-bezier(.2,.9,.3,1.1); }
+  #pages { display: flex; width: 1440px; height: 640px; transition: transform .4s cubic-bezier(.2,.9,.3,1.1); }
   .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 4px; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
@@ -63,6 +63,18 @@
   .ph-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px; border-radius: 0 0 28px 28px;
             background: linear-gradient(transparent, rgba(0,0,0,.45)); }
   #phw:not(.has) .ph-cap { top: 0; background: none; display: flex; flex-direction: column; justify-content: center; }
+.map-tiles { position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+               background: repeating-linear-gradient(0deg, transparent 0 38px, #fff 38px 42px),
+                           repeating-linear-gradient(90deg, transparent 0 58px, #fff 58px 62px), #e9e5dc; }
+  .map-tiles img { position: absolute; width: 256px; height: 256px; }
+  .map-pin { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%;
+             background: #0a84ff; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .map-pin i { position: absolute; inset: -12px; border-radius: 50%; background: rgba(10,132,255,.25); animation: ping 2s infinite; }
+  @keyframes ping { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+  .map-cap { position: absolute; left: 10px; bottom: 10px; padding: 8px 12px; border-radius: 16px; color: #1c1c1e;
+             background: rgba(255,255,255,.75); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .map-cap .sub { opacity: .7; }
+  .map-attr { position: absolute; right: 12px; bottom: 6px; font-size: 9px; color: #333; opacity: .7; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -150,8 +162,8 @@
   </div>
 
   <div id="home" style="visibility:hidden">
-    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div></div>
-    <div id="dots"><span class="pill glass"><i class="on"></i><i></i></span></div>
+    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div></div>
+    <div id="dots"><span class="pill glass"><i class="on"></i><i></i><i></i></span></div>
     <div id="dock" class="glass"></div>
     <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
   </div>
@@ -269,6 +281,13 @@ document.getElementById('p1').innerHTML =
   `<div class="widget glass" id="phw" style="grid-row:span 1;padding:0;overflow:hidden;cursor:pointer;margin-bottom:22px">
      <img class="ph-img" alt=""><img class="ph-img" alt="">
      <div class="ph-cap"><div class="wt" data-ph="title">Photos</div><div class="sub" data-ph="sub">Tap to add photos</div></div></div>`;
+document.getElementById('p2').innerHTML =
+  `<div class="widget wide glass" id="mapw" style="padding:0;overflow:hidden">
+     <div class="map-tiles"></div>
+     <div class="map-pin"><i></i></div>
+     <div class="map-cap"><div class="wt" data-map="title">Maps</div><div class="sub" data-map="sub">Locating…</div></div>
+     <div class="map-attr">© OpenStreetMap contributors</div></div>` +
+  ['maps','weather','photos','clock'].map(app).join('');
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -427,12 +446,36 @@ photofiles.onchange = e => {
 };
 phw.addEventListener('click', () => { if (home.classList.contains('jiggle')) return; photos.length ? showPhoto(pi + 1) : photofiles.click(); });
 
+// Maps: live position from the browser's location service on OpenStreetMap tiles; follows you as you move.
+const MAP_Z = 15, mapw = document.getElementById('mapw'), tilesEl = mapw.querySelector('.map-tiles');
+function setMap(k, v){ mapw.querySelector(`[data-map="${k}"]`).textContent = v; }
+function drawMap(lat, lon){
+  const n = 2 ** MAP_Z, x = (lon + 180) / 360 * n, r = lat * Math.PI / 180;
+  const y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+  const W = mapw.clientWidth || 432, H = mapw.clientHeight || 220, tx = Math.floor(x), ty = Math.floor(y);
+  const ox = W / 2 - (x - tx) * 256, oy = H / 2 - (y - ty) * 256, html = [];
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const left = ox + dx * 256, top = oy + dy * 256;
+    if (left > W || top > H || left < -256 || top < -256) continue;
+    html.push(`<img src="https://tile.openstreetmap.org/${MAP_Z}/${(tx + dx + n) % n}/${ty + dy}.png" style="left:${left}px;top:${top}px" alt="" onerror="this.remove()">`);
+  }
+  tilesEl.innerHTML = html.join('');
+}
+function onPos(lat, lon, label, acc){
+  drawMap(lat, lon); setMap('title', label);
+  setMap('sub', `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? 'E' : 'W'}${acc ? ` · ±${Math.round(acc)} m` : ''}`);
+}
+onPos(37.3230, -122.0322, 'Cupertino');
+if (navigator.geolocation) navigator.geolocation.watchPosition(
+  p => onPos(p.coords.latitude, p.coords.longitude, 'My Location', p.coords.accuracy),
+  () => setMap('title', 'Cupertino (location off)'), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
 
 const home = document.getElementById('home'), pages = document.getElementById('pages');
-let page = 0;
-function setPage(p){ page=Math.max(0,Math.min(1,p)); pages.style.transform=`translateX(${-480*page}px)`;
+let page = 0; const NPAGES = 3;
+function setPage(p){ page=Math.max(0,Math.min(NPAGES-1,p)); pages.style.transform=`translateX(${-480*page}px)`;
   document.querySelectorAll('#dots i').forEach((e,i)=>e.classList.toggle('on',i===page)); }
 function setJiggle(on){ home.classList.toggle('jiggle', on); }
 function show(id, on){ const e=document.getElementById(id);
@@ -479,7 +522,7 @@ phone.addEventListener('pointerup', e => {
   if (lb) { if (dx > 80) show('lib', false); return; }
   if (moved) return;
   if (dy > 60 && Math.abs(dx) < dy) { if (y0 < 50 && x0 > 300) show('cc', true); else show('spot', true); return; }
-  if (Math.abs(dx) > 60) { if (dx < 0) { page === 1 ? show('lib', true) : setPage(page + 1); } else setPage(page - 1); return; }
+  if (Math.abs(dx) > 60) { if (dx < 0) { page === NPAGES-1 ? show('lib', true) : setPage(page + 1); } else setPage(page - 1); return; }
   const a = e.target.closest('.app');
   if (a && home.classList.contains('jiggle') && e.target.classList.contains('badge')) { a.remove(); return; }
   if (a && !home.classList.contains('jiggle')) a.querySelector('.icon').animate([{transform:'scale(1)'},{transform:'scale(1.6)',opacity:0}],{duration:300});
