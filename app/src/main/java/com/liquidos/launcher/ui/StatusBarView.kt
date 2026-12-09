@@ -61,7 +61,7 @@ class StatusBarView @JvmOverloads constructor(
             p.color = fg; p.textSize = h * 0.53f; p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.bold
             p.letterSpacing = -0.01f
             val fm = p.fontMetrics
-            c.drawText(time, w * 0.15f, cy - (fm.ascent + fm.descent) / 2f, p)
+            c.drawText(time, w * 0.1875f, cy - (fm.ascent + fm.descent) / 2f, p)
         }
 
         // ---- battery capsule (right aligned)

@@ -82,9 +82,21 @@ class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemState
     }
 }
 
+/** Static Dynamic Island: the black pill between the status-bar ears. Draws nothing else and never takes touches. */
+class IslandView(context: Context) : View(context) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
+    private val rect = RectF()
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val pw = w * 0.246f; val ph = w * 0.0708f; val top = w * 0.0208f
+        rect.set(w / 2 - pw / 2, top, w / 2 + pw / 2, top + ph)
+        c.drawRoundRect(rect, ph / 2, ph / 2, p)
+    }
+}
+
 /**
- * Face ID pill: a black capsule at the top edge that expands into a rounded square, scans with the
- * face glyph, then morphs into an animated green checkmark and collapses back.
+ * Face ID island: the resting black pill (same geometry as [IslandView]) expands, scans with the face
+ * glyph, morphs into an animated green checkmark and collapses back.
  */
 class FaceIdPillView(context: Context) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -93,31 +105,27 @@ class FaceIdPillView(context: Context) : View(context) {
     private val face = Path()
     private val check = Path()
     private val partial = Path()
-    private var expand = 0f      // 0 pill … 1 square
+    private var expand = 0f      // 0 pill … 1 expanded
     private var scan = 0f        // face glyph pulse
     private var success = 0f     // 0 face … 1 check drawn
     private var failed = false
     private var anim: ValueAnimator? = null
     private val ease = PathInterpolator(0.32f, 0.72f, 0f, 1f)
 
-    init { alpha = 0f }
-
     fun playUnlock(succeeded: Boolean, end: () -> Unit) {
         anim?.cancel()
         failed = !succeeded
-        alpha = 1f
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1250
+            duration = 1450
             addUpdateListener {
                 val t = it.animatedValue as Float
-                expand = when { t < 0.22f -> ease.getInterpolation(t / 0.22f); t < 0.8f -> 1f; else -> 1f - ease.getInterpolation((t - 0.8f) / 0.2f) }
+                expand = when { t < 0.2f -> ease.getInterpolation(t / 0.2f); t < 0.8f -> 1f; else -> 1f - ease.getInterpolation((t - 0.8f) / 0.2f) }
                 scan = ((t - 0.1f) / 0.35f).coerceIn(0f, 1f)
-                success = ((t - 0.42f) / 0.25f).coerceIn(0f, 1f)
-                alpha = if (t > 0.92f) 1f - (t - 0.92f) / 0.08f else 1f
+                success = ((t - 0.45f) / 0.25f).coerceIn(0f, 1f)
                 invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { alpha = 0f; end() }
+                override fun onAnimationEnd(a: android.animation.Animator) { expand = 0f; success = 0f; invalidate(); end() }
             })
             start()
         }
@@ -125,17 +133,17 @@ class FaceIdPillView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
-        val pillW = w * 0.30f; val pillH = w * 0.075f
-        val sq = w * 0.30f
-        val cw = pillW + (sq - pillW) * expand
-        val ch = pillH + (sq - pillH) * expand
-        val top = w * 0.025f
+        val pillW = w * 0.246f; val pillH = w * 0.0708f
+        val expW = w * 0.31f; val expH = w * 0.133f
+        val cw = pillW + (expW - pillW) * expand
+        val ch = pillH + (expH - pillH) * expand
+        val top = w * 0.0208f
         rect.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch)
-        val r = pillH / 2 + (sq * 0.28f - pillH / 2) * expand
+        val r = ch * (0.5f - 0.06f * expand)
         p.color = 0xFF000000.toInt()
         c.drawRoundRect(rect, r, r, p)
         if (expand < 0.6f) return
-        val gs = sq * 0.46f
+        val gs = expH * 0.58f
         val cx = rect.centerX(); val cy = rect.centerY()
         stroke.strokeWidth = gs * 0.075f
         if (success <= 0f || failed) {

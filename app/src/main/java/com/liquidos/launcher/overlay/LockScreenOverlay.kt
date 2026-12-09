@@ -117,8 +117,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
         // TOP: status bar → Face ID glyph (8dp below) → date + clock
         lp(status, 0, 0, w, pr.statusBarH)
-        val lockS = dp(20f)
-        val lockTop = pr.statusBarH + dp(8f)
+        val lockS = dp(18f)
+        val lockTop = pr.statusBarH + dp(6f)
         lp(padlock, (w - lockS) / 2, lockTop, lockS, lockS)
         val clockTop = lockTop + lockS + dp(6f)
         val clockH = clock.desiredHeight()
@@ -144,7 +144,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         lp(emptyHint, 0, listTop + dp(8f), w, dp(24f))
         lp(indicator, 0, h - pr.homeIndicatorZone, w, pr.homeIndicatorZone)
         indicator.pillWidth = pr.homeIndicatorW.toFloat(); indicator.pillHeight = pr.homeIndicatorH.toFloat(); indicator.bottomGap = pr.homeIndicatorBottom.toFloat()
-        (faceId.layoutParams as LayoutParams).height = (w * 0.4f).toInt()
+        (faceId.layoutParams as LayoutParams).height = (w * 0.17f).toInt()
         faceId.requestLayout()
     }
 
@@ -213,7 +213,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */
     fun playFaceId(success: Boolean) {
         faceId.playUnlock(success) {}
-        if (success) { padlock.open = true; padlock.invalidate(); hint.text = "Swipe up to open" }
+        if (success) postDelayed({ padlock.open = true; padlock.invalidate() }, 1000)
     }
 
     private fun toggleTorch() {

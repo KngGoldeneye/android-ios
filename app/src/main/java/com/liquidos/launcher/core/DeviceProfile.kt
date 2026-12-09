@@ -28,7 +28,7 @@ class DeviceProfile(ctx: Context, val cols: Int, val rows: Int) {
     private fun w(f: Float) = (screenW * f).roundToInt()
 
     // Reference ratios (pt / 393)
-    val statusBarH = w(0.0640f)              // 25pt
+    val statusBarH = w(0.0917f)              // 36pt: clock/indicators flank the Dynamic Island
     val sidePadding = w(0.068f)               // 27pt grid inset
     val dockSideMargin = w(0.033f)            // 13pt
     val dockBottomMargin = w(0.034f)          // dock floats above the home indicator

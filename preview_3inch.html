@@ -105,18 +105,21 @@
   .hidden-right { transform: translateX(100%); }
   .hidden-fade { opacity: 0; pointer-events: none; }
 
-  #cc { padding: 52px 22px; background: rgba(0,0,0,.25); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-  #cc .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 96px; gap: 14px; }
+  #cc { padding: 58px 20px; background: rgba(0,0,0,.25); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  #cc .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 98px; gap: 14px; }
   .mod { border-radius: 26px; display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 12px; gap: 4px; cursor: pointer; }
   .mod.sq { grid-column: span 2; grid-row: span 2; display: grid; grid-template-columns: 1fr 1fr; padding: 14px; gap: 12px; }
-  .btn { width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  .btn { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
          background: rgba(255,255,255,.18); margin: auto; cursor: pointer; transition: background .2s, transform .15s; }
   .btn.on { background: #0a84ff; } .btn.on.g { background: #30d158; } .btn.on.o { background: #ff9f0a; }
   .btn:active { transform: scale(.92); }
-  .btn svg, .mod svg { width: 28px; height: 28px; }
+  .btn svg, .mod svg { width: 30px; height: 30px; }
+  .mod.wide { grid-column: span 2; flex-direction: row; gap: 10px; font-size: 15px; font-weight: 600; justify-content: flex-start; padding: 0 16px; }
+  .mod.wide .btn { width: 44px; height: 44px; margin: 0; flex: none; } .mod.wide .btn svg { width: 22px; height: 22px; }
+  .mod.wide small { display: block; font-weight: 400; font-size: 12px; opacity: .7; }
   .slider { grid-row: span 2; border-radius: 26px; overflow: hidden; position: relative; cursor: ns-resize; }
   .slider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.92); }
-  .slider svg { position: absolute; bottom: 14px; left: 50%; margin-left: -14px; z-index: 2; }
+  .slider svg { position: absolute; bottom: 20px; left: 50%; width: 40px; height: 40px; margin-left: -20px; z-index: 2; }
 
   /* Lock screen: solid, full-screen iOS 27.2.1 cover. Zero Home Screen bleed-through. */
   #lock { z-index: 45; background: #10131C; cursor: grab; overflow: hidden; }
@@ -196,6 +199,12 @@
       <div class="slider glass" data-s><div class="fill" style="height:40%"></div><svg viewBox="0 0 24 24" fill="#888"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
       <div class="mod glass"><div class="btn" data-t title="Flashlight"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 2h8v4l-2 3v3h-4V9L8 6zM10 13h4v9h-4z"/></svg></div></div>
       <div class="mod glass"><div class="btn" data-t title="Timer"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M9.5 2h5M12 13.5V9.5M12 13.5l2.5 1.8" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg></div></div>
+      <div class="mod wide glass"><div class="btn" data-t title="Focus"><svg viewBox="0 0 24 24" fill="#fff"><path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"/></svg></div><div>Focus<small>Off</small></div></div>
+      <div class="mod wide glass"><div class="btn" data-t title="Screen Mirroring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 20l-3.5-4h7z" fill="#fff"/></svg></div><div>Screen<br>Mirroring</div></div>
+      <div class="mod glass"><div class="btn" data-t title="Calculator"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2zm1 2.5v3h10v-3zM7.5 11a1 1 0 100 2 1 1 0 000-2zm4.5 0a1 1 0 100 2 1 1 0 000-2zm4.5 0a1 1 0 100 2 1 1 0 000-2zM7.5 15a1 1 0 100 2 1 1 0 000-2zm4.5 0a1 1 0 100 2 1 1 0 000-2zm4.5 0a1 1 0 100 2 1 1 0 000-2z"/></svg></div></div>
+      <div class="mod glass"><div class="btn" data-t title="Camera"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"/></svg></div></div>
+      <div class="mod glass"><div class="btn" data-t title="Low Power"><svg viewBox="0 0 24 24" fill="#fff"><path d="M6 8a2 2 0 012-2h7a2 2 0 012 2v1h1.5a1 1 0 011 1v4a1 1 0 01-1 1H17v1a2 2 0 01-2 2H8a2 2 0 01-2-2zm2.5 3v3h5v-3z"/></svg></div></div>
+      <div class="mod glass"><div class="btn" data-t title="Dark Mode"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="#fff"/></svg></div></div>
     </div>
   </div>
 

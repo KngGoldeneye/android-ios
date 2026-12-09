@@ -58,6 +58,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private lateinit var root: GestureRootLayout
     private lateinit var homeContent: FrameLayout
     private lateinit var statusBar: StatusBarView
+    private lateinit var island: View
     private lateinit var pager: HomePagerView
     private lateinit var indicator: PageIndicatorView
     private lateinit var dockGlass: LiquidGlassView
@@ -117,6 +118,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         dockGlass = findViewById(R.id.dock)
         homeIndicator = findViewById(R.id.home_indicator)
         overlayLayer = findViewById(R.id.overlay_layer)
+        island = com.liquidos.launcher.ui.IslandView(this)
+        (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
         dragLayer = findViewById(R.id.drag_layer)
         jiggleBar = findViewById(R.id.jiggle_bar)
 
@@ -207,6 +210,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             val l = v.layoutParams as FrameLayout.LayoutParams; l.block(); v.layoutParams = l
         }
         lp(statusBar) { height = p.statusBarH; gravity = android.view.Gravity.TOP }
+        lp(island) { height = p.statusBarH; gravity = android.view.Gravity.TOP }
         lp(jiggleBar) { height = (p.statusBarH * 1.3f).toInt(); topMargin = (p.statusBarH * 0.15f).toInt() }
         lp(findViewById(R.id.pager_container)) { height = p.cellH * p.rows; topMargin = p.gridTop }
         val dockBottom = (p.homeIndicatorZone * 0.55f).toInt()
