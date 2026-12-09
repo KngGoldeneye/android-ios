@@ -75,6 +75,14 @@
              background: rgba(255,255,255,.75); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .map-cap .sub { opacity: .7; }
   .map-attr { position: absolute; right: 12px; bottom: 6px; font-size: 9px; color: #333; opacity: .7; }
+.widget.notes-w { padding: 0; overflow: hidden; background: rgba(255,250,225,calc(.55 + var(--glass) * .35)); color: #1c1c1e; }
+  .notes-head { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 6px;
+                background: linear-gradient(#ffd84d, #f5c000); font-weight: 600; font-size: 15px; }
+  .notes-head .sub { font-weight: 400; font-size: 11px; opacity: .7; }
+  .notes-body { padding: 6px 14px; font-size: 14px; line-height: 21px; height: calc(100% - 36px); overflow: auto; outline: none;
+                -webkit-user-select: text; user-select: text; white-space: pre-wrap;
+                background: repeating-linear-gradient(transparent 0 20px, rgba(0,0,0,.08) 20px 21px); background-position: 0 6px; }
+  .notes-body:empty::before { content: attr(data-placeholder); opacity: .45; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -287,7 +295,10 @@ document.getElementById('p2').innerHTML =
      <div class="map-pin"><i></i></div>
      <div class="map-cap"><div class="wt" data-map="title">Maps</div><div class="sub" data-map="sub">Locating…</div></div>
      <div class="map-attr">© OpenStreetMap contributors</div></div>` +
-  ['maps','weather','photos','clock'].map(app).join('');
+  ['maps','weather','photos','clock'].map(app).join('') +
+  `<div class="widget glass notes-w" id="notew">
+     <div class="notes-head"><span>Notes</span><span class="sub" data-note="ago"></span></div>
+     <div class="notes-body" contenteditable="true" spellcheck="false" data-placeholder="Tap to write a note…"></div></div>`;
 document.getElementById('dock').innerHTML = ['phone','browser','messages','music'].map(app).join('');
 
 const ALL = Object.keys(G);
@@ -469,6 +480,22 @@ onPos(37.3230, -122.0322, 'Cupertino');
 if (navigator.geolocation) navigator.geolocation.watchPosition(
   p => onPos(p.coords.latitude, p.coords.longitude, 'My Location', p.coords.accuracy),
   () => setMap('title', 'Cupertino (location off)'), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+
+// Notes: an editable note saved in this browser (localStorage) as you type; "Edited …" stays current.
+const noteBody = document.querySelector('#notew .notes-body');
+const noteStore = (() => { try { return JSON.parse(localStorage.getItem('previewNote') || '{}'); } catch (e) { return {}; } })();
+noteBody.innerText = noteStore.text || '';
+function agoText(t){ if (!t) return ''; const m = Math.floor((Date.now() - t) / 60000);
+  return m < 1 ? 'Edited just now' : m < 60 ? `Edited ${m}m ago` : m < 1440 ? `Edited ${Math.floor(m/60)}h ago` : `Edited ${new Date(t).toLocaleDateString()}`; }
+function renderNoteAgo(){ document.querySelector('[data-note="ago"]').textContent = agoText(noteStore.at); }
+noteBody.addEventListener('input', () => {
+  noteStore.text = noteBody.innerText.replace(/\n$/, ''); noteStore.at = Date.now();
+  if (!noteStore.text.trim()) noteBody.innerHTML = '';
+  localStorage.setItem('previewNote', JSON.stringify(noteStore)); renderNoteAgo();
+});
+noteBody.addEventListener('pointerdown', e => e.stopPropagation());   // don't start page swipes / jiggle while editing
+window.addEventListener('storage', e => { if (e.key === 'previewNote') { Object.assign(noteStore, JSON.parse(e.newValue || '{}')); noteBody.innerText = noteStore.text || ''; renderNoteAgo(); } });
+renderNoteAgo(); setInterval(renderNoteAgo, 30000);
 
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
