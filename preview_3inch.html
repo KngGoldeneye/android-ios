@@ -62,12 +62,12 @@
           transition: transform .15s; position: relative; overflow: hidden; }
   .icon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.35), transparent 45%); }
   .icon svg { width: 54%; height: 54%; position: relative; z-index: 1; }
-.icon.png { background: none; box-shadow: 0 4px 10px rgba(0,0,0,.22); }
+.icon.png { background: none; box-shadow: none; }
   .icon.png::after { display: none; }
   .icon.png img { width: 100%; height: 100%; display: block; }
   .icon .cal-day, .icon .cal-num { position: absolute; left: 0; right: 0; text-align: center; color: #ff3b30; font-weight: 600; }
-  .icon .cal-day { top: 6%; font-size: 12px; letter-spacing: .5px; color: #fff; line-height: 20px; }
-  .icon .cal-num { top: 34%; font-size: 44px; font-weight: 300; color: #1c1c1e; line-height: 1; }
+  .icon .cal-day { top: 1%; font-size: 10px; letter-spacing: .5px; color: #fff; line-height: 20px; }
+  .icon .cal-num { top: 30%; font-size: 46px; font-weight: 300; color: #1c1c1e; line-height: 1; }
   .icon svg.hands { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 .6px .8px rgba(0,0,0,.35)); }
   .hands line { stroke-linecap: round; } .hands .h { stroke: #1c1c1e; stroke-width: 3.5; } .hands .m { stroke: #1c1c1e; stroke-width: 2.5; } .hands .s { stroke: #ff6a00; stroke-width: 1.1; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
@@ -255,7 +255,7 @@ const name = k => NAMES[k] || k[0].toUpperCase() + k.slice(1);
 const ICON_DIR = 'app/src/main/res/drawable-nodpi/';
 const icon = k => `<div class="icon png"><img src="${ICON_DIR}ic_ios_${k}.png" alt="" draggable="false">${
   k==='calendar' ? '<span class="cal-day"></span><span class="cal-num"></span>' :
-  k==='clock' ? '<svg class="hands" viewBox="0 0 100 100"><line class="h" x1="50" y1="50" x2="50" y2="30"/><line class="m" x1="50" y1="50" x2="50" y2="19"/><line class="s" x1="50" y1="57" x2="50" y2="16"/><circle cx="50" cy="50" r="2.8" fill="#ff6a00"/><circle cx="50" cy="50" r="1.1" fill="#fff"/></svg>' : ''}</div>`;
+  k==='clock' ? '<svg class="hands" viewBox="0 0 100 100"><line class="h" x1="50" y1="50" x2="50" y2="25"/><line class="m" x1="50" y1="50" x2="50" y2="13"/><line class="s" x1="50" y1="59" x2="50" y2="10"/><circle cx="50" cy="50" r="2.8" fill="#ff6a00"/><circle cx="50" cy="50" r="1.1" fill="#fff"/></svg>' : ''}</div>`;
 const app = k => `<div class="app" data-k="${k}"><span class="badge">–</span>${icon(k)}<span class="label">${name(k)}</span></div>`;
 
 const now = new Date();

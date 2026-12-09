@@ -216,9 +216,9 @@ object IosIconPackManager {
             val sx = Math.sin(a).toFloat(); val cy = -Math.cos(a).toFloat()
             c.drawLine(cx - sx * size * tail, cx - cy * size * tail, cx + sx * size * len, cx + cy * size * len, p)
         }
-        hand(h, 0.2f, 0.035f, 0xFF1C1C1E.toInt())
-        hand(m * 6f, 0.31f, 0.025f, 0xFF1C1C1E.toInt())
-        hand(now.get(Calendar.SECOND) * 6f, 0.34f, 0.011f, 0xFFFF6A00.toInt(), 0.07f)
+        hand(h, 0.25f, 0.04f, 0xFF1C1C1E.toInt())
+        hand(m * 6f, 0.37f, 0.03f, 0xFF1C1C1E.toInt())
+        hand(now.get(Calendar.SECOND) * 6f, 0.40f, 0.013f, 0xFFFF6A00.toInt(), 0.09f)
         p.clearShadowLayer(); p.color = 0xFFFF6A00.toInt(); c.drawCircle(cx, cx, size * 0.028f, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cx, size * 0.011f, p)
     }
@@ -231,8 +231,8 @@ object IosIconPackManager {
         p.textAlign = Paint.Align.CENTER
         p.color = 0xFFFFFFFF.toInt()
         p.typeface = Fonts.medium
-        p.textSize = size * 0.125f
-        c.drawText(day, size / 2f, size * 0.225f, p)
+        p.textSize = size * 0.105f
+        c.drawText(day, size / 2f, size * 0.178f, p)
         p.color = 0xFF1C1C1E.toInt()
         p.typeface = Fonts.light
         p.textSize = size * 0.5f
