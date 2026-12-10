@@ -28,6 +28,9 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private val date = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val lens = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val lensM = Matrix()
+    private val loc = IntArray(2)
     private val cal = Calendar.getInstance()
     /** Tall numerals are stretched vertically (iOS 26+ look); regular keeps the font's own proportions. */
     private val stretch: Float get() = if (Prefs.clockTall) 1.6f else 1.12f
@@ -87,10 +90,32 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f))
         rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
+        val glassy = Prefs.clockColor == Prefs.CLOCK_GLASS && !A11y.reduceTransparency && GlassEngine.blurred?.isRecycled == false
         c.save(); c.scale(1f, stretch, w / 2, base)
-        c.drawText(text, w / 2, base, fill)
-        fill.clearShadowLayer()
-        c.drawText(text, w / 2, base, rim)
+        if (glassy) {
+            // real glass numerals: the wallpaper shows (blurred, refracted) through them, lightly tinted, with lit edges
+            val b = GlassEngine.blurred!!
+            getLocationOnScreen(loc)
+            lensM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
+            lensM.postTranslate(-loc[0].toFloat(), -loc[1].toFloat())
+            lensM.postScale(1f, 1f / stretch, w / 2, base)
+            lens.typeface = clockFont(); lens.textSize = size; lens.textAlign = Paint.Align.CENTER; lens.letterSpacing = -0.02f
+            lens.style = Paint.Style.FILL
+            lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
+            lens.setShadowLayer(dp(12f), 0f, dp(4f), 0x40000000)
+            c.drawText(text, w / 2, base, lens)
+            lens.clearShadowLayer()
+            // white body: brighter at the top, clearer at the bottom
+            fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0x8CFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
+            c.drawText(text, w / 2, base, fill)
+            rim.strokeWidth = maxOf(1.5f, dp(1.4f))
+            rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF2FFFFFF.toInt(), 0x80FFFFFF.toInt(), Shader.TileMode.CLAMP)
+            c.drawText(text, w / 2, base, rim)
+        } else {
+            c.drawText(text, w / 2, base, fill)
+            fill.clearShadowLayer()
+            c.drawText(text, w / 2, base, rim)
+        }
         c.restore()
     }
 }
