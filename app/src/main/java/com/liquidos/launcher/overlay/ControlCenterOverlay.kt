@@ -242,7 +242,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         mirror.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) }
         power.setOnClickListener { Haptics.tick(it); host.openOverlay("lock") }
         dnd.setOnClickListener { host.startIntentSafely(Intent("android.settings.ZEN_MODE_SETTINGS")) }
-        timer.setOnClickListener { openApp(R.drawable.ic_ios_clock, Intent("android.intent.action.SET_TIMER").putExtra("android.intent.extra.alarm.SKIP_UI", false)) }
+        timer.setOnClickListener { Haptics.tick(it); showTimerPanel() }   // tap opens the timer panel, like the preview
         timer.setOnLongClickListener { Haptics.heavy(it); showTimerPanel(); true }
         timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
         calculator.setOnClickListener { openApp(R.drawable.ic_ios_calculator, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)) }
