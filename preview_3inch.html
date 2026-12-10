@@ -2,11 +2,15 @@
 <!--
   Rough browser mock-up of the launcher at 480x854. The Android app (app/src/main/java/com/liquidos/launcher) is the
   source of truth; this page is NOT kept feature-for-feature in sync. Known differences from the app:
-   - No Smart Stack widget, Lock Screen depth effect, or wallpaper-accent tint of Control Center tiles
-   - Control Center controls can be removed/added but not drag-reordered
-   - Edit Widget (long-press, or tap while wobbling) covers Weather, Calendar and Clock only; the app also edits the Smart Stack
+   - Home pages are fixed (no widget gallery, no drag of icons between pages); the page also has widgets the app lacks
+     (Photos, Maps, Notes, Reminders, Messages, Phone, Mail, Camera) because a browser can show its own versions of them
+   - Smart Stack and Batteries live on page 5; Edit Widget covers Weather, Calendar, Clock and the Smart Stack
+   - Control Center: Airplane/Cellular/Wi-Fi/Bluetooth/Low Power/Hotspot/Magnifier only flip a simulated state (the app opens
+     or toggles the real Android setting); Screen Recording records this browser tab (asks to share a screen) and downloads a
+     .webm; Alarm is a simple in-page alarm; the grid is clipped, not scrollable, once controls pass the sheet's bottom
    - Music: the browser can't see other apps, so it plays audio files you pick (Control Center only, not Home)
    - Island timer/music come from this page's own state, not system notifications
+   - The Lock Screen depth ribbon uses 3 hand-placed ribbons (the app draws one per built-in wallpaper)
   When you change behaviour in the app, update or delete the matching part here.
 -->
 <html lang="en">
@@ -89,7 +93,7 @@
   /* Home */
   #home { position: absolute; inset: var(--sb) 0 0 0; transition: transform var(--d-smooth) var(--e-smooth), filter .3s, opacity .3s; }
   body.apped #home { transform: scale(.9); opacity: 0; }
-  #pages { display: flex; width: 2400px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
+  #pages { display: flex; width: 2880px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
   .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 0; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
@@ -202,6 +206,17 @@
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
   .widget.wide { grid-column: span 4; }
+
+  /* Smart Stack (mirrors ui/widgets/StackWidget.kt): panels slide vertically, dots only show while it moves */
+  .stk { padding: 0; overflow: hidden; touch-action: pan-x; }
+  .stk .sp { position: absolute; inset: 0; padding: 16px; will-change: transform; }
+  .stk .sdots { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 7px; opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 2; }
+  .stk.mv .sdots { opacity: 1; transition-duration: .12s; }
+  .stk .sdots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .35; }
+  .bat-ring { --p: 80; width: 96px; height: 96px; border-radius: 50%; margin: 6px auto 0; display: grid; place-items: center;
+              background: conic-gradient(var(--c, #30d158) calc(var(--p) * 1%), rgba(255,255,255,.22) 0); -webkit-mask: radial-gradient(circle, transparent 38px, #000 39px); mask: radial-gradient(circle, transparent 38px, #000 39px); }
+  .batw { display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+  .batw .bpct { font-size: 18px; font-weight: 500; margin-top: 10px; }
   .wt { font-size: 15px; font-weight: 600; }
   .big { font-size: 48px; font-weight: 300; line-height: 1.05; }
   .sub { font-size: 13px; opacity: .85; }
@@ -334,6 +349,15 @@
 
   /* Lock screen: solid, full-screen iOS 27.2.1 cover. Zero Home Screen bleed-through. */
   #lock { z-index: 45; background: #10131C; cursor: grab; overflow: hidden; }
+
+  /* Lock Screen depth effect (mirrors WallpaperFactory depth ribbon): the glass ribbon is baked into the built-in wallpapers and
+     drawn again above the clock (top 45% of the screen) so the digits pass behind it. */
+  .rib { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .w0 > .rib, .d0 > .rib { --c1: #ffeaf8; --c2: #ff9a6b; } .w1 > .rib, .d1 > .rib { --c1: #eaf8ff; --c2: #6ccbf0; } .w2 > .rib, .d2 > .rib { --c1: #ffe3b8; --c2: #e9893f; }
+  .w2 > .rib, .d2 > .rib { transform: scaleX(-1); transform-origin: 240px 0; }
+  body.customwall .rib { display: none; }
+  #ldepth { top: 0; left: 0; width: 480px; height: calc(var(--H) * .45); overflow: hidden; pointer-events: none; }
+  body.nodepth #ldepth { display: none; }
   #lock .lwall { position: absolute; inset: 0; z-index: 0; }
   #lock > :not(.lwall) { position: absolute; z-index: 1; }
   #lfid { display: none; }
@@ -414,7 +438,7 @@
   <linearGradient id="g-compass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fc3ff"/><stop offset="1" stop-color="#0a64e8"/></linearGradient>
 </defs></svg>
 <div id="phone">
-  <div id="wall" class="w0"></div>
+  <div id="wall" class="w0"><svg class="rib" width="480" height="1100" style="overflow:visible" aria-hidden="true"><defs><linearGradient id="rbw" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="480" y2="0"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient></defs><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="url(#rbw)" stroke-width="77" stroke-linecap="round"/><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2.9" stroke-linecap="round"/></svg></div>
 
   <div id="sett"><div class="nav"><div class="back" id="sback" style="display:none"></div><div class="ttl" id="sttl"></div></div></div>
   <div id="appwin"><div class="aw-ic"></div><div class="aw-nm"></div><div class="aw-note">Preview only: this app opens on the phone.<br>Swipe up or tap the home bar to return.</div></div>
@@ -432,8 +456,8 @@
   </div>
 
   <div id="home">
-    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div><div class="page" id="p3"></div><div class="page" id="p4"></div></div>
-    <div id="dots"><span class="pill glass" onclick="show('spot',true)"><span class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</span><span class="dts"><i class="on"></i><i></i><i></i><i></i><i></i></span></span></div>
+    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div><div class="page" id="p3"></div><div class="page" id="p5"></div><div class="page" id="p4"></div></div>
+    <div id="dots"><span class="pill glass" onclick="show('spot',true)"><span class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</span><span class="dts"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span></span></div>
     <div id="dock" class="glass"></div>
     <div id="addw" class="glass"><svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
     <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
@@ -465,6 +489,15 @@
       <div class="mod c glass blue" data-t title="Camera"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l-1.5 2H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"/></svg></div>
       <div class="mod c glass " data-t title="Screen Mirroring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="10" y="3.5" width="10.5" height="9.5" rx="2"/><rect x="3.5" y="9.5" width="10.5" height="10" rx="2" fill="#fff" fill-opacity=".25"/></svg></div>
       <div class="mod c glass " data-t title="QR Scanner"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3.5 8V5.5a2 2 0 012-2H8M16 3.5h2.5a2 2 0 012 2V8M20.5 16v2.5a2 2 0 01-2 2H16M8 20.5H5.5a2 2 0 01-2-2V16"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8z" fill="#fff" stroke="none"/></svg></div>
+      <div class="mod c glass" data-ct="settings" title="Launcher Settings"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></div>
+      <div class="mod c glass" data-ct="darkmode" title="Dark Mode"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="#fff"/></svg></div>
+      <div class="mod c glass" data-ct="haptics" title="Haptics" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-haptics"/></svg></div>
+      <div class="mod c glass y" data-ct="lowpower" title="Low Power Mode" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-low-power"/></svg></div>
+      <div class="mod c glass" data-ct="hotspot" title="Personal Hotspot" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-hotspot"/></svg></div>
+      <div class="mod c glass rd" data-ct="screenrecord" title="Screen Recording" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-record"/></svg></div>
+      <div class="mod c glass or" data-ct="stopwatch" title="Stopwatch" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-stopwatch"/></svg><small class="cap"></small></div>
+      <div class="mod c glass or" data-ct="alarm" title="Alarm" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-alarm"/></svg><small class="cap"></small></div>
+      <div class="mod c glass" data-ct="magnifier" title="Magnifier" style="color:#fff"><svg viewBox="0 0 24 24"><use href="#g-magnifier"/></svg></div>
 </div>
   </div>
 
@@ -483,10 +516,11 @@
 
   <!-- Lock screen -->
   <div id="lock" class="ov">
-    <div class="lwall w0" id="lwall"></div>
+    <div class="lwall w0" id="lwall"><svg class="rib" width="480" height="1100" style="overflow:visible" aria-hidden="true"><defs><linearGradient id="rbl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="480" y2="0"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient></defs><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="url(#rbl)" stroke-width="77" stroke-linecap="round"/><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2.9" stroke-linecap="round"/></svg></div>
     <div id="lfid"><svg viewBox="0 0 24 24" fill="#fff"><path class="shackle" d="M8 10V7.5a4 4 0 018 0V10" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="10" width="14" height="10.5" rx="2.6"/></svg></div>
     <div class="date" id="ldate"></div>
     <div class="time" id="ltime">9:24</div>
+    <div id="ldepth" class="d0"><svg class="rib" width="480" height="1100" style="overflow:visible" aria-hidden="true"><defs><linearGradient id="rbd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="480" y2="0"><stop offset="0" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient></defs><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="url(#rbd)" stroke-width="77" stroke-linecap="round"/><path d="M182.4 470.4C297.6 307.2 393.6 182.4 576 96" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2.9" stroke-linecap="round"/></svg></div>
     <div class="lw glass"><div><b id="ltemp">72°</b><small>Weather</small></div><div><span class="dow" id="ldow">WED</span><b id="lday">9</b></div></div>
     <div class="lbtn glass" id="lflash"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 2h8v4l-2 3v3h-4V9L8 6zM10 13h4v9h-4z"/></svg></div>
     <div id="lnotifs" onclick="this.classList.toggle('open')"><div class="n glass"><span class="nic" data-ic="messages"></span><div><b>Messages</b>Are we still on for lunch?<br><small>now</small></div></div>
@@ -617,6 +651,15 @@ document.getElementById('p3').innerHTML =
        <span><a class="mail-btn" data-mail-act="import">Import</a><a class="mail-btn" href="mailto:">Compose</a></span></div>
      <div class="mail-list"></div></div>`;
 document.getElementById('dock').innerHTML = '<span class="apps-slot" data-apps="phone,browser,messages,music" hidden></span>';
+document.getElementById('p5').innerHTML =
+  `<div class="widget glass stk" id="stkw" data-wedit="stk">
+     <div class="sp" data-sp="weather"><div class="wt"><span data-wx="place">Cupertino</span> <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;height:22px" data-wx="icon"></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
+     <div class="sp" data-sp="calendar"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div><div class="sub" style="margin-top:10px" data-ev="list">No more events today</div></div>
+     <div class="sp batw" data-sp="battery"><div class="bat-ring" data-bring></div><div class="bpct" data-bat="pct">80%</div></div>
+     <div class="sp" data-sp="clock" style="display:flex;align-items:center;justify-content:center;padding:12px"><svg class="dial" viewBox="0 0 100 100" style="width:150px;height:150px"><circle cx="50" cy="50" r="48" fill="#fff"/>${Array.from({length:60},(_,k)=>`<line x1="50" y1="4" x2="50" y2="${k%5?7:9}" stroke="#1c1c1e" stroke-width="${k%5?.5:1.2}" transform="rotate(${k*6} 50 50)"/>`).join('')}${Array.from({length:12},(_,k)=>{const a=(k+1)*Math.PI/6;return `<text x="${50+36*Math.sin(a)}" y="${50-36*Math.cos(a)+3.6}" font-size="10" font-weight="600" text-anchor="middle" fill="#1c1c1e">${k+1}</text>`}).join('')}<g class="hands"><line class="h" x1="50" y1="50" x2="50" y2="28"/><line class="m" x1="50" y1="50" x2="50" y2="14"/><line class="s" x1="50" y1="58" x2="50" y2="10"/></g><circle cx="50" cy="50" r="2.6" fill="#ff6a00"/><circle cx="50" cy="50" r="1" fill="#fff"/></svg></div>
+     <div class="sdots"></div></div>
+   <div class="widget glass batw" id="batw" style="cursor:pointer"><div class="bat-ring" data-bring></div><div class="bpct" data-bat="pct">80%</div></div>` +
+  '<span class="apps-slot" data-apps="settings,clock,calculator,files" hidden></span>';
 document.getElementById('p4').innerHTML =
   `<div class="widget wide glass" id="camw" style="grid-row:span 3;padding:0;overflow:hidden">
      <video class="cam-view" playsinline muted></video>
@@ -673,6 +716,8 @@ function faces(){ const d=new Date();
   const live={weekday:days[d.getDay()].toUpperCase(), day:d.getDate(), monthday:`${months[d.getMonth()]} ${d.getDate()}`, time:hm(d),
     countdown:(()=>{ const m=(24*60)-(d.getHours()*60+d.getMinutes()); return `${Math.floor(m/60)}h ${m%60}m left today`; })()};
   document.querySelectorAll('[data-live]').forEach(e=>{ const v=String(live[e.dataset.live]); if(e.textContent!==v) e.textContent=v; });
+  const bp = parseInt((document.querySelector('[data-bat="pct"]') || {}).textContent) || 0;
+  document.querySelectorAll('[data-bring]').forEach(r => { r.style.setProperty('--p', bp); r.style.background = ''; r.style.setProperty('--c', bp <= 20 ? '#ff453a' : '#30d158'); });
   const s=d.getSeconds(), m=d.getMinutes()+s/60, h=(d.getHours()%12+m/60)*30;
   document.querySelectorAll('svg.hands, .dial .hands').forEach(v=>{ v.querySelector('.h').setAttribute('transform',`rotate(${h} 50 50)`);
     v.querySelector('.m').setAttribute('transform',`rotate(${m*6} 50 50)`); v.querySelector('.s').setAttribute('transform',`rotate(${s*6} 50 50)`); }); }
@@ -1049,7 +1094,7 @@ function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now
 everySecond();
 
 const home = document.getElementById('home'), pages = document.getElementById('pages');
-let page = 0; const NPAGES = 5;
+let page = 0; const NPAGES = 6;
 let swT;
 function swipeUI(){ document.body.classList.add('swiping'); clearTimeout(swT); swT=setTimeout(()=>document.body.classList.remove('swiping'), 1100); }
 function setPage(p){ page=Math.max(0,Math.min(NPAGES-1,p)); pages.style.transform=`translateX(${-480*page}px)`;
@@ -1071,7 +1116,7 @@ function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.class
 const S = Object.assign({ dark:false, auto:false, glass:55, idx:0, idy:0, isc:1, cols:4, labels:true, lock:true, dev:'fwvga', haptics:true, shade:true, notif:false, loc:true,
   air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:0, sys:true },
   (()=>{ try { return JSON.parse(localStorage.getItem('liqS')||'{}'); } catch(e) { return {}; } })());
-for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, clockColor:'glass', live:true, ccOff:[], wopt:{} })) if (!(k in S)) S[k] = v;
+for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, depth:true, clockColor:'glass', live:true, ccOff:[], ccOrder:null, wopt:{} })) if (!(k in S)) S[k] = v;
 let customWall = null;
 const save = () => { try { localStorage.setItem('liqS', JSON.stringify(S)); } catch(e) {} };
 const isDark = () => S.auto ? (new Date().getHours() >= 19 || new Date().getHours() < 7) : S.dark;
@@ -1098,6 +1143,7 @@ function apply(){
   // connectivity state → control center + status icons
   const sv = document.querySelectorAll('#status .right > svg'); if (sv[0]) sv[0].style.opacity = S.cell && !S.air ? 1 : .3; if (sv[1]) sv[1].style.opacity = S.wifi ? 1 : .3;
   document.querySelectorAll('[data-t]').forEach(b => { const k = CCMAP[b.title]; if (k) b.classList.toggle('on', !!S[k]); });
+  if (window.ccSync) ccSync();
   document.querySelectorAll('[data-s]').forEach((sl,i) => { sl.firstElementChild.style.height = (i===0 ? S.bright : S.vol) + '%'; });
   document.getElementById('volfill').style.height = S.vol + '%';
   const key = [S.hidden.join(), S.loc, S.batt, S.lowp, S.cols, ROWS].join('|'); if (key !== lastHome) { lastHome = key; buildHome(); }
@@ -1246,7 +1292,7 @@ function show(id, on){ const e=document.getElementById(id);
   if(id==='lock') document.body.classList.toggle('locked', on); if(id==='spot'&&on){ search(); setTimeout(()=>q.focus(),300); } }
 function closeAll(){ closeSettings(); closeAppWin(); if (typeof closeSwitcher==='function') closeSwitcher(); ['cc','spot','lib'].forEach(i=>show(i,false)); setJiggle(false); }
 function wall(i){ S.wall = i; const bg = i === -1 && customWall ? `url(${customWall}) center/cover` : '';
-  wall_.className = i === -1 ? '' : 'w'+i; lwall.className = i === -1 ? 'lwall' : 'lwall w'+i; wall_.style.background = bg; lwall.style.background = bg; apply(); }
+  wall_.className = i === -1 ? '' : 'w'+i; lwall.className = i === -1 ? 'lwall' : 'lwall w'+i; document.getElementById('ldepth').className = i === -1 ? '' : 'd'+i; document.body.classList.toggle('customwall', i === -1); if (window.ccAccent && document.getElementById('cc')) { try { ccAccent(); } catch (e) {} } wall_.style.background = bg; lwall.style.background = bg; apply(); }
 const wall_=document.getElementById('wall');
 function lock(){ if (!S.lock) { toast('iOS Lock Screen is off in Settings'); return; } closeAll(); show('lock', true); }
 function unlock(){ const isl=document.getElementById('island');
@@ -1290,7 +1336,7 @@ phone.addEventListener('pointermove', e => {
   if (Math.hypot(dx, dy) > 10) clearTimeout(lp);
   const t = performance.now(); if (t > lastT) { vx = (x - lastX)/(t - lastT); lastX = x; lastT = t; }
   if (!drag && !moved && !overlayOpen() && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)*1.2) { drag = true; clearTimeout(lp); pages.style.transition = 'none'; document.body.classList.add('swiping'); try { phone.setPointerCapture(e.pointerId); } catch(_){} }
-  if (drag) { let off = -480*page + dx; if (off > 0) off = rubber(off); else if (off < -480) off = -480 - rubber(-480 - off); pages.style.transform = `translateX(${off}px)`; }
+  if (drag) { let off = -480*page + dx; if (off > 0) off = rubber(off); else if (off < -480*(NPAGES-1)) off = -480*(NPAGES-1) - rubber(-480*(NPAGES-1) - off); pages.style.transform = `translateX(${off}px)`; }
 });
 phone.addEventListener('pointercancel', abortSwipe);
 phone.addEventListener('lostpointercapture', () => { if (drag) abortSwipe(); });
@@ -1407,6 +1453,17 @@ body.ist3 .icon img { filter: url(#tintf); }
 #cc .cc2 .conn { border-radius: 30px; overflow: hidden; } #cc .cc2 .conn .r { display: flex; align-items: center; gap: 14px; padding: 14px 18px; font-size: 17px; cursor: pointer; } #cc .cc2 .conn .r + .r { border-top: .5px solid rgba(255,255,255,.2); } #cc .cc2 .conn .r span { margin-left: auto; opacity: .7; }
 #cc .cc2 .conn .r .d { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; } #cc .cc2 .conn .r .d.on { background: #0a84ff; } #cc .cc2 .conn .r .d svg { width: 20px; height: 20px; }
 .cbadge { position: absolute; left: -6px; top: -6px; width: 24px; height: 24px; border-radius: 50%; background: #8e8e93; color: #fff; display: none; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; line-height: 1; z-index: 5; cursor: pointer; }
+
+/* Control Center: wallpaper-accent wash (GlassEngine.accent) on the sheet and its glass tiles, new tile states, edit-mode drag */
+#cc { --accrgb: 138,92,255; overflow: hidden; }
+#cc::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(var(--accrgb), .40), rgba(var(--accrgb), .15) 50%, rgba(var(--accrgb), 0)); }
+#cc .glass:not(.tbtn):not(.pill) { background-image: linear-gradient(rgba(var(--accrgb), .19), rgba(var(--accrgb), .19)), linear-gradient(180deg, rgba(var(--tint),calc(var(--glass) * 0.40)), rgba(var(--tint),calc(var(--glass) * 0.24))); }
+#cc .glass.tbtn { background-image: linear-gradient(rgba(var(--accrgb), .19), rgba(var(--accrgb), .19)), linear-gradient(180deg, rgba(var(--tint),calc(var(--glass) * 0.40)), rgba(var(--tint),calc(var(--glass) * 0.24))); }
+.mod.c.on.y { background: #ffd60a !important; } .mod.c.on.or { background: #ff9f0a !important; } .mod.c.on.or svg { filter: none; }
+.mod.c.on.rd { background: #ff3b30 !important; } .mod.c.on.rd svg { filter: none; } .mod.c.on.or .cap { color: #1c1c1e; }
+.mod.c .cap { display: none; position: absolute; left: 0; right: 0; bottom: 11px; text-align: center; font-size: 12px; font-weight: 600; color: #fff; font-feature-settings: "tnum"; }
+.mod.c.hascap .cap { display: block; } .mod.c.hascap > svg { transform: translateY(-8px); }
+body.ccedit #cc .grid > [data-cid] { touch-action: none; cursor: grab; } body.ccedit #cc .grid > [data-s] * { pointer-events: none; }
 body.ccedit .cbadge { display: flex; } body.ccedit #cc .grid > * { animation: jig .28s infinite alternate ease-in-out; } body.ccedit #cc .tb { visibility: hidden; }
 #cced { position: absolute; left: 20px; right: 20px; top: calc(var(--sb) + 12px); display: none; justify-content: space-between; z-index: 62; } body.ccedit #cced { display: flex; } #cced .pill { padding: 9px 18px; border-radius: 20px; font-weight: 600; font-size: 15px; cursor: pointer; }
 #wedit { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); } #wedit .sheet { background: rgba(40,40,46,.72); }
@@ -1428,7 +1485,7 @@ function applyExtras(){
   const [r,g,b] = hex(S.iconTint), k = 1.25, off = -0.045, L = [.2126,.7152,.0722];
   document.getElementById('tintm').setAttribute('values', [r,g,b].map(t => `${L[0]*k*t} ${L[1]*k*t} ${L[2]*k*t} 0 ${off*t}`).join(' ') + ' 0 0 0 1 0');
   const t = document.getElementById('ltime'); if (t) {
-    t.style.fontWeight = [200,300,400,500,700][S.clockWeight]; t.style.transform = `scaleY(${S.clockTall ? 1.42 : 1})`;
+    document.body.classList.toggle('nodepth', !S.depth); t.style.fontWeight = [200,300,400,500,700][S.clockWeight]; t.style.transform = `scaleY(${S.clockTall ? 1.42 : 1})`;
     const c = S.clockColor, w = S.wall < 0 ? 0 : S.wall;
     t.style.background = c === 'glass' ? '' : c === 'wallpaper' ? `linear-gradient(180deg, ${WACC[w]}, ${WACC[w]}99)` : `linear-gradient(180deg, ${c}, ${c}cc)`;
     t.style.webkitBackgroundClip = 'text'; t.style.backgroundClip = 'text'; if (typeof fitClock === 'function') { fitClock(); layoutLock(); } }
@@ -1442,7 +1499,7 @@ function pickTint(c){ S.iconTint = c; S.iconStyle = 3; apply(); sref(); }
 sPages.clock = () => { const t = document.getElementById('ltime');
   return `<h1>Lock Screen Clock</h1><div class="cpv"><i style="background:${wallBg(S.wall<0?0:S.wall)}"></i><b id="cpvt" style="font-weight:${[200,300,400,500,700][S.clockWeight]};transform:scaleY(${S.clockTall?1.3:.95});${S.clockColor==='glass'?'color:rgba(255,255,255,.85)':S.clockColor==='wallpaper'?'color:'+WACC[S.wall<0?0:S.wall]:'color:'+S.clockColor}">${hm(new Date())}</b></div>
    <div class="grp" style="margin-top:18px">${['Thin','Light','Regular','Medium','Bold'].map((n,i)=>`<div class="row" onclick="sset('clockWeight',${i},true)">${n}${S.clockWeight===i?'<span class="ck2">✓</span>':''}</div>`).join('')}</div><div class="foot">Weight</div>
-   <div class="grp">${sw('Tall Numerals','','','clockTall')}</div>
+   <div class="grp">${sw('Tall Numerals','','','clockTall')}${sw('Depth Effect','','','depth')}</div><div class="foot">Depth Effect: on the built-in wallpapers the clock passes behind the glass ribbon.</div>
    <div class="grp"><div class="row" onclick="sset('clockColor','glass',true)">Glass${S.clockColor==='glass'?'<span class="ck2">✓</span>':''}</div><div class="row" onclick="sset('clockColor','wallpaper',true)">Wallpaper${S.clockColor==='wallpaper'?'<span class="ck2">✓</span>':''}</div>${sw2(['#ffffff','#ffd60a','#ff9f0a','#ff375f','#bf5af2','#64d2ff','#30d158'], S.clockColor, 'pickClock')}</div><div class="foot">Glass is translucent white. Wallpaper tints the clock from the dominant colour of your wallpaper.</div>`; };
 function pickClock(c){ sset('clockColor', c, true); }
 
@@ -1476,7 +1533,7 @@ document.getElementById('la').addEventListener('click', () => { laX = !laX; clea
 setInterval(renderLA, 500); ['play','pause','emptied'].forEach(ev => player.addEventListener(ev, renderLA));
 
 // ---- Control Center: ids, page 2, edit mode, long-press panels
-const CCIDS = ['conn','np','rot','silent','bright','vol','focus','flash','timer','calc','cam','mirror','qr'], CCNAMES = { conn:'Connectivity', np:'Now Playing', rot:'Rotation Lock', silent:'Silent Mode', bright:'Brightness', vol:'Volume', focus:'Focus', flash:'Flashlight', timer:'Timer', calc:'Calculator', cam:'Camera', mirror:'Screen Mirroring', qr:'QR Scanner' };
+const CCIDS = ['conn','np','rot','silent','bright','vol','focus','flash','timer','calc','cam','mirror','qr','settings','darkmode','haptics','lowpower','hotspot','screenrecord','stopwatch','alarm','magnifier'], CCNAMES = { settings:'Launcher Settings', darkmode:'Dark Mode', haptics:'Haptics', lowpower:'Low Power Mode', hotspot:'Personal Hotspot', screenrecord:'Screen Recording', stopwatch:'Stopwatch', alarm:'Alarm', magnifier:'Magnifier', conn:'Connectivity', np:'Now Playing', rot:'Rotation Lock', silent:'Silent Mode', bright:'Brightness', vol:'Volume', focus:'Focus', flash:'Flashlight', timer:'Timer', calc:'Calculator', cam:'Camera', mirror:'Screen Mirroring', qr:'QR Scanner' };
 const ccEl = document.getElementById('cc'), ccGrid = ccEl.querySelector('.grid');
 [...ccGrid.children].forEach((el, i) => { el.dataset.cid = CCIDS[i]; el.style.position = 'relative'; const b = document.createElement('div'); b.className = 'cbadge'; b.textContent = '–'; b.onclick = e => { e.stopPropagation(); ccRemove(el.dataset.cid); }; el.appendChild(b); });
 ccGrid.classList.add('cc1');
@@ -1495,16 +1552,57 @@ function ccEnter(){ document.body.classList.add('ccedit'); ccPage(0); }
 function ccExit(){ document.body.classList.remove('ccedit'); document.getElementById('cadds').classList.remove('on'); }
 function ccAddList(){ const sh = document.querySelector('#cadds .sheet'); sh.innerHTML = S.ccOff.length ? S.ccOff.map(id => `<div class="it" onclick="ccAdd('${id}')">+  ${CCNAMES[id]}</div>`).join('') : '<div class="em">Every control is already in Control Center</div>';
   document.getElementById('cadds').classList.add('on'); }
+
+// ---- Smart Stack (mirrors ui/widgets/StackWidget.kt): swipe up/down through Weather, Calendar, Batteries and Clock.
+// A spring settles on the nearest panel with resistance past the ends; dots show only while it moves; unless you swiped it in
+// the last half hour it rotates by itself to the widget that suits the time of day.
+const STK = (() => {
+  const el = document.getElementById('stkw'), keys = ['weather','calendar','battery','clock'], dotsEl = el.querySelector('.sdots');
+  const panels = keys.map(k => el.querySelector(`[data-sp="${k}"]`));
+  let shown = panels.slice(), smartOn = true, pos = 0, lastUser = 0, anim = 0, hideT, drag = null, first = true;
+  const H = () => el.clientHeight || 1;
+  const smartIndex = () => { const hr = new Date().getHours(), want = hr >= 5 && hr <= 9 ? 0 : hr >= 10 && hr <= 16 ? 1 : hr >= 17 && hr <= 21 ? 2 : 3; return Math.max(0, shown.indexOf(panels[want])); };
+  function layout(){ const h = H();
+    shown.forEach((p, i) => { const d = i - pos; p.style.transform = `translateY(${d * (h + 8)}px) scale(${1 - .06 * Math.min(1, Math.abs(d))})`; p.style.visibility = Math.abs(d) < 1.02 ? 'visible' : 'hidden'; });
+    [...dotsEl.children].forEach((d, i) => d.style.opacity = .35 + .65 * (1 - Math.min(1, Math.abs(pos - i)))); }
+  function showDots(){ el.classList.add('mv'); clearTimeout(hideT); hideT = setTimeout(() => el.classList.remove('mv'), 1400); }
+  function springTo(target, v0){ cancelAnimationFrame(anim); let x = pos, v = v0 || 0, last = performance.now(); const k = 380, c = 2 * Math.sqrt(k) * .95;
+    const step = t => { const dt = Math.min(.032, (t - last) / 1000); last = t; v += (-k * (x - target) - c * v) * dt; x += v * dt; pos = x; layout();
+      if (Math.abs(x - target) < .001 && Math.abs(v) < .01) { pos = target; layout(); return; } anim = requestAnimationFrame(step); };
+    anim = requestAnimationFrame(step); }
+  function autoRotate(){ if (!smartOn || drag || Date.now() - lastUser < 30 * 60e3) return; const t = smartIndex(); if (Math.abs(pos - t) < .01) return; showDots(); springTo(t); }
+  function apply(){
+    const on = k => { try { return (S.wopt.stk || {})[k] !== 'off'; } catch (e) { return true; } };
+    shown = panels.filter((p, i) => on(keys[i])); if (!shown.length) shown = panels.slice();
+    panels.forEach(p => p.style.display = shown.includes(p) ? '' : 'none');
+    smartOn = on('smart'); dotsEl.innerHTML = shown.map(() => '<i></i>').join('');
+    if (first || !lastUser) pos = smartIndex(); first = false; pos = Math.max(0, Math.min(shown.length - 1, pos)); layout(); }
+  el.addEventListener('pointerdown', e => { cancelAnimationFrame(anim); drag = { x: e.clientX, y: e.clientY, p: pos, on: false, id: e.pointerId, t: performance.now(), lv: 0, ly: e.clientY, lt: performance.now() }; });
+  el.addEventListener('pointermove', e => { if (!drag) return;
+    const k = phone.getBoundingClientRect().width / 480, dy = (e.clientY - drag.y) / k, dx = (e.clientX - drag.x) / k;
+    if (!drag.on) { if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.3 && !home.classList.contains('jiggle')) { drag.on = true; sx = null; clearTimeout(lp); try { el.setPointerCapture(e.pointerId); } catch (_) {} lastUser = Date.now(); showDots(); } else return; }
+    const now = performance.now(); if (now > drag.lt) { drag.lv = (e.clientY - drag.ly) / k / (now - drag.lt); drag.ly = e.clientY; drag.lt = now; }
+    const raw = drag.p - dy / H(), last = shown.length - 1, rub = d => (1 - 1 / (d * .55 / H() + 1)) * H();
+    pos = raw < 0 ? -rub(-raw * H()) / H() : raw > last ? last + rub((raw - last) * H()) / H() : raw; layout(); });
+  const end = () => { if (!drag) return; const d = drag; drag = null; if (!d.on) return; lastUser = Date.now(); showDots();
+    const v = -d.lv * 1000 / H();                                   // panels per second
+    const target = Math.max(0, Math.min(shown.length - 1, Math.round(pos + v * .18))); springTo(target, v); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+  el.addEventListener('click', e => { if (lastUser && Date.now() - lastUser < 80) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  setInterval(autoRotate, 10 * 60e3);
+  return { apply, get pos(){ return pos; }, go: i => { lastUser = Date.now(); showDots(); springTo(i); } };
+})();
 // ---- Edit Widget (mirrors the Android app): long-press a widget, or tap it while the icons wobble
 const WACCENT = { red:'#ff453a', orange:'#ff9f0a', blue:'#0a84ff', green:'#30d158', purple:'#bf5af2' };
 const WOPT = {
   wx:  { title:'Weather',  opts:[{ k:'unit', t:'Temperature', v:[['c','Celsius'],['f','Fahrenheit']] }] },
   cal: { title:'Calendar', opts:[{ k:'accent', t:'Accent', v:Object.keys(WACCENT).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }] },
-  clk: { title:'Clock',    opts:[{ k:'face', t:'Face', v:[['light','Light'],['dark','Dark']] }, { k:'seconds', t:'Seconds Hand', v:[['on','On'],['off','Off']] }] }
+  clk: { title:'Clock',    opts:[{ k:'face', t:'Face', v:[['light','Light'],['dark','Dark']] }, { k:'seconds', t:'Seconds Hand', v:[['on','On'],['off','Off']] }] },
+  stk: { title:'Smart Stack', opts:[{ k:'smart', t:'Smart Rotate', v:[['on','On'],['off','Off']] }, ...[['weather','Weather'],['calendar','Calendar'],['battery','Batteries'],['clock','Clock']].map(([k,t]) => ({ k, t, v:[['on','On'],['off','Off']] }))] }
 };
 const wget = (id, k) => { const o = WOPT[id].opts.find(o => o.k === k); return (S.wopt[id] || {})[k] || o.v[0][0]; };
 function applyWidgetOpts(){
-  renderWxTemps();
+  renderWxTemps(); STK.apply();
   document.querySelectorAll('#calw [data-live="weekday"]').forEach(e => e.style.color = WACCENT[wget('cal', 'accent')]);
   const clk = document.getElementById('clkw'); if (!clk) return;
   const dark = wget('clk', 'face') === 'dark', ink = dark ? '#fff' : '#1c1c1e';
@@ -1526,6 +1624,7 @@ function openWEdit(id, fromLongPress){
 function wClose(){ document.getElementById('wedit').classList.remove('on'); }
 function wCycle(id, k){
   const o = WOPT[id].opts.find(o => o.k === k), cur = wget(id, k), i = o.v.findIndex(x => x[0] === cur);
+  if (id === 'stk' && k !== 'smart' && cur === 'on' && !['weather','calendar','battery','clock'].some(x => x !== k && wget('stk', x) === 'on')) { toast('Keep at least one widget in the stack'); return; }
   (S.wopt[id] = S.wopt[id] || {})[k] = o.v[(i + 1) % o.v.length][0];
   save(); applyWidgetOpts(); const sh = document.querySelector('#wedit .sheet'); openWEdit(id, !!sh.dataset.lp);
 }
@@ -1545,16 +1644,111 @@ function wCycle(id, k){
   });
   applyWidgetOpts();
 })();
-function ccAdd(id){ S.ccOff = S.ccOff.filter(x => x !== id); ccApplyOff(); save(); ccAddList(); }
+function ccAdd(id){ S.ccOff = S.ccOff.filter(x => x !== id); S.ccOrder = ccOrder().filter(x => x !== id).concat(id); ccApplyOrder(); ccApplyOff(); save(); ccAddList(); }
 document.getElementById('cadds').addEventListener('click', e => { if (e.target.id === 'cadds') e.currentTarget.classList.remove('on'); });
 ccEl.querySelector('.tb .tbtn').onclick = e => { e.stopPropagation(); ccEnter(); };
 ccApplyOff();
+
+// ---- Control Center extras (mirror ControlCenterOverlay.kt): the controls the app offers in "Add a Control", the wallpaper-accent
+// wash, and drag-to-reorder in edit mode. Only "Launcher Settings" is on by default; the rest are added from the gallery.
+const CCNEW_OFF = ['darkmode','haptics','lowpower','hotspot','screenrecord','stopwatch','alarm','magnifier'];
+if (!S.ccNew) { S.ccNew = 1; S.ccOff = [...new Set([...(S.ccOff || []), ...CCNEW_OFF])]; save(); }
+const SW = { run: false, base: 0, t0: 0 };
+const swElapsed = () => SW.base + (SW.run ? Date.now() - SW.t0 : 0);
+const swFmt = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0'); };
+let rec = null;
+function nextAlarmText(){ if (!S.alarm) return ''; const a = new Date(S.alarm.at), d = new Date(); return (a.toDateString() === d.toDateString() ? '' : days[a.getDay()].slice(0, 3) + ' ') + hm(a); }
+function ccSync(){ try {
+  const q = id => ccGrid.querySelector(`[data-ct="${id}"]`), on = (id, v) => q(id).classList.toggle('on', !!v);
+  on('darkmode', isDark()); on('haptics', S.haptics); on('lowpower', S.lowp); on('hotspot', S.hotspot); on('screenrecord', rec); on('stopwatch', SW.run); on('alarm', S.alarm);
+  const cap = (id, t) => { const el = q(id); el.querySelector('.cap').textContent = t || ''; el.classList.toggle('hascap', !!t); };
+  cap('stopwatch', SW.run || SW.base ? swFmt(swElapsed()) : ''); cap('alarm', nextAlarmText());
+} catch (e) {} }
+async function recToggle(){
+  if (rec) { rec.stop(); return; }
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }), mr = new MediaRecorder(st), chunks = [];
+    mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+    mr.onstop = () => { st.getTracks().forEach(t => t.stop()); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); a.download = 'screen-recording-' + Date.now() + '.webm'; a.click(); rec = null; ccSync(); toast('Screen recording saved'); };
+    st.getVideoTracks()[0].onended = () => { if (mr.state !== 'inactive') mr.stop(); };
+    mr.start(); rec = mr; ccSync(); show('cc', false); toast('Recording the screen…');
+  } catch (e) { toast('Screen recording was not allowed'); }
+}
+window._ah = 7; window._am = 0;
+function alarmPanel(){ const p2 = n => String(n).padStart(2, '0');
+  return `<h3>Alarm</h3><div class="tpick"><b onclick="_ah=(_ah+23)%24;ccPanel('alarm')">–</b><span>${p2(_ah)}<small style="font-size:20px"> h</small></span><b onclick="_ah=(_ah+1)%24;ccPanel('alarm')">+</b></div>
+    <div class="tpick" style="margin-top:6px"><b onclick="_am=(_am+55)%60;ccPanel('alarm')">–</b><span>${p2(_am)}<small style="font-size:20px"> min</small></span><b onclick="_am=(_am+5)%60;ccPanel('alarm')">+</b></div>
+    <div class="go" onclick="setAlarm()">${S.alarm ? 'Update Alarm' : 'Set Alarm'}</div>${S.alarm ? '<div class="go" style="background:rgba(255,255,255,.2);margin-top:8px" onclick="clearAlarm()">Clear Alarm</div>' : ''}`; }
+function setAlarm(){ const d = new Date(); d.setHours(_ah, _am, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); S.alarm = { at: d.getTime() }; save(); ccSync(); ccpClose(); toast('Alarm set for ' + nextAlarmText()); }
+function clearAlarm(){ S.alarm = null; save(); ccSync(); ccpClose(); }
+setInterval(() => { if (S.alarm && Date.now() >= S.alarm.at) { S.alarm = null; save(); beep(); setTimeout(beep, 400); setTimeout(beep, 800); toast('⏰ Alarm'); }
+  ccSync(); }, 1000);
+(() => {
+  const act = {
+    settings: el => { show('cc', false); openSettings(el); },
+    darkmode: () => { S.auto = false; sset('dark', !isDark(), true); },
+    haptics: () => sset('haptics', !S.haptics, true),
+    lowpower: () => sset('lowp', !S.lowp, true),
+    hotspot: () => sset('hotspot', !S.hotspot, true),
+    screenrecord: () => recToggle(),
+    stopwatch: () => { if (SW.run) { SW.base += Date.now() - SW.t0; SW.run = false; } else { SW.t0 = Date.now(); SW.run = true; } },
+    alarm: () => { const t = S.alarm && new Date(S.alarm.at); if (t) { _ah = t.getHours(); _am = t.getMinutes(); } ccPanel('alarm'); },
+    magnifier: el => el.classList.toggle('on')
+  };
+  let swallow = false;
+  ccGrid.querySelectorAll('[data-ct]').forEach(el => {
+    const id = el.dataset.ct; let lp;
+    el.addEventListener('pointerdown', () => { if (id === 'stopwatch' && !document.body.classList.contains('ccedit')) lp = setTimeout(() => { swallow = true; SW.run = false; SW.base = 0; buzz(); ccSync(); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => el.addEventListener(n, () => clearTimeout(lp)));
+    el.addEventListener('click', e => { e.stopPropagation(); if (swallow) { swallow = false; return; } if (document.body.classList.contains('ccedit')) return; buzz(); act[id](el); ccSync(); });
+  });
+  ccSync();
+})();
+// wallpaper accent (hue of the wallpaper at S 0.72 / V 0.92, like GlassEngine.accent)
+function ccAccent(){ const hue = [262, 197, 335][S.wall] , c = (n, k = (n + hue / 60) % 6) => .92 - .92 * .72 * Math.max(0, Math.min(k, 4 - k, 1));
+  const rgb = hue == null ? [10, 132, 255] : [c(5), c(3), c(1)].map(v => Math.round(v * 255)); ccEl.style.setProperty('--accrgb', rgb.join(',')); }
+ccAccent();
+// drag to reorder (edit mode)
+const ccOrder = () => { const o = (S.ccOrder || []).filter(x => CCIDS.includes(x)); CCIDS.forEach(x => { if (!o.includes(x)) o.push(x); }); return o; };
+function ccApplyOrder(){ ccOrder().forEach((id, i) => { const el = ccGrid.querySelector(`[data-cid="${id}"]`); if (el) el.style.order = i; }); }
+ccApplyOrder();
+(() => {
+  let d = null, justDragged = 0;
+  const k = () => phone.getBoundingClientRect().width / 480, vis = () => [...ccGrid.children].filter(el => el.style.display !== 'none' && el.dataset.cid);
+  ccEl.addEventListener('pointerdown', e => {
+    if (!document.body.classList.contains('ccedit')) return;
+    const el = e.target.closest('#cc .grid > [data-cid]'); if (!el || e.target.closest('.cbadge')) return;
+    e.stopPropagation();                                              // sliders and tiles must not react while editing
+    const sc = el.style.scale; el.style.scale = ''; const r = el.getBoundingClientRect(); el.style.scale = sc;
+    d = { el, id: el.dataset.cid, gx: e.clientX - r.left, gy: e.clientY - r.top, x: e.clientX, y: e.clientY, on: false };
+  }, true);
+  ccEl.addEventListener('pointermove', e => {
+    if (!d) return;
+    if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 * k()) return; d.on = true; buzz(); d.el.style.animation = 'none'; d.el.style.zIndex = 5; d.el.style.transition = 'scale .12s'; d.el.style.scale = 1.06; try { ccEl.setPointerCapture(e.pointerId); } catch (_) {} }
+    const hit = vis().find(t => { if (t === d.el) return false; const r = t.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+    if (hit) { const list = ccOrder(), from = list.indexOf(d.id), to = list.indexOf(hit.dataset.cid);
+      if (from !== to) {
+        const before = new Map(vis().map(t => [t, t.getBoundingClientRect()]));
+        list.splice(from, 1); list.splice(to, 0, d.id); S.ccOrder = list; d.el.style.translate = ''; ccApplyOrder();
+        vis().forEach(t => { if (t === d.el) return; const a = before.get(t), b = t.getBoundingClientRect();
+          if (a.left !== b.left || a.top !== b.top) { t.style.transition = 'none'; t.style.translate = `${(a.left - b.left) / k()}px ${(a.top - b.top) / k()}px`; void t.offsetWidth; t.style.transition = 'translate .22s cubic-bezier(.2,.9,.3,1)'; t.style.translate = ''; } });
+      } }
+    const sc = d.el.style.scale; d.el.style.translate = ''; d.el.style.scale = ''; const r = d.el.getBoundingClientRect(); d.el.style.scale = sc;
+    d.el.style.translate = `${(e.clientX - d.gx - r.left) / k()}px ${(e.clientY - d.gy - r.top) / k()}px`;
+  });
+  const end = () => { if (!d) return; const x = d; d = null; if (!x.on) return; justDragged = Date.now(); save();
+    x.el.style.transition = 'translate .2s cubic-bezier(.2,.9,.3,1), scale .2s'; x.el.style.translate = ''; x.el.style.scale = '';
+    setTimeout(() => { x.el.style.transition = ''; x.el.style.zIndex = ''; x.el.style.animation = ''; }, 220); };
+  ccEl.addEventListener('pointerup', end); ccEl.addEventListener('pointercancel', end);
+  ccEl.addEventListener('click', e => { if (Date.now() - justDragged < 150) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 // long-press → morph panel
 function ccpClose(){ document.getElementById('ccp').classList.remove('on'); }
 function ccPanel(id){ const box = document.querySelector('#ccp .ccpbox'); let h = '';
   if (id === 'conn') h = `<h3>Connectivity</h3>${CONN.map(([k,n]) => `<div class="r" onclick="sset('${k}',!S[k]);ccPanel('conn')"><div class="ico" style="background:${S[k]?(k==='air'?'#ff9f0a':'#0a84ff'):'rgba(255,255,255,.2)'};width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center">${IC[k==='air'?'plane':k]||IC.cell}</div>${n}<span>${S[k]?'On':'Off'}</span></div>`).join('')}`;
   else if (id === 'np') h = `<h3 data-mu="title">Not Playing</h3><div class="mu-bar" style="margin:10px 0"><i data-mu="bar"></i></div><div style="display:flex;justify-content:space-around;font-size:36px"><span data-mu-act="prev" style="cursor:pointer">⏮</span><span data-mu-act="play" data-mu="btn" style="cursor:pointer">▶</span><span data-mu-act="next" style="cursor:pointer">⏭</span></div>`;
   else if (id === 'timer') { window._tmin = window._tmin || 5; h = `<h3>Timer</h3><div class="tpick"><b onclick="_tmin=Math.max(1,_tmin-1);ccPanel('timer')">–</b><span>${_tmin}<small style="font-size:20px"> min</small></span><b onclick="_tmin=Math.min(99,_tmin+1);ccPanel('timer')">+</b></div><div class="go" onclick="startTimer(_tmin);ccpClose();show('cc',false)">Start</div>`; }
+  if (id === 'alarm') h = alarmPanel();
   box.innerHTML = h; box.querySelectorAll('[data-mu-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); musicAct(b.dataset.muAct); })); renderMusic(); document.getElementById('ccp').classList.add('on'); }
 let ccLP, ccLPd = false;
 ccEl.addEventListener('pointerdown', e => { ccLPd = false; if (document.body.classList.contains('ccedit')) return;
