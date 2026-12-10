@@ -391,9 +391,15 @@ class IosSettingsActivity : Activity() {
             row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { push("Wi-Fi", buildWifi()) })
             row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { push("Bluetooth", buildBluetooth()) })
             row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { push("Mobile Data", buildMobile()) })
-            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
-            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
+            row("Personal Hotspot", Glyphs.G.HOTSPOT, 0xFF34C759.toInt(), onClick = { open(Intent("android.settings.TETHER_SETTINGS")) })
+            row("VPN", Glyphs.G.VPN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_VPN_SETTINGS)) })
+            row("NFC", Glyphs.G.NFC, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_NFC_SETTINGS)) })
+            row("Display & Brightness", Glyphs.G.DISPLAY, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
+            row("Sounds & Haptics", Glyphs.G.HAPTICS, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
             row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
+            row("Accessibility", Glyphs.G.ACCESSIBILITY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            row("Privacy & Security", Glyphs.G.PRIVACY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_PRIVACY_SETTINGS)) })
+            row("Storage", Glyphs.G.STORAGE, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
             row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
             row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
@@ -662,7 +668,7 @@ class IosSettingsActivity : Activity() {
         section(footer = "Shows the real battery. Low Power Mode is controlled by Android.") {
             row("Battery Level", value = "${sm.batteryLevel}%", chevron = false)
             row("Charging", value = if (sm.charging) "Yes" else "No", chevron = false)
-            row("Low Power Mode", value = if (sm.powerSave) "On" else "Off", chevron = false)
+            row("Low Power Mode", Glyphs.G.LOW_POWER, 0xFFFFCC00.toInt(), value = if (sm.powerSave) "On" else "Off", chevron = false)
             row("Battery Usage", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
         }
     }
