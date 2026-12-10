@@ -95,7 +95,7 @@
   #home { position: absolute; inset: var(--sb) 0 0 0; transition: transform var(--d-smooth) var(--e-smooth), filter .3s, opacity .3s; }
   body.apped #home { transform: scale(.9); opacity: 0; }
   #pages { display: flex; width: 2880px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
-  .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  .page { width: 480px; padding: 38px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 0; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
   .icon { width: 82px; height: 82px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
@@ -207,6 +207,12 @@
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
   .widget.wide { grid-column: span 4; }
+  /* iOS widget geometry: the widget's edges line up with the icons' edges (6px in from the cell), a 2x2 is a square, and its
+     name sits underneath, so a widget still fills exactly two icon rows */
+  .wwrap { grid-column: span 2; grid-row: span 2; margin: 0 6px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .wwrap.wide { grid-column: span 4; }
+  .wwrap > .widget { margin: 0 !important; flex: none; width: 100%; height: var(--wh, 195px); }
+  .wcap { text-align: center; font-size: 13px; letter-spacing: -.003em; margin-top: 7px; text-shadow: 0 1px 2px rgba(0,0,0,.35); opacity: .92; white-space: nowrap; }
 
   /* Smart Stack (mirrors ui/widgets/StackWidget.kt): panels slide vertically, dots only show while it moves */
   .stk { padding: 0; overflow: hidden; touch-action: pan-x; }
@@ -305,7 +311,7 @@
   #lnotifs:not(.open) .n + .n > * { opacity: 0; } #lnotifs .n > * { transition: opacity .25s; }
   #lnotifs { top: 478px; left: 25px; display: none; } #lnotifs.on { display: block; } #lnotifs .nic .icon { width: 40px; height: 40px; flex: none; } #lnotifs b { display: block; font-size: 15px; } #lnotifs small { opacity: .7; }
   body.nolabels .label { display: none; }
-  .page { overflow: hidden; height: var(--ph); } body.cols3 .widget { grid-column: span 3 !important; } body.cols3 .widget.wide { grid-column: span 3 !important; } body.cols3 .widget { grid-row: span 1 !important; overflow: hidden; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
+  .page { overflow: hidden; height: var(--ph); } body.cols3 .wwrap, body.cols3 .wwrap.wide { grid-column: span 3 !important; grid-row: span 1 !important; } body.cols3 .wwrap > .widget { height: calc(100% - 8px) !important; overflow: hidden; } body.cols3 .wcap { display: none; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
   #pages { --cols: 4; --isz: 82px; } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
   #island:not(.scan) { transform: scale(var(--isc, 1)); transform-origin: 50% 0; }
   /* App Switcher: cards sized from the window aspect ratio, header (icon + name) above a thumbnail */
@@ -612,7 +618,7 @@ document.getElementById('p1').innerHTML =
      <div><div class="wt">Battery</div><div class="big" style="font-size:38px" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
      <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px" data-ev="next">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
   `<div class="widget glass" id="clkw" data-wedit="clk" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px">
-     <svg class="dial" viewBox="0 0 100 100" style="width:150px;height:150px">
+     <svg class="dial" viewBox="0 0 100 100" style="width:134px;height:134px">
        <circle cx="50" cy="50" r="48" fill="#fff"/>
        ${Array.from({length:60},(_,k)=>`<line x1="50" y1="4" x2="50" y2="${k%5?7:9}" stroke="#1c1c1e" stroke-width="${k%5?.5:1.2}" transform="rotate(${k*6} 50 50)"/>`).join('')}
        ${Array.from({length:12},(_,k)=>{const a=(k+1)*Math.PI/6;return `<text x="${50+36*Math.sin(a)}" y="${50-36*Math.cos(a)+3.6}" font-size="10" font-weight="600" text-anchor="middle" fill="#1c1c1e">${k+1}</text>`}).join('')}
@@ -672,6 +678,19 @@ document.getElementById('p4').innerHTML =
      </div></div>` +
   '<span class="apps-slot" data-apps="camera,photos" hidden></span>';
 
+
+// Wrap every home widget in a grid cell that also holds its name (like iOS) and size it from the row height.
+const WCAP = { wx:'Weather', calw:'Calendar', dash:'Dashboard', clkw:'Clock', phw:'Photos', mapw:'Maps', notew:'Notes', remw:'Reminders', msgw:'Messages', camw:'Camera', stkw:'Smart Stack', batw:'Batteries' };
+document.querySelectorAll('.page > .widget').forEach(w => {
+  const wr = document.createElement('div'), m = /grid-row:\s*span\s*(\d)/.exec(w.getAttribute('style') || '');
+  wr.className = 'wwrap' + (w.classList.contains('wide') ? ' wide' : ''); wr.dataset.rows = m ? m[1] : 2; wr.style.gridRow = 'span ' + wr.dataset.rows;
+  w.before(wr); wr.appendChild(w);
+  if (+wr.dataset.rows > 1) { const c = document.createElement('div'); c.className = 'wcap'; c.textContent = WCAP[w.id] || ''; wr.appendChild(c); }
+});
+function sizeWidgets(){
+  document.querySelectorAll('.wwrap').forEach(wr => { const n = +wr.dataset.rows, w = wr.firstElementChild;
+    w.style.setProperty('--wh', (n === 1 ? ROWH - 6 : n === 2 ? Math.min(195, 2 * ROWH - 30) : n * ROWH - 30) + 'px'); });
+}
 const ALL = Object.keys(G);
 const vis = k => !S.hidden.includes(k);
 function buildCats(){ const c=document.getElementById('cats'); c.className='cats';
@@ -1160,7 +1179,7 @@ function apply(){
   document.body.classList.toggle('dark', isDark());
   const pg = document.getElementById('pages'); pg.style.setProperty('--cols', S.cols); pg.style.setProperty('--isz', S.cols===3 ? '100px' : '82px');
   phone.style.setProperty('--ph', geom()+'px');
-  document.querySelectorAll('.page').forEach(p=>p.style.gridAutoRows = ROWH+'px');
+  document.querySelectorAll('.page').forEach(p=>p.style.gridAutoRows = ROWH+'px'); sizeWidgets();
   document.body.classList.toggle('nolabels', !S.labels); document.body.classList.toggle('cols3', S.cols === 3);
   document.getElementById('dimmer').style.opacity = (1 - S.bright/100) * 0.7;
   document.getElementById('lnotifs').classList.toggle('on', S.notif); if (window.applyExtras) applyExtras();
@@ -1394,7 +1413,7 @@ phone.addEventListener('pointerup', e => {
 });
 
 // device profile + on-screen scale
-function geom(){ const ph = DEV.H - DEV.sb - 186, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 14)/rh))); ROWH = (ph - 14)/ROWS; return ph; }
+function geom(){ const ph = DEV.H - DEV.sb - 186, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 38)/rh))); ROWH = (ph - 38)/ROWS; return ph; }
 function fit(){ const availW = innerWidth > 1000 ? innerWidth - 540 : innerWidth - 24;
   phone.style.setProperty('--sc', Math.max(.25, Math.min(1.25, availW/504, (innerHeight - 36)/(DEV.H + 24)))); }
 function applyDevice(id){ DEV = DEVS[id] || DEVS.fwvga; S.dev = DEVS[id] ? id : 'fwvga'; const s = phone.style;
