@@ -16,6 +16,7 @@ class WidgetHostView(context: Context, val item: WidgetItem, val content: View) 
     interface Callback {
         fun onWidgetLongPress(host: WidgetHostView)
         fun onWidgetRemove(host: WidgetHostView)
+        fun onWidgetEdit(host: WidgetHostView)
         fun isJiggling(): Boolean
     }
 
@@ -23,6 +24,7 @@ class WidgetHostView(context: Context, val item: WidgetItem, val content: View) 
     var jiggle = false
         set(v) { if (field != v) { field = v; if (!v) rotation = 0f; invalidate() } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var downX = 0f; private var downY = 0f
 
     init {
         clipChildren = false
@@ -51,10 +53,11 @@ class WidgetHostView(context: Context, val item: WidgetItem, val content: View) 
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!jiggle) return false
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
+        if (e.actionMasked == MotionEvent.ACTION_UP && hypot(e.x - downX, e.y - downY) < android.view.ViewConfiguration.get(context).scaledTouchSlop) {
             if (hypot(e.x - badgeR() * 0.6f, e.y - badgeR() * 0.6f) < badgeR() * 2.2f) {
                 Haptics.tick(this); callback?.onWidgetRemove(this)
-            }
+            } else callback?.onWidgetEdit(this)   // tap a wobbling widget to edit it
         }
         return true
     }

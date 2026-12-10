@@ -19,6 +19,7 @@ import com.liquidos.launcher.core.WidgetType
 import com.liquidos.launcher.overlay.ActionSheetOverlay
 import com.liquidos.launcher.overlay.FolderOverlay
 import com.liquidos.launcher.overlay.OverlayHost
+import com.liquidos.launcher.ui.widgets.WidgetConfig
 import com.liquidos.launcher.ui.widgets.WidgetHostView
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -114,7 +115,30 @@ class HomeScreenController(
     }
 
     // ================================================================ widgets
-    override fun onWidgetLongPress(host: WidgetHostView) { if (!jiggling) enterJiggle() }
+    override fun onWidgetLongPress(host: WidgetHostView) {
+        if (jiggling) return
+        // iOS: long-press a widget for its menu
+        val t = host.item.type
+        sheet().show(t.title, listOfNotNull(
+            if (WidgetConfig.schema(t).isNotEmpty()) ActionSheetOverlay.Action("Edit Widget") { showWidgetEdit(host.item) } else null,
+            ActionSheetOverlay.Action("Edit Home Screen") { enterJiggle() },
+            ActionSheetOverlay.Action("Remove Widget", true) { removeItem(host.item) }
+        ))
+    }
+    override fun onWidgetEdit(host: WidgetHostView) = showWidgetEdit(host.item)
+
+    /** Each row shows an option and its current value; tapping it steps to the next value and re-opens the sheet. */
+    fun showWidgetEdit(item: WidgetItem) {
+        val schema = WidgetConfig.schema(item.type)
+        if (schema.isEmpty()) return
+        sheet().show("Edit “${item.type.title}”", schema.map { o ->
+            ActionSheetOverlay.Action("${o.title}: ${o.label(item.options[o.key])}") {
+                WidgetConfig.cycle(item, o)
+                AppRepository.commit()
+                showWidgetEdit(item)
+            }
+        })
+    }
     override fun onWidgetRemove(host: WidgetHostView) {
         sheet().show("Remove “${host.item.type.title}” widget?", listOf(
             ActionSheetOverlay.Action("Remove Widget", true) { removeItem(host.item) }

@@ -71,12 +71,12 @@ object CalendarRepository {
 
 object WidgetFactory {
     fun create(ctx: Context, item: WidgetItem, actions: WidgetActions): android.view.View = when (item.type) {
-        WidgetType.CLOCK -> ClockWidget(ctx).also { it.actions = actions }
-        WidgetType.WEATHER -> WeatherWidget(ctx).also { it.actions = actions }
+        WidgetType.CLOCK -> ClockWidget(ctx).also { it.actions = actions; it.options = item.options }
+        WidgetType.WEATHER -> WeatherWidget(ctx).also { it.actions = actions; it.options = item.options }
         WidgetType.BATTERY -> BatteryWidget(ctx).also { it.actions = actions }
-        WidgetType.CALENDAR -> CalendarWidget(ctx).also { it.actions = actions }
+        WidgetType.CALENDAR -> CalendarWidget(ctx).also { it.actions = actions; it.options = item.options }
         WidgetType.DASHBOARD -> DashboardWidget(ctx).also { it.actions = actions }
-        WidgetType.STACK -> StackWidget(ctx).also { it.actions = actions }
+        WidgetType.STACK -> StackWidget(ctx).also { it.actions = actions; it.options = item.options }
     }
 }
 
@@ -92,6 +92,9 @@ interface WidgetActions {
 /** Base: a LiquidGlassView with live data subscriptions while attached. */
 abstract class BaseWidget(ctx: Context) : LiquidGlassView(ctx), SystemStateMonitor.Listener {
     var actions: WidgetActions? = null
+    /** "Edit Widget" choices; widgets read what they support (see [WidgetConfig]). */
+    var options: Map<String, String> = emptyMap()
+        set(v) { field = v; invalidate() }
     protected val tp = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = Color.WHITE; fontFeatureSettings = "tnum" }
     protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val rect = RectF()
@@ -215,8 +218,10 @@ class ClockWidget(ctx: Context) : BaseWidget(ctx) {
         val r = min(width, height) * 0.42f
         // face
         p.style = Paint.Style.FILL; p.shader = null
-        p.color = 0xF2FFFFFF.toInt(); c.drawCircle(cx, cy, r, p)
-        p.color = 0xFF1C1C1E.toInt()
+        val dark = options["face"] == "dark"
+        val ink = if (dark) 0xFFFFFFFF.toInt() else 0xFF1C1C1E.toInt()
+        p.color = if (dark) 0xF21C1C1E.toInt() else 0xF2FFFFFF.toInt(); c.drawCircle(cx, cy, r, p)
+        p.color = ink
         for (i in 0 until 60) {
             val a = Math.toRadians(i * 6.0)
             val major = i % 5 == 0
@@ -227,16 +232,16 @@ class ClockWidget(ctx: Context) : BaseWidget(ctx) {
         for (n in listOf(12, 3, 6, 9)) {
             val a = Math.toRadians(n * 30.0)
             val rr = r * 0.66f
-            tp.textSize = r * 0.24f; tp.typeface = Fonts.medium; tp.color = 0xFF1C1C1E.toInt(); tp.textAlign = Paint.Align.CENTER
+            tp.textSize = r * 0.24f; tp.typeface = Fonts.medium; tp.color = ink; tp.textAlign = Paint.Align.CENTER
             val fm = tp.fontMetrics
             c.drawText(n.toString(), cx + (rr * sin(a)).toFloat(), cy - (rr * cos(a)).toFloat() - (fm.ascent + fm.descent) / 2, tp)
         }
         cal.timeInMillis = System.currentTimeMillis()
         val sec = cal.get(Calendar.SECOND); val min = cal.get(Calendar.MINUTE); val hr = cal.get(Calendar.HOUR)
         p.strokeCap = Paint.Cap.ROUND
-        hand(c, cx, cy, (hr + min / 60f) * 30f, r * 0.5f, r * 0.07f, 0xFF1C1C1E.toInt())
-        hand(c, cx, cy, (min + sec / 60f) * 6f, r * 0.78f, r * 0.05f, 0xFF1C1C1E.toInt())
-        hand(c, cx, cy, sec * 6f, r * 0.86f, r * 0.02f, 0xFFFF9500.toInt(), tail = r * 0.18f)
+        hand(c, cx, cy, (hr + min / 60f) * 30f, r * 0.5f, r * 0.07f, ink)
+        hand(c, cx, cy, (min + sec / 60f) * 6f, r * 0.78f, r * 0.05f, ink)
+        if (options["seconds"] != "off") hand(c, cx, cy, sec * 6f, r * 0.86f, r * 0.02f, 0xFFFF9500.toInt(), tail = r * 0.18f)
         p.color = 0xFFFF9500.toInt(); c.drawCircle(cx, cy, r * 0.05f, p)
         p.color = Color.WHITE; c.drawCircle(cx, cy, r * 0.02f, p)
     }
@@ -267,10 +272,12 @@ class WeatherWidget(ctx: Context) : BaseWidget(ctx) {
         }
         text(c, wx.city, pad, pad + h * 0.1f, h * 0.1f, Fonts.medium, maxW = w - pad * 2 - h * 0.12f)
         Glyphs.draw(c, Glyphs.G.LOCATION, pad + tp.measureText(wx.city) + h * 0.07f, pad + h * 0.065f, h * 0.085f, Color.WHITE)
-        text(c, "${wx.temp}°", pad - w * 0.01f, pad + h * 0.42f, h * 0.3f, Fonts.light)
+        val f = options["unit"] == "f"
+        fun t(v: Int) = if (f) Math.round(v * 9f / 5f + 32f) else v
+        text(c, "${t(wx.temp)}°", pad - w * 0.01f, pad + h * 0.42f, h * 0.3f, Fonts.light)
         weatherGlyph(c, WeatherRepository.glyph(wx.code), pad + h * 0.08f, h * 0.68f, h * 0.17f)
         text(c, wx.condition, pad, h * 0.85f - h * 0.0f, h * 0.085f, Fonts.medium, maxW = w - pad * 2)
-        text(c, "H:${wx.high}° L:${wx.low}°", pad, h - pad * 0.7f, h * 0.085f, Fonts.medium, 0xE6FFFFFF.toInt())
+        text(c, "H:${t(wx.high)}° L:${t(wx.low)}°", pad, h - pad * 0.7f, h * 0.085f, Fonts.medium, 0xE6FFFFFF.toInt())
     }
 }
 
@@ -294,7 +301,8 @@ class CalendarWidget(ctx: Context) : BaseWidget(ctx) {
         val w = width.toFloat(); val h = height.toFloat(); val pad = w * 0.1f
         cal.timeInMillis = System.currentTimeMillis()
         val day = DateFormat.format("EEEE", cal).toString().uppercase(Locale.getDefault())
-        text(c, day, pad, pad + h * 0.08f, h * 0.085f, Fonts.bold, 0xFFFF453A.toInt(), maxW = w - pad * 2)
+        val accent = WidgetConfig.accentColor(options["accent"])
+        text(c, day, pad, pad + h * 0.08f, h * 0.085f, Fonts.bold, accent, maxW = w - pad * 2)
         text(c, cal.get(Calendar.DAY_OF_MONTH).toString(), pad - w * 0.01f, pad + h * 0.4f, h * 0.33f, Fonts.light)
         val ev = CalendarRepository.next
         val (t1, t2) = when {
@@ -302,7 +310,7 @@ class CalendarWidget(ctx: Context) : BaseWidget(ctx) {
             ev == null -> "No more events" to "today"
             else -> ev.title to (if (ev.allDay) "All-day" else DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm a", ev.begin).toString())
         }
-        p.color = 0xFFFF453A.toInt()
+        p.color = accent
         rect.set(pad, h * 0.66f, pad + w * 0.022f, h * 0.88f); c.drawRoundRect(rect, w * 0.011f, w * 0.011f, p)
         text(c, t1, pad + w * 0.06f, h * 0.74f, h * 0.085f, Fonts.medium, maxW = w - pad * 2 - w * 0.06f)
         text(c, t2, pad + w * 0.06f, h * 0.86f, h * 0.075f, Fonts.regular, 0xB3FFFFFF.toInt(), maxW = w - pad * 2 - w * 0.06f)

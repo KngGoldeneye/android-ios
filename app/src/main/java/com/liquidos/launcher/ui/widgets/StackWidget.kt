@@ -29,6 +29,20 @@ class StackWidget(context: Context) : FrameLayout(context) {
     var actions: WidgetActions? = null
         set(v) { field = v; widgets.forEach { it.actions = v } }
 
+    private val keys = listOf("weather", "calendar", "battery", "clock")
+    private var shown: List<BaseWidget> = widgets
+    private var smartOn = true
+    /** "Edit Widget" choices: which widgets are in the stack and whether it rotates by itself. */
+    var options: Map<String, String> = emptyMap()
+        set(v) {
+            field = v
+            shown = widgets.filterIndexed { i, _ -> v[keys[i]] != "off" }.ifEmpty { widgets }
+            smartOn = v["smart"] != "off"
+            widgets.forEach { if (it !in shown) it.visibility = GONE }
+            pos = pos.coerceIn(0f, (shown.size - 1).toFloat())
+            layoutStack()
+        }
+
     private var pos = 0f
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f; private var downY = 0f; private var startPos = 0f
@@ -66,11 +80,12 @@ class StackWidget(context: Context) : FrameLayout(context) {
     /** Index of the widget that suits the current hour: 0 Weather, 1 Calendar, 2 Batteries, 3 Clock. */
     private fun smartIndex(): Int {
         val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        return when (hr) { in 5..9 -> 0; in 10..16 -> 1; in 17..21 -> 2; else -> 3 }
+        val want = when (hr) { in 5..9 -> 0; in 10..16 -> 1; in 17..21 -> 2; else -> 3 }
+        return shown.indexOf(widgets[want]).coerceAtLeast(0)
     }
 
     private fun autoRotate() {
-        if (dragging || System.currentTimeMillis() - lastUser < 30 * 60_000L) return
+        if (!smartOn || dragging || System.currentTimeMillis() - lastUser < 30 * 60_000L) return
         val t = smartIndex()
         if (abs(pos - t) < 0.01f) return
         showDots()
@@ -90,7 +105,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
 
     private fun layoutStack() {
         val h = height.toFloat()
-        for ((i, w) in widgets.withIndex()) {
+        for ((i, w) in shown.withIndex()) {
             val d = i - pos
             w.translationY = d * (h + 8f)
             w.visibility = if (abs(d) < 1.02f) VISIBLE else INVISIBLE
@@ -104,8 +119,8 @@ class StackWidget(context: Context) : FrameLayout(context) {
         super.dispatchDraw(c)
         val r = width * 0.011f; val gap = r * 3.4f
         val x = width - r * 3f
-        val y0 = height / 2f - gap * (widgets.size - 1) / 2f
-        for (i in widgets.indices) {
+        val y0 = height / 2f - gap * (shown.size - 1) / 2f
+        for (i in shown.indices) {
             dot.color = 0xFFFFFFFF.toInt(); dot.alpha = ((90 + 165 * (1f - minOf(1f, abs(pos - i)))) * dotA).toInt()
             c.drawCircle(x, y0 + i * gap, r, dot)
         }
@@ -129,7 +144,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> if (dragging) {
                 val raw = startPos + (downY - e.y) / maxOf(1, height)
-                val last = (widgets.size - 1).toFloat()
+                val last = (shown.size - 1).toFloat()
                 pos = when { raw < 0f -> -Springs.rubber(-raw * height, height.toFloat()) / height
                     raw > last -> last + Springs.rubber((raw - last) * height, height.toFloat()) / height
                     else -> raw }
@@ -139,7 +154,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
                 dragging = false; lastUser = System.currentTimeMillis(); showDots()
                 vt?.computeCurrentVelocity(1000)
                 val v = -(vt?.yVelocity ?: 0f) / maxOf(1, height)       // pages per second
-                val target = (pos + v * 0.18f).roundToInt().coerceIn(0, widgets.size - 1)
+                val target = (pos + v * 0.18f).roundToInt().coerceIn(0, shown.size - 1)
                 spring.setStartVelocity(v)
                 spring.animateToFinalPosition(target.toFloat())
             }
