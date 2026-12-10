@@ -169,15 +169,11 @@ abstract class BaseWidget(ctx: Context) : LiquidGlassView(ctx), SystemStateMonit
             rect.set(cx - s * 0.36f, y, cx + s * 0.42f, y + s * 0.17f)
             c.drawRoundRect(rect, s * 0.08f, s * 0.08f, p)
         }
-        if (kind == 3 || kind == 5) {
-            p.color = 0xFF64D2FF.toInt(); p.strokeWidth = s * 0.06f; p.strokeCap = Paint.Cap.ROUND
-            for (i in 0..2) { val x = cx - s * 0.18f + i * s * 0.18f; c.drawLine(x, cy + s * 0.36f, x - s * 0.06f, cy + s * 0.5f, p) }
-        }
-        if (kind == 4) { p.color = Color.WHITE; for (i in 0..2) c.drawCircle(cx - s * 0.18f + i * s * 0.18f, cy + s * 0.45f, s * 0.04f, p) }
-        if (kind == 5) {
-            p.color = 0xFFFFD60A.toInt()
-            val path = Path().apply { moveTo(cx, cy + s * 0.25f); lineTo(cx - s * 0.1f, cy + s * 0.45f); lineTo(cx + s * 0.02f, cy + s * 0.45f); lineTo(cx - s * 0.06f, cy + s * 0.62f); lineTo(cx + s * 0.12f, cy + s * 0.38f); lineTo(cx + 0f, cy + s * 0.38f); close() }
-            c.drawPath(path, p)
+        val gs = s * 0.5f
+        when (kind) {
+            3 -> Glyphs.draw(c, Glyphs.G.RAIN, cx, cy + s * 0.02f, s * 1.1f, 0xFF64D2FF.toInt())
+            4 -> Glyphs.draw(c, Glyphs.G.SNOW, cx, cy + s * 0.46f, gs * 0.6f, Color.WHITE)
+            5 -> Glyphs.draw(c, Glyphs.G.BOLT, cx, cy + s * 0.46f, gs * 0.8f, 0xFFFFD60A.toInt())
         }
     }
 
