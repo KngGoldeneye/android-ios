@@ -63,7 +63,7 @@ class HomeScreenController(
     private val mergeArm = Runnable {
         mergeTarget = mergeCandidate
         (mergeTarget?.let { adapter.findView(it) } as? IconView)?.mergeHighlight = true
-        floating?.spring(DynamicAnimation.SCALE_X, 0.9f); floating?.spring(DynamicAnimation.SCALE_Y, 0.9f)
+        floating?.spring(DynamicAnimation.SCALE_X, 0.9f, Springs.DROP); floating?.spring(DynamicAnimation.SCALE_Y, 0.9f, Springs.DROP)
         Haptics.tick(pager)
     }
 
@@ -243,7 +243,7 @@ class HomeScreenController(
         dragLayer.addView(iv, FrameLayout.LayoutParams(v.iconSize, v.iconSize))
         iv.translationX = ix - layerX; iv.translationY = iy - layerY
         iv.elevation = v.dp(8f)
-        iv.spring(DynamicAnimation.SCALE_X, 1.15f); iv.spring(DynamicAnimation.SCALE_Y, 1.15f)
+        iv.spring(DynamicAnimation.SCALE_X, 1.15f, Springs.LIFT); iv.spring(DynamicAnimation.SCALE_Y, 1.15f, Springs.LIFT)
         floating = iv
         adapter.hiddenId = item.id
         v.visibility = View.INVISIBLE
@@ -325,7 +325,7 @@ class HomeScreenController(
     private fun clearMerge() {
         main.removeCallbacks(mergeArm)
         mergeTarget?.let { (adapter.findView(it) as? IconView)?.mergeHighlight = false }
-        if (mergeTarget != null) { floating?.spring(DynamicAnimation.SCALE_X, 1.15f); floating?.spring(DynamicAnimation.SCALE_Y, 1.15f) }
+        if (mergeTarget != null) { floating?.spring(DynamicAnimation.SCALE_X, 1.15f, Springs.LIFT); floating?.spring(DynamicAnimation.SCALE_Y, 1.15f, Springs.LIFT) }
         mergeCandidate = null; mergeTarget = null
     }
 
