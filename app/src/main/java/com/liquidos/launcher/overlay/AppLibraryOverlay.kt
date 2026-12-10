@@ -79,6 +79,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
             override fun afterTextChanged(s: Editable?) = listAdapter.filter(s?.toString().orEmpty())
         })
         row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
         searchField.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val searchRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         searchRow.addView(searchField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
