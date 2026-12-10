@@ -20,7 +20,9 @@ object WallpaperFactory {
         val name: String,
         val top: Int, val bottom: Int,
         val blobs: List<Blob>,
-        val ribbons: List<Ribbon>
+        val ribbons: List<Ribbon>,
+        /** Foreground ribbon the Lock Screen clock slides behind (depth effect). */
+        val depth: Ribbon? = null
     )
     /** Positions are fractions of width/height; radius is fraction of width. */
     data class Blob(val x: Float, val y: Float, val r: Float, val color: Int)
@@ -38,7 +40,8 @@ object WallpaperFactory {
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.55f, 0.3f, 0.25f, 0.7f, 0.75f, 1.2f, 0.4f), 0.32f, 0x88FFFFFF.toInt(), 0x0026D0FF),
                 Ribbon(floatArrayOf(-0.1f, 0.95f, 0.4f, 0.6f, 0.8f, 1.05f, 1.2f, 0.75f), 0.22f, 0x6600E1FF, 0x00FFFFFF)
-            )
+            ),
+            Ribbon(floatArrayOf(0.5f, 0.62f, 0.8f, 0.42f, 0.9f, 0.2f, 1.2f, 0.1f), 0.15f, 0xFFEAF8FF.toInt(), 0xFF6CCBF0.toInt())
         ),
         Spec(
             "Sunset Glass", 0xFF2C5A8C.toInt(), 0xFFE58A4E.toInt(),
@@ -50,7 +53,8 @@ object WallpaperFactory {
             ),
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.7f, 0.35f, 0.55f, 0.65f, 0.85f, 1.2f, 0.62f), 0.26f, 0x66FFE0B0, 0x00FFFFFF)
-            )
+            ),
+            Ribbon(floatArrayOf(0.5f, 0.62f, 0.2f, 0.42f, 0.1f, 0.2f, -0.2f, 0.1f), 0.15f, 0xFFFFE3B8.toInt(), 0xFFE9893F.toInt())
         ),
         Spec(
             "Bloom", 0xFFFF8FB1.toInt(), 0xFFFFC36B.toInt(),
@@ -63,7 +67,8 @@ object WallpaperFactory {
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.4f, 0.3f, 0.1f, 0.6f, 0.6f, 1.2f, 0.3f), 0.3f, 0x77FFFFFF, 0x00FFD1E8),
                 Ribbon(floatArrayOf(-0.2f, 0.85f, 0.4f, 0.65f, 0.75f, 0.95f, 1.2f, 0.7f), 0.2f, 0x55FFFFFF, 0x00FFFFFF)
-            )
+            ),
+            Ribbon(floatArrayOf(0.5f, 0.62f, 0.8f, 0.42f, 0.9f, 0.2f, 1.2f, 0.1f), 0.15f, 0xFFFFE6F1.toInt(), 0xFFFF8FB1.toInt())
         ),
         Spec(
             "Midnight", 0xFF05060F.toInt(), 0xFF1B1F3B.toInt(),
@@ -74,9 +79,28 @@ object WallpaperFactory {
             ),
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.6f, 0.3f, 0.35f, 0.7f, 0.8f, 1.2f, 0.5f), 0.24f, 0x445E5CE6, 0x000A84FF)
-            )
+            ),
+            Ribbon(floatArrayOf(0.5f, 0.62f, 0.2f, 0.42f, 0.1f, 0.2f, -0.2f, 0.1f), 0.15f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
         )
     )
+
+    private fun depthPath(rb: Ribbon, w: Int, h: Int) = Path().apply {
+        moveTo(rb.pts[0] * w, rb.pts[1] * h)
+        cubicTo(rb.pts[2] * w, rb.pts[3] * h, rb.pts[4] * w, rb.pts[5] * h, rb.pts[6] * w, rb.pts[7] * h)
+    }
+
+    /**
+     * Alpha mask of the depth ribbon over the top 45% of the screen (null when the wallpaper has none). The Lock
+     * Screen cuts the wallpaper out with it and draws that cut-out over the clock, so the clock passes behind.
+     */
+    fun depthMask(id: Int, w: Int, h: Int): Bitmap? {
+        val rb = specs[id.coerceIn(0, specs.lastIndex)].depth ?: return null
+        val mh = (h * 0.45f).toInt()
+        val bmp = Bitmap.createBitmap(w, mh, Bitmap.Config.ALPHA_8)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = rb.width * w; color = Color.WHITE }
+        Canvas(bmp).drawPath(depthPath(rb, w, h), p)
+        return bmp
+    }
 
     fun render(id: Int, w: Int, h: Int): Bitmap {
         val spec = specs[id.coerceIn(0, specs.lastIndex)]
@@ -116,6 +140,13 @@ object WallpaperFactory {
         c.drawBitmap(small, 0f, 0f, fp)
         c.restore()
         small.recycle()
+        spec.depth?.let { rb ->
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = rb.width * w
+            p.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, rb.c1, rb.c2, Shader.TileMode.CLAMP)
+            c.drawPath(depthPath(rb, w, h), p)
+            p.shader = null; p.strokeWidth = w * 0.006f; p.color = Color.argb(150, 255, 255, 255)
+            c.drawPath(depthPath(rb, w, h), p)
+        }
         return bmp
     }
 }
