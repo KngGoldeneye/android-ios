@@ -56,9 +56,7 @@ class PageIndicatorView(context: Context) : View(context), GlassSampler {
             val total = tw + height * 0.34f
             val sx = cx - total / 2
             val r = height * 0.09f
-            p.style = Paint.Style.STROKE; p.strokeWidth = height * 0.04f
-            c.drawCircle(sx + r, cy - r * 0.3f, r, p)
-            c.drawLine(sx + r * 1.7f, cy + r * 0.4f, sx + r * 2.4f, cy + r * 1.1f, p)
+            Glyphs.draw(c, Glyphs.G.SEARCH, sx + r * 1.3f, cy, r * 3.2f, p.color)
             p.style = Paint.Style.FILL
             val fm = p.fontMetrics
             c.drawText("Search", sx + height * 0.34f, cy - (fm.ascent + fm.descent) / 2, p)

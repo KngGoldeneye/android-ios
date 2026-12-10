@@ -547,3 +547,17 @@ class GlyphDrawable(private val g: Glyphs.G, private val color: Int, private val
     override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
     @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
+
+/** The small "x in a circle" that appears at the end of a search field while it has text, and clears it when tapped. */
+class ClearButtonView(context: android.content.Context, private val input: android.widget.EditText, private val color: Int) : android.view.View(context) {
+    init {
+        visibility = GONE
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { visibility = if (s.isNullOrEmpty()) GONE else VISIBLE }
+        })
+        setOnClickListener { input.text.clear() }
+    }
+    override fun onDraw(c: Canvas) { Glyphs.draw(c, Glyphs.G.XCIRCLE, width / 2f, height / 2f, height * 0.95f, color) }
+}

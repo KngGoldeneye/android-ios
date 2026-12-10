@@ -87,6 +87,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         input.setPadding(dpi(6f), 0, 0, 0)
         inner.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         field.addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        inner.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
         fieldRow.addView(field, LinearLayout.LayoutParams(0, dpi(34f), 1f))
         cancel.text = context.getString(R.string.cancel); cancel.setTextColor(0xFFFFFFFF.toInt()); cancel.textSize = 13f
         cancel.setPadding(dpi(10f), dpi(6f), dpi(2f), dpi(6f))

@@ -227,6 +227,7 @@ class IosSettingsActivity : Activity() {
             })
         }
         bar.addView(input, LinearLayout.LayoutParams(0, -1, 1f))
+        bar.addView(com.liquidos.launcher.ui.ClearButtonView(this, input, 0xFF8A8A8E.toInt()), LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
         col.addView(bar, LinearLayout.LayoutParams(-1, dpi(38f)).apply { bottomMargin = dpi(2f) })
     }
 
@@ -405,7 +406,7 @@ class IosSettingsActivity : Activity() {
             row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
         }
         section("About", "Liquid Home ${versionName()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})") {
-            row("Model", value = Build.MODEL, chevron = false)
+            row("Model", Glyphs.G.INFO, 0xFF8E8E93.toInt(), value = Build.MODEL, chevron = false)
             row("Screen", value = "${GlassEngine.screenW}×${GlassEngine.screenH}", chevron = false)
         }
     }
@@ -545,7 +546,7 @@ class IosSettingsActivity : Activity() {
             row("Icon Style", value = IconStyle.names[Prefs.iconStyle], onClick = { push("Icon Style", buildIconStyle()) })
         }
         section(footer = "Apple's SF Pro can't be bundled, so Inter is used. Pick your own SF Pro .ttf (variable or regular) to use it everywhere; restart the launcher afterwards.") {
-            row("Font", value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
+            row("Font", Glyphs.G.PENCIL, 0xFF8E8E93.toInt(), value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
                 onClick = { push("Font", buildFont()) })
         }
         section(footer = "Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.") {
@@ -580,7 +581,7 @@ class IosSettingsActivity : Activity() {
             slider("Horizontal", { Prefs.islandDx }, { Prefs.islandDx = it }, -0.1f, 0.1f)
             slider("Vertical", { Prefs.islandDy }, { Prefs.islandDy = it }, -0.06f, 0.06f)
             slider("Size", { Prefs.islandScale }, { Prefs.islandScale = it }, 0.6f, 1.6f)
-            row("Reset", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+            row("Reset", Glyphs.G.TRASH, 0xFFFF3B30.toInt(), titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
                 Prefs.islandDx = 0f; Prefs.islandDy = 0f; Prefs.islandScale = 1f; pop()
             })
         }
