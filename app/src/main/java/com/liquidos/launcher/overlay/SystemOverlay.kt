@@ -26,6 +26,7 @@ interface OverlayHost {
     /** Asks Android to dismiss the keyguard (PIN/pattern if secure). */
     fun requestUnlock(onResult: (Boolean) -> Unit)
     fun openOverlay(kind: String)
+    fun showActionSheet(title: String?, actions: List<ActionSheetOverlay.Action>)
 }
 
 /**

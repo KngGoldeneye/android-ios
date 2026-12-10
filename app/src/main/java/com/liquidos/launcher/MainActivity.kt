@@ -382,6 +382,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     override fun onOverlayClosed(o: SystemOverlay) { openOverlays.remove(o); hideSystemUi(); (island as? com.liquidos.launcher.ui.IslandView)?.refresh() }
 
+    override fun showActionSheet(title: String?, actions: List<ActionSheetOverlay.Action>) { sheet.show(title, actions) }
+
     override fun openOverlay(kind: String) {
         when (kind) {
             "control" -> controlCenter.open()
