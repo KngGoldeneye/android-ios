@@ -249,7 +249,23 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     private inner class NotifAdapter : RecyclerView.Adapter<NotifAdapter.VH>() {
         var items: List<LauncherNotificationService.Item> = emptyList()
 
-        fun submit(list: List<LauncherNotificationService.Item>) { items = list; notifyDataSetChanged() }
+        private var all: List<LauncherNotificationService.Item> = emptyList()
+        private val expanded = HashSet<String>()
+        /** Collapsed groups: key of the shown (newest) item -> how many more of that app are hidden. */
+        private val hidden = HashMap<String, Int>()
+
+        /** iOS-style grouping: one card per app with "N more", tap to fan the group out. */
+        fun submit(list: List<LauncherNotificationService.Item>) { all = list; regroup() }
+
+        private fun regroup() {
+            hidden.clear()
+            val out = ArrayList<LauncherNotificationService.Item>()
+            for ((pkg, group) in all.groupBy { it.pkg }.entries.sortedByDescending { e -> e.value.maxOf { it.time } }) {
+                if (group.size == 1 || pkg in expanded) out.addAll(group)
+                else { out.add(group[0]); hidden[group[0].key] = group.size - 1 }
+            }
+            items = out; notifyDataSetChanged()
+        }
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val icon: ImageView = v.findViewById(R.id.notif_icon)
@@ -271,8 +287,11 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             h.app.text = (app?.label ?: it.pkg).uppercase()
             h.time.text = DateUtils.getRelativeTimeSpanString(it.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
             h.title.text = it.title
-            h.text.text = it.text
-            h.itemView.setOnClickListener { _ -> openNotification(it) }
+            val more = hidden[it.key] ?: 0
+            h.text.text = if (more > 0) it.text + "\n+ $more more notification" + (if (more > 1) "s" else "") else it.text
+            h.itemView.setOnClickListener { _ ->
+                if (more > 0) { expanded.add(it.pkg); regroup() } else openNotification(it)
+            }
         }
     }
 }
