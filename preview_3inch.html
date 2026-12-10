@@ -336,24 +336,29 @@
   #lock .lwall { position: absolute; inset: 0; z-index: 0; }
   #lock > :not(.lwall) { position: absolute; z-index: 1; }
   #lfid { display: none; }
-  #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 500; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 18px; font-weight: 600; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
   /* tall Liquid Glass clock spanning ~88% of the width (font-size is fitted in JS) */
   #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 400; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
                 transform: scaleY(1.42); transform-origin: 50% 0; color: transparent;
-                background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.55)); -webkit-background-clip: text; background-clip: text;
-                filter: drop-shadow(0 3px 8px rgba(0,0,0,.25)); }
+                background: linear-gradient(170deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.30) 45%, rgba(255,255,255,.18) 70%, rgba(255,255,255,.42) 100%);
+                -webkit-background-clip: text; background-clip: text;
+                -webkit-text-stroke: 1.2px rgba(255,255,255,.55);
+                filter: drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 6px 14px rgba(0,0,0,.22)); }
   #lock .lw { top: 392px; left: 50%; width: 330px; height: 66px; margin-left: -165px; border-radius: 33px; display: flex; align-items: center; }
   #lock .lw > div { flex: 1; text-align: center; line-height: 1.1; }
   #lock .lw > div + div { border-left: 1px solid rgba(255,255,255,.22); }
   #lock .lw b { display: block; font-size: 26px; font-weight: 600; } #lock .lw small { font-size: 13px; opacity: .8; }
   #lock .lw .dow { color: #ff453a; font-size: 13px; font-weight: 700; }
-  #lock .lbtn { bottom: 70px; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  #lock .lbtn svg { width: 30px; height: 30px; }
-  #lock #lflash { left: 36px; } #lock #lcam { right: 36px; } #lock .lbtn { background: rgba(30,30,34,.38); }
+  #lock .lbtn { bottom: 44px; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #lock .lbtn svg { width: 22px; height: 22px; }
+  #lock #lflash { left: 46px; } #lock #lcam { right: 46px; } #lock .lbtn { background: rgba(20,20,24,.34); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
   #lock .hint { bottom: 70px; left: 112px; right: 112px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; opacity: .85; }
   /* home indicator: white bar pinned at the very bottom (8dp ≈ 12px) */
   #indicator { bottom: 12px !important; }
   body.locked #status #clock { visibility: hidden; }
+  #lock .lw, #lock .hint { display: none !important; }
+  #status #carrier { display: none; position: absolute; left: 28px; font-size: 14px; font-weight: 600; }
+  body.locked #status #carrier { display: block; }
   .scan svg { animation: pulse .6s 2; } @keyframes pulse { 50% { transform: scale(.8); } }
 
   #spot { padding: calc(var(--sb) + 12px) 18px; background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); overflow-y: auto; }
@@ -422,7 +427,7 @@
   <div id="dimmer"></div><div id="toast"></div><input type="file" id="wpfile" accept="image/*" style="display:none">
   <div id="vol"><div class="fill" id="volfill" style="height:50%"></div><svg id="volico" viewBox="0 0 24 24" fill="#6d6d72"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
-  <div id="status"><span id="clock">9:41</span>
+  <div id="status"><span id="clock">9:41</span><span id="carrier">Carrier</span>
     <span class="right">
       <svg width="22" height="15" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
       <svg width="21" height="15" viewBox="0 0 17 12" fill="#fff"><path d="M8.5 2.5c2.4 0 4.6.9 6.2 2.5l1.3-1.3C14 1.8 11.4.7 8.5.7S3 1.8 1 3.7L2.3 5c1.6-1.6 3.8-2.5 6.2-2.5zm0 3.4c1.5 0 2.8.6 3.8 1.5l1.3-1.3C12.3 4.8 10.5 4 8.5 4s-3.8.8-5.1 2.1l1.3 1.3c1-.9 2.3-1.5 3.8-1.5zm0 3.4c-.6 0-1.1.2-1.5.6L8.5 11.4 10 9.9c-.4-.4-.9-.6-1.5-.6z"/></svg>
@@ -658,12 +663,12 @@ function buildHome(){
 function clockCfg(){ try { return S; } catch(e) { return { clockWeight:2, clockTall:true }; } }
 function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px';
   const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+[200,300,400,500,700][clockCfg().clockWeight]+' 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
-  const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove(); t.style.fontSize=(100*480*0.88/pw)+'px'; }
+  const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove(); t.style.fontSize=(100*480*0.74/pw)+'px'; }
 // lock screen stack positions follow the clock height and the camera cut-out, so any aspect ratio works
 function layoutLock(){ const t=document.getElementById('ltime'), fs=parseFloat(t.style.fontSize)||200, dTop=DEV.it+DEV.ih+6, tTop=dTop+34, lwTop=Math.round(tTop+fs*(clockCfg().clockTall?1.42:0.98)+15);
-  document.getElementById('ldate').style.top=dTop+'px'; t.style.top=tTop+'px'; document.querySelector('#lock .lw').style.top=lwTop+'px'; document.getElementById('lnotifs').style.top=(lwTop+86)+'px'; }
+  document.getElementById('ldate').style.top=dTop+'px'; t.style.top=tTop+'px'; document.querySelector('#lock .lw').style.top=lwTop+'px'; document.getElementById('lnotifs').style.top=(lwTop+10)+'px'; }
 function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
-  ldate.textContent=`${days[d.getDay()].slice(0,3)} ${months[d.getMonth()].slice(0,3)} ${d.getDate()}`;
+  ldate.textContent=`${days[d.getDay()].slice(0,3)} ${d.getDate()} ${months[d.getMonth()].slice(0,3)}`;
   fitClock(); layoutLock();
   ldow.textContent=days[d.getDay()].slice(0,3).toUpperCase(); lday.textContent=d.getDate(); }
 function faces(){ const d=new Date();
