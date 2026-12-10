@@ -65,6 +65,8 @@ object GlassEngine {
     fun add(l: Listener) { listeners.add(l) }
     fun remove(l: Listener) { listeners.remove(l) }
     private fun notifyListeners() = listeners.forEach { it.onGlassChanged() }
+    /** Redraw every glass panel (accessibility switches changed). */
+    fun notifyChanged() = main.post { notifyListeners() }
 
     fun customWallpaperFile(): File = File(app.filesDir, "wallpaper_custom.jpg")
 

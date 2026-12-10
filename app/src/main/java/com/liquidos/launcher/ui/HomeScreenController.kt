@@ -63,7 +63,7 @@ class HomeScreenController(
     private val mergeArm = Runnable {
         mergeTarget = mergeCandidate
         (mergeTarget?.let { adapter.findView(it) } as? IconView)?.mergeHighlight = true
-        floating?.spring(DynamicAnimation.SCALE_X, 0.9f); floating?.spring(DynamicAnimation.SCALE_Y, 0.9f)
+        floating?.spring(DynamicAnimation.SCALE_X, 0.9f, Springs.DROP); floating?.spring(DynamicAnimation.SCALE_Y, 0.9f, Springs.DROP)
         Haptics.tick(pager)
     }
 
@@ -99,6 +99,7 @@ class HomeScreenController(
                 sheet().show("Remove “${app.label}”?", listOfNotNull(
                     if (!app.isSystem) ActionSheetOverlay.Action("Delete App", true) { AppRepository.uninstall(pager.context, app) } else null,
                     ActionSheetOverlay.Action("Remove from Home Screen") { removeItem(item) },
+                    ActionSheetOverlay.Action("Share App") { sheet().share("https://play.google.com/store/apps/details?id=${app.packageName}", app.label) },
                     ActionSheetOverlay.Action("App Info") { AppRepository.openAppInfo(pager.context, app) }
                 ))
             }
@@ -120,7 +121,7 @@ class HomeScreenController(
         // iOS: long-press a widget for its menu
         val t = host.item.type
         sheet().show(t.title, listOfNotNull(
-            if (WidgetConfig.schema(t).isNotEmpty()) ActionSheetOverlay.Action("Edit Widget") { showWidgetEdit(host.item) } else null,
+            if (WidgetConfig.schema(t).isNotEmpty() || WidgetConfig.textOption(t).isNotEmpty()) ActionSheetOverlay.Action("Edit Widget") { showWidgetEdit(host.item) } else null,
             ActionSheetOverlay.Action("Edit Home Screen") { enterJiggle() },
             ActionSheetOverlay.Action("Remove Widget", true) { removeItem(host.item) }
         ))
@@ -130,14 +131,28 @@ class HomeScreenController(
     /** Each row shows an option and its current value; tapping it steps to the next value and re-opens the sheet. */
     fun showWidgetEdit(item: WidgetItem) {
         val schema = WidgetConfig.schema(item.type)
-        if (schema.isEmpty()) return
-        sheet().show("Edit “${item.type.title}”", schema.map { o ->
+        val texts = WidgetConfig.textOption(item.type)
+        if (schema.isEmpty() && texts.isEmpty()) return
+        val actions = schema.map { o ->
             ActionSheetOverlay.Action("${o.title}: ${o.label(item.options[o.key])}") {
                 WidgetConfig.cycle(item, o)
                 AppRepository.commit()
                 showWidgetEdit(item)
             }
-        })
+        } + texts.map { t ->
+            ActionSheetOverlay.Action(t.label) {
+                if (t.key == "items") {
+                    // Reminders: drop the ticked ones
+                    val keep = item.options["items"].orEmpty().split('\n').filter { it.startsWith("o|") }
+                    if (keep.isEmpty()) item.options.remove("items") else item.options["items"] = keep.joinToString("\n")
+                    AppRepository.commit()
+                } else com.liquidos.launcher.core.Prompter.text(t.title, t.hint, item.options[t.key].orEmpty()) { v ->
+                    if (v.isBlank()) item.options.remove(t.key) else item.options[t.key] = v.trim()
+                    AppRepository.commit()
+                }
+            }
+        }
+        sheet().show("Edit “${item.type.title}”", actions)
     }
     override fun onWidgetRemove(host: WidgetHostView) {
         sheet().show("Remove “${host.item.type.title}” widget?", listOf(
@@ -228,7 +243,7 @@ class HomeScreenController(
         dragLayer.addView(iv, FrameLayout.LayoutParams(v.iconSize, v.iconSize))
         iv.translationX = ix - layerX; iv.translationY = iy - layerY
         iv.elevation = v.dp(8f)
-        iv.spring(DynamicAnimation.SCALE_X, 1.15f); iv.spring(DynamicAnimation.SCALE_Y, 1.15f)
+        iv.spring(DynamicAnimation.SCALE_X, 1.15f, Springs.LIFT); iv.spring(DynamicAnimation.SCALE_Y, 1.15f, Springs.LIFT)
         floating = iv
         adapter.hiddenId = item.id
         v.visibility = View.INVISIBLE
@@ -310,7 +325,7 @@ class HomeScreenController(
     private fun clearMerge() {
         main.removeCallbacks(mergeArm)
         mergeTarget?.let { (adapter.findView(it) as? IconView)?.mergeHighlight = false }
-        if (mergeTarget != null) { floating?.spring(DynamicAnimation.SCALE_X, 1.15f); floating?.spring(DynamicAnimation.SCALE_Y, 1.15f) }
+        if (mergeTarget != null) { floating?.spring(DynamicAnimation.SCALE_X, 1.15f, Springs.LIFT); floating?.spring(DynamicAnimation.SCALE_Y, 1.15f, Springs.LIFT) }
         mergeCandidate = null; mergeTarget = null
     }
 

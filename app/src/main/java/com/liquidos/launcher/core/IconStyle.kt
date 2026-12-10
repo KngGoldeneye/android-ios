@@ -16,7 +16,11 @@ object IconStyle {
     const val DARK = 1
     const val CLEAR = 2
     const val TINTED = 3
-    val names = listOf("Default", "Dark", "Clear", "Tinted")
+    /** Follows the system appearance: Dark icons when Dark Mode is on (or after sunset in Automatic), Default otherwise. */
+    const val AUTO = 4
+    val names = listOf("Default", "Dark", "Clear", "Tinted", "Automatic")
+
+    fun resolve(style: Int): Int = if (style == AUTO) (if (Prefs.isDarkNow()) DARK else DEFAULT) else style
     val tints = intArrayOf(
         0xFF0A84FF.toInt(), 0xFF64D2FF.toInt(), 0xFF30D158.toInt(), 0xFFFFD60A.toInt(),
         0xFFFF9F0A.toInt(), 0xFFFF375F.toInt(), 0xFFBF5AF2.toInt(), 0xFFE5E5EA.toInt()
@@ -24,6 +28,7 @@ object IconStyle {
 
     /** Returns [src] itself for Default, otherwise a new bitmap (the caller recycles whichever it no longer needs). */
     fun apply(src: Bitmap, style: Int, tint: Int): Bitmap {
+        val style = resolve(style)
         if (style == DEFAULT) return src
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)

@@ -52,7 +52,10 @@ object AppRepository {
         app = ctx.applicationContext
         launcherApps = app.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
         SwitcherSnapshots.init(app)
-        Prefs.addListener { k -> if (k == "icon_style" || k == "icon_tint") rebuildIcons() }
+        Prefs.addListener { k ->
+            if (k == "icon_style" || k == "icon_tint") rebuildIcons()
+            else if ((k == "dark_mode" || k == "auto_appearance") && Prefs.iconStyle == IconStyle.AUTO) rebuildIcons()
+        }
         loadUsage()
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageAdded(packageName: String, user: UserHandle) = reloadPackage(packageName, user, added = true)
@@ -132,7 +135,17 @@ object AppRepository {
     }
 
     /** Re-masks every icon after the icon style / tint changed (Settings → Appearance → Icon Style). */
+    private var builtStyle = -1
+
+    /** Call on resume: with Automatic icons the clock can flip the appearance (sunset) without any Prefs change. */
+    fun refreshIconStyleIfNeeded() {
+        val now = IconStyle.resolve(Prefs.iconStyle)
+        if (builtStyle != -1 && builtStyle != now && loaded) rebuildIcons()
+        builtStyle = now
+    }
+
     fun rebuildIcons() {
+        builtStyle = IconStyle.resolve(Prefs.iconStyle)
         worker.execute {
             val icons = HashMap<String, Bitmap>()
             for (info in launcherApps.getActivityList(null, Process.myUserHandle())) icons[keyOf(info.componentName)] = IosIconPackManager.makeIcon(app, info, iconSize)
@@ -252,10 +265,12 @@ object AppRepository {
     fun get(key: String): AppInfo? = apps[key]?.takeIf { key !in Prefs.hiddenApps }
 
     // ------------------------------------------------------------------ launching + usage
-    fun launch(ctx: Context, a: AppInfo, from: View? = null) {
+    fun launch(ctx: Context, a: AppInfo, from: View? = null, systemAnimation: Boolean = true) {
         try {
             val bounds = from?.let { v -> val l = IntArray(2); v.getLocationOnScreen(l); Rect(l[0], l[1], l[0] + v.width, l[1] + v.height) }
-            val opts = from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
+            // systemAnimation = false: the launcher plays its own icon-zoom (AppZoomView), so Android must not add one on top
+            val opts = if (!systemAnimation) ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle()
+                else from?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
             launcherApps.startMainActivity(a.component, a.user, bounds, opts)
             recordLaunch(a.key)
         } catch (e: Exception) {

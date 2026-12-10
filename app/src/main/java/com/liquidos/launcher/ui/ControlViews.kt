@@ -319,10 +319,15 @@ class FocusTile(context: Context) : LiquidGlassView(context) {
         val w = width.toFloat(); val h = height.toFloat()
         val d = h * 0.34f
         val cx = h * 0.5f
-        p.color = if (active) 0xFF5E5CE6.toInt() else 0x33FFFFFF
+        val f = com.liquidos.launcher.core.FocusManager.active
+        p.color = if (f != null) f.color else 0x33FFFFFF
         canvas.drawCircle(cx, h / 2, d, p)
-        Glyphs.draw(canvas, Glyphs.G.MOON, cx, h / 2, d * 1.1f, 0xFFFFFFFF.toInt())
+        Glyphs.draw(canvas, if (f != null) focusGlyph(f.glyph) else Glyphs.G.MOON, cx, h / 2, d * 1.1f, 0xFFFFFFFF.toInt())
         tp.color = 0xFFFFFFFF.toInt(); tp.typeface = Fonts.medium; tp.textSize = h * 0.2f
-        canvas.drawText("Focus", cx + d + h * 0.12f, h / 2 + tp.textSize * 0.35f, tp)
+        canvas.drawText(f?.name ?: "Focus", cx + d + h * 0.12f, h / 2 + tp.textSize * 0.35f - (if (f != null) h * 0.07f else 0f), tp)
+        if (f != null) {
+            tp.color = 0xB3FFFFFF.toInt(); tp.typeface = Fonts.regular; tp.textSize = h * 0.15f
+            canvas.drawText("On", cx + d + h * 0.12f, h / 2 + h * 0.2f, tp)
+        }
     }
 }

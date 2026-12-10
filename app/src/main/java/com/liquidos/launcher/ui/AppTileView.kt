@@ -39,7 +39,7 @@ class AppTileView(context: Context) : View(context) {
         if (isPressed) ip.alpha = 170 else ip.alpha = 255
         c.drawBitmap(a.icon, m, ip)
         if (showLabel) {
-            tp.textSize = maxOf(dp(8.5f), s * 0.17f)
+            tp.textSize = maxOf(dp(8.5f), s * 0.17f); Typo.apply(tp, tp.textSize, resources.displayMetrics.density)
             c.drawText(TextUtils.ellipsize(a.label, tp, width - dp(2f), TextUtils.TruncateAt.END).toString(), width / 2f, t + s + tp.textSize * 1.25f, tp)
         }
         if (jiggle) {

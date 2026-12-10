@@ -45,6 +45,18 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
   phone, pick your `.ttf` under *Settings → Appearance → Font* (it's copied into the launcher's private
   storage and applied after a restart). The icons are the launcher's own iOS-style artwork.
 
+## More iOS behaviour (latest round)
+
+- **Accessibility** (Settings → Accessibility): Reduce Transparency (opaque materials), Reduce Motion (critically damped springs), Increase Contrast.
+- **Focus** (Control Center tile, Settings → Focus): Do Not Disturb / Sleep / Personal / Work with allowed apps and schedules, a Lock Screen pill, and notification filtering in the launcher. Grant *Do Not Disturb access* to also switch Android's own DND.
+- **Lock Screen**: long-press to edit the clock (weight tiles, height, Glass | Solid, colour); notifications are grouped per app with "N more from App" stacks and long-press quick actions.
+- **StandBy** (Settings → StandBy): while charging and lying on its side, a big digital / analog / numerals clock; Night Mode turns it red in the dark. Works only while the launcher is in the foreground.
+- **Live Activities**: music, timer, stopwatch and a charging flash in the Dynamic Island.
+- **Home Screen**: Automatic/Light/Dark/Tinted/Clear icon styles, parallax wallpaper, dim and blur, app open/close zoom, Notes / Reminders / Photos / Activity / Stocks / Month Calendar widgets.
+- **Spotlight and Siri**: iOS-style keyboard drawn by the launcher (Settings → Sounds → iOS Keyboard, with key clicks), mic button that opens Siri (edge glow, uses Android's speech recognizer; "open <app>" or web search). Text prompts use an iOS alert; Share sheet and "Share App"; Silent Mode HUD and mic/camera privacy dots.
+
+Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
+
 ## Build the APK
 
 Requirements: Android Studio Koala or newer (or the command-line SDK), JDK 17+, and Android SDK

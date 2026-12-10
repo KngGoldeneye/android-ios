@@ -54,6 +54,24 @@ object Fonts {
  */
 object Typo {
     fun tracking(sizeSp: Float): Float = (-0.0223 + 0.185 * Math.exp(-0.1745 * sizeSp)).toFloat()
+
+    /**
+     * Sets size-dependent tracking on every TextView in a subtree that has none yet, so screens built from plain
+     * TextViews (overlays, sheets, panels) get the same SF-style spacing as the ones that call tracked() themselves.
+     * Text that already has its own spacing (clock digits, status bar) is left alone.
+     */
+    fun applyTree(v: View) {
+        if (v is android.widget.TextView && v.letterSpacing == 0f) {
+            val sp = v.textSize / v.resources.displayMetrics.scaledDensity
+            v.letterSpacing = tracking(sp)
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) applyTree(v.getChildAt(i))
+    }
+
+    /** Paint variant for custom-drawn text; [px] is the text size in pixels. */
+    fun apply(p: android.graphics.Paint, px: Float, density: Float) {
+        p.letterSpacing = tracking(px / density)
+    }
 }
 
 /** Apply size-dependent tracking to a TextView (call after setting textSize). */
@@ -113,6 +131,33 @@ object Springs {
     const val MORPH_STIFFNESS = 700f
     const val MORPH_DAMPING = 0.82f
 
+    /** A named stiffness / damping-ratio pair. Reduce Motion turns every preset into a faster, bounce-free settle. */
+    class Preset(val stiffness: Float, val damping: Float) {
+        val k: Float get() = if (Prefs.reduceMotion) stiffness * 1.6f else stiffness
+        val d: Float get() = if (Prefs.reduceMotion) 1f else damping
+    }
+    /** App icon zooming open to a full-screen app: a longer, softer travel than a sheet. */
+    val APP_OPEN = Preset(520f, 0.86f)
+    /** App shrinking back to its icon: lands without a bounce. */
+    val APP_CLOSE = Preset(650f, 0.95f)
+    val FOLDER = Preset(600f, 0.8f)
+    /** An icon dropping into its grid slot after a drag. */
+    val DROP = Preset(800f, 0.72f)
+    /** An icon lifting under the finger. */
+    val LIFT = Preset(1200f, 0.6f)
+    /** Action sheets and share sheets rising from the bottom. */
+    val SHEET = Preset(750f, 0.9f)
+    /** Alerts pop in with a hint of overshoot. */
+    val ALERT = Preset(900f, 0.68f)
+    val SWITCHER = Preset(700f, 0.85f)
+    val KEYBOARD = Preset(900f, 0.95f)
+    val OVERLAY = Preset(OVERLAY_STIFFNESS, OVERLAY_DAMPING)
+    val PRESS = Preset(PRESS_STIFFNESS, PRESS_DAMPING)
+    val MORPH = Preset(MORPH_STIFFNESS, MORPH_DAMPING)
+
+    fun force(p: Preset, final: Float? = null): SpringForce =
+        (if (final != null) SpringForce(final) else SpringForce()).setStiffness(p.k).setDampingRatio(p.d)
+
     /**
      * iOS rubber band: how far the content is shown moved for a finger that went [over] px past the edge, with
      * [dim] the size of the scrolled area. Approaches but never reaches 55% of [dim].
@@ -143,13 +188,39 @@ fun View.spring(
     }
     (getTag(key) as? SpringAnimation)?.cancel()
     val anim = SpringAnimation(this, property, target)
-    anim.spring.setStiffness(stiffness)
-    anim.spring.setDampingRatio(damping)
+    val calm = Prefs.reduceMotion
+    anim.spring.setStiffness(if (calm) stiffness * 1.6f else stiffness)
+    anim.spring.setDampingRatio(if (calm) SpringForce.DAMPING_RATIO_NO_BOUNCY else damping)
     anim.setStartVelocity(startVelocity)
     if (end != null) anim.addEndListener { _, canceled, _, _ -> if (!canceled) end() }
     setTag(key, anim)
     anim.start()
     return anim
+}
+
+/** [spring] driven by a named [Springs.Preset]. */
+fun View.spring(property: DynamicAnimation.ViewProperty, target: Float, preset: Springs.Preset, startVelocity: Float = 0f, end: (() -> Unit)? = null) =
+    spring(property, target, preset.k, preset.d, startVelocity, end)
+
+/**
+ * Accessibility switches (Settings → Accessibility). Read on every draw / animation start, so they take effect
+ * live without restarting anything.
+ */
+object A11y {
+    val reduceTransparency: Boolean get() = Prefs.reduceTransparency
+    val reduceMotion: Boolean get() = Prefs.reduceMotion
+    val increaseContrast: Boolean get() = Prefs.increaseContrast
+
+    /** Opaque stand-in for a glass body when Reduce Transparency is on (style: 0 light, 1 dark, 2 chrome). */
+    fun solid(style: Int): Int = when {
+        style == 1 -> 0xFF1C1C1E.toInt()
+        Appearance.dark() -> 0xFF2C2C2E.toInt()
+        style == 2 -> 0xFFF2F2F7.toInt()
+        else -> 0xFFE5E5EA.toInt()
+    }
+
+    /** Duration helper: Reduce Motion shortens transitions to a quick fade. */
+    fun ms(normal: Long): Long = if (reduceMotion) (normal * 0.5f).toLong().coerceAtLeast(90L) else normal
 }
 
 /** Re-sample every LiquidGlassView in a subtree (after a move that did not trigger a redraw). */
