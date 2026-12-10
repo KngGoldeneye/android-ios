@@ -4,6 +4,7 @@
   source of truth; this page is NOT kept feature-for-feature in sync. Known differences from the app:
    - No Smart Stack widget, Lock Screen depth effect, or wallpaper-accent tint of Control Center tiles
    - Control Center controls can be removed/added but not drag-reordered
+   - Edit Widget (long-press, or tap while wobbling) covers Weather, Calendar and Clock only; the app also edits the Smart Stack
    - Music: the browser can't see other apps, so it plays audio files you pick (Control Center only, not Home)
    - Island timer/music come from this page's own state, not system notifications
   When you change behaviour in the app, update or delete the matching part here.
@@ -419,7 +420,7 @@
   <div id="appwin"><div class="aw-ic"></div><div class="aw-nm"></div><div class="aw-note">Preview only: this app opens on the phone.<br>Swipe up or tap the home bar to return.</div></div>
 
   <div id="sw"><div class="cards" id="swcards"></div><div class="empty" id="swempty">No Recent Apps</div></div>
-  <div id="dimmer"></div><div id="toast"></div><input type="file" id="wpfile" accept="image/*" style="display:none">
+  <div id="dimmer"></div><div id="toast"></div><div id="wedit"><div class="sheet glass"></div></div><input type="file" id="wpfile" accept="image/*" style="display:none">
   <div id="vol"><div class="fill" id="volfill" style="height:50%"></div><svg id="volico" viewBox="0 0 24 24" fill="#6d6d72"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></div>
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
   <div id="status"><span id="clock">9:41</span>
@@ -566,8 +567,8 @@ const hm = d => `${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')
 
 // Widgets are created once (they hold live state); buildHome() only refreshes the app icons in each page's .apps-slot.
 document.getElementById('p0').innerHTML =
-  `<div class="widget glass" id="wx"><div class="wt"><span data-wx="place">Cupertino</span> <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;height:22px" data-wx="icon"></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
-   <div class="widget glass" id="calw" style="cursor:pointer"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
+  `<div class="widget glass" id="wx" data-wedit="wx"><div class="wt"><span data-wx="place">Cupertino</span> <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;height:22px" data-wx="icon"></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
+   <div class="widget glass" id="calw" data-wedit="cal" style="cursor:pointer"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
      <div class="sub" style="margin-top:10px" data-ev="list">No more events today</div><div class="sub" data-ev="hint" style="font-size:11px;opacity:.6;margin-top:4px">Tap to import .ics</div></div>` +
   '<span class="apps-slot" data-apps="mail,calendar,photos,camera,maps,weather,clock,notes" hidden></span>';
 document.getElementById('p1').innerHTML =
@@ -576,7 +577,7 @@ document.getElementById('p1').innerHTML =
      <div><div class="wt"><span data-wx="place">Cupertino</span></div><div class="big" style="font-size:38px"><span data-wx="temp">--°</span> <span style="display:inline-block;vertical-align:middle;height:22px" data-wx="icon"></span></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo"></span></div></div>
      <div><div class="wt">Battery</div><div class="big" style="font-size:38px" data-bat="pct">80%</div><div class="sub" data-bat="state">Not charging</div></div>
      <div><div class="wt">Up Next</div><div class="sub" style="margin-top:6px" data-ev="next">Nothing scheduled</div><div class="sub" data-live="countdown"></div></div></div>` +
-  `<div class="widget glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px">
+  `<div class="widget glass" id="clkw" data-wedit="clk" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px">
      <svg class="dial" viewBox="0 0 100 100" style="width:150px;height:150px">
        <circle cx="50" cy="50" r="48" fill="#fff"/>
        ${Array.from({length:60},(_,k)=>`<line x1="50" y1="4" x2="50" y2="${k%5?7:9}" stroke="#1c1c1e" stroke-width="${k%5?.5:1.2}" transform="rotate(${k*6} 50 50)"/>`).join('')}
@@ -690,14 +691,23 @@ const wxSvg = k => `<svg width="22" height="22" viewBox="0 0 24 24">${WX_SVG[k]}
 const WMO = [[0,'Clear','sun'],[1,'Mostly Clear','partly'],[2,'Partly Cloudy','partly'],[3,'Cloudy','cloud'],[48,'Fog','fog'],[57,'Drizzle','rain'],
   [67,'Rain','rain'],[77,'Snow','snow'],[82,'Showers','rain'],[86,'Snow Showers','snow'],[99,'Thunderstorm','storm']];
 const wmo = c => WMO.find(([max]) => c <= max) || WMO[3];
+let WXRAW = null;
+// Edit Widget → Weather → Temperature (°C / °F); the API always returns °C
+function renderWxTemps(){
+  if (!WXRAW) return;
+  let f = false; try { f = (S.wopt.wx || {}).unit === 'f'; } catch (e) {}
+  const t = v => Math.round(f ? v * 9 / 5 + 32 : v);
+  setWx('temp', t(WXRAW.t) + '°'); setWx('hilo', `H:${t(WXRAW.h)}° L:${t(WXRAW.l)}°`);
+}
 function setWx(k, v){ document.querySelectorAll(`[data-wx="${k}"]`).forEach(e=>e.textContent=v); }
 async function loadWeather(lat, lon, place){
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
     const j = await r.json(); const [, cond, ic] = wmo(j.current.weather_code);
-    setWx('place', place); setWx('temp', Math.round(j.current.temperature_2m) + '°');
+    WXRAW = { t: j.current.temperature_2m, h: j.daily.temperature_2m_max[0], l: j.daily.temperature_2m_min[0] };
+    setWx('place', place);
     document.querySelectorAll('[data-wx="icon"]').forEach(e => e.innerHTML = wxSvg(ic === 'sun' && !j.current.is_day ? 'moon' : ic)); setWx('cond', cond);
-    setWx('hilo', `H:${Math.round(j.daily.temperature_2m_max[0])}° L:${Math.round(j.daily.temperature_2m_min[0])}°`);
+    renderWxTemps();
   } catch (e) { setWx('cond', 'Weather unavailable'); }
 }
 let wxPos = [37.323, -122.032, 'Cupertino'];
@@ -1061,7 +1071,7 @@ function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.class
 const S = Object.assign({ dark:false, auto:false, glass:55, idx:0, idy:0, isc:1, cols:4, labels:true, lock:true, dev:'fwvga', haptics:true, shade:true, notif:false, loc:true,
   air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:0, sys:true },
   (()=>{ try { return JSON.parse(localStorage.getItem('liqS')||'{}'); } catch(e) { return {}; } })());
-for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, clockColor:'glass', live:true, ccOff:[] })) if (!(k in S)) S[k] = v;
+for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, clockColor:'glass', live:true, ccOff:[], wopt:{} })) if (!(k in S)) S[k] = v;
 let customWall = null;
 const save = () => { try { localStorage.setItem('liqS', JSON.stringify(S)); } catch(e) {} };
 const isDark = () => S.auto ? (new Date().getHours() >= 19 || new Date().getHours() < 7) : S.dark;
@@ -1307,7 +1317,7 @@ phone.addEventListener('pointerup', e => {
   if (a && home.classList.contains('jiggle') && e.target.classList.contains('badge')) { a.remove(); return; }
   if (a && !home.classList.contains('jiggle')) remember(a.dataset.k);
   if (a && !home.classList.contains('jiggle')) { a.dataset.k === 'settings' ? openSettings(a) : openApp(a.dataset.k, a); return; }
-  else if (!a && home.classList.contains('jiggle') && !e.target.closest('#done')) setJiggle(false);
+  else if (!a && home.classList.contains('jiggle') && !e.target.closest('#done,[data-wedit],#wedit')) setJiggle(false);
 });
 
 // device profile + on-screen scale
@@ -1399,7 +1409,8 @@ body.ist3 .icon img { filter: url(#tintf); }
 .cbadge { position: absolute; left: -6px; top: -6px; width: 24px; height: 24px; border-radius: 50%; background: #8e8e93; color: #fff; display: none; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; line-height: 1; z-index: 5; cursor: pointer; }
 body.ccedit .cbadge { display: flex; } body.ccedit #cc .grid > * { animation: jig .28s infinite alternate ease-in-out; } body.ccedit #cc .tb { visibility: hidden; }
 #cced { position: absolute; left: 20px; right: 20px; top: calc(var(--sb) + 12px); display: none; justify-content: space-between; z-index: 62; } body.ccedit #cced { display: flex; } #cced .pill { padding: 9px 18px; border-radius: 20px; font-weight: 600; font-size: 15px; cursor: pointer; }
-#cadds { position: absolute; inset: 0; z-index: 64; display: none; align-items: flex-end; background: rgba(0,0,0,.3); } #cadds.on { display: flex; } #cadds .sheet { width: 100%; border-radius: 30px 30px 0 0; padding: 14px 18px 40px; max-height: 60%; overflow: auto; } #cadds .it { padding: 13px 4px; font-size: 17px; border-bottom: .5px solid rgba(255,255,255,.2); cursor: pointer; } #cadds .em { padding: 20px; text-align: center; opacity: .7; }
+#wedit { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); } #wedit .sheet { background: rgba(40,40,46,.72); }
+  #cadds, #wedit { position: absolute; inset: 0; z-index: 64; display: none; align-items: flex-end; background: rgba(0,0,0,.3); } #cadds.on, #wedit.on { display: flex; } #cadds .sheet, #wedit .sheet { width: 100%; border-radius: 30px 30px 0 0; padding: 14px 18px 40px; max-height: 60%; overflow: auto; } #cadds .it, #wedit .it { padding: 13px 4px; font-size: 17px; border-bottom: .5px solid rgba(255,255,255,.2); cursor: pointer; } #cadds .em, #wedit .em { padding: 20px; text-align: center; opacity: .7; }
 #ccp { position: absolute; inset: 0; z-index: 66; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); } #ccp.on { display: flex; }
 #ccp .ccpbox { width: 400px; border-radius: 40px; padding: 22px; background: rgba(60,60,64,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); animation: pop .28s cubic-bezier(.34,1.4,.64,1); } @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 #ccp h3 { font-size: 20px; margin-bottom: 14px; } #ccp .r { display: flex; align-items: center; gap: 14px; padding: 12px 6px; font-size: 17px; cursor: pointer; } #ccp .r + .r { border-top: .5px solid rgba(255,255,255,.2); } #ccp .r span { margin-left: auto; opacity: .7; }
@@ -1484,6 +1495,56 @@ function ccEnter(){ document.body.classList.add('ccedit'); ccPage(0); }
 function ccExit(){ document.body.classList.remove('ccedit'); document.getElementById('cadds').classList.remove('on'); }
 function ccAddList(){ const sh = document.querySelector('#cadds .sheet'); sh.innerHTML = S.ccOff.length ? S.ccOff.map(id => `<div class="it" onclick="ccAdd('${id}')">+  ${CCNAMES[id]}</div>`).join('') : '<div class="em">Every control is already in Control Center</div>';
   document.getElementById('cadds').classList.add('on'); }
+// ---- Edit Widget (mirrors the Android app): long-press a widget, or tap it while the icons wobble
+const WACCENT = { red:'#ff453a', orange:'#ff9f0a', blue:'#0a84ff', green:'#30d158', purple:'#bf5af2' };
+const WOPT = {
+  wx:  { title:'Weather',  opts:[{ k:'unit', t:'Temperature', v:[['c','Celsius'],['f','Fahrenheit']] }] },
+  cal: { title:'Calendar', opts:[{ k:'accent', t:'Accent', v:Object.keys(WACCENT).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }] },
+  clk: { title:'Clock',    opts:[{ k:'face', t:'Face', v:[['light','Light'],['dark','Dark']] }, { k:'seconds', t:'Seconds Hand', v:[['on','On'],['off','Off']] }] }
+};
+const wget = (id, k) => { const o = WOPT[id].opts.find(o => o.k === k); return (S.wopt[id] || {})[k] || o.v[0][0]; };
+function applyWidgetOpts(){
+  renderWxTemps();
+  document.querySelectorAll('#calw [data-live="weekday"]').forEach(e => e.style.color = WACCENT[wget('cal', 'accent')]);
+  const clk = document.getElementById('clkw'); if (!clk) return;
+  const dark = wget('clk', 'face') === 'dark', ink = dark ? '#fff' : '#1c1c1e';
+  clk.querySelector('circle').setAttribute('fill', dark ? '#1c1c1e' : '#fff');
+  clk.querySelectorAll('line:not(.h):not(.m):not(.s)').forEach(l => l.setAttribute('stroke', ink));
+  clk.querySelectorAll('text').forEach(t => t.setAttribute('fill', ink));
+  clk.querySelectorAll('.h,.m').forEach(l => l.style.stroke = ink);
+  clk.querySelector('.s').style.display = wget('clk', 'seconds') === 'off' ? 'none' : '';
+}
+function openWEdit(id, fromLongPress){
+  const w = WOPT[id], sh = document.querySelector('#wedit .sheet');
+  const lbl = o => o.v.find(x => x[0] === wget(id, o.k))[1];
+  sh.innerHTML = `<div class="em" style="padding:4px 0 8px;font-weight:600;opacity:1">Edit “${w.title}”</div>` +
+    w.opts.map(o => `<div class="it" onclick="wCycle('${id}','${o.k}')">${o.t}<span style="float:right;opacity:.7">${lbl(o)}</span></div>`).join('') +
+    (fromLongPress ? `<div class="it" onclick="wClose();setJiggle(true)">Edit Home Screen</div>` : '') +
+    `<div class="it" style="text-align:center;font-weight:600;border:0" onclick="wClose()">Done</div>`;
+  document.getElementById('wedit').classList.add('on'); sh.dataset.id = id; sh.dataset.lp = fromLongPress ? 1 : '';
+}
+function wClose(){ document.getElementById('wedit').classList.remove('on'); }
+function wCycle(id, k){
+  const o = WOPT[id].opts.find(o => o.k === k), cur = wget(id, k), i = o.v.findIndex(x => x[0] === cur);
+  (S.wopt[id] = S.wopt[id] || {})[k] = o.v[(i + 1) % o.v.length][0];
+  save(); applyWidgetOpts(); const sh = document.querySelector('#wedit .sheet'); openWEdit(id, !!sh.dataset.lp);
+}
+(() => {
+  const we = document.getElementById('wedit'); let t = null, swallow = false;
+  we.addEventListener('pointerdown', e => e.stopPropagation()); we.addEventListener('pointerup', e => e.stopPropagation());
+  we.addEventListener('click', e => { if (e.target === we) wClose(); });
+  document.querySelectorAll('[data-wedit]').forEach(el => {
+    const id = el.dataset.wedit;
+    el.addEventListener('pointerdown', e => { clearTimeout(t); if (!home.classList.contains('jiggle')) t = setTimeout(() => { swallow = true; buzz(); openWEdit(id, true); }, 500); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, () => clearTimeout(t)));
+    el.addEventListener('pointermove', e => { if (e.movementX * e.movementX + e.movementY * e.movementY > 36) clearTimeout(t); });
+    el.addEventListener('click', e => {
+      if (swallow) { swallow = false; e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (home.classList.contains('jiggle')) { e.stopImmediatePropagation(); e.preventDefault(); openWEdit(id, false); }
+    }, true);
+  });
+  applyWidgetOpts();
+})();
 function ccAdd(id){ S.ccOff = S.ccOff.filter(x => x !== id); ccApplyOff(); save(); ccAddList(); }
 document.getElementById('cadds').addEventListener('click', e => { if (e.target.id === 'cadds') e.currentTarget.classList.remove('on'); });
 ccEl.querySelector('.tb .tbtn').onclick = e => { e.stopPropagation(); ccEnter(); };
