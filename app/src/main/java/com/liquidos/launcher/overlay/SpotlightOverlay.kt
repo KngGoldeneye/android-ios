@@ -51,6 +51,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private val cancel = TextView(context)
     private val suggestTitle = TextView(context)
     private val suggestRow = LinearLayout(context)
+    private val showMore = TextView(context)
+    private var moreOpen = false
     private val results = RecyclerView(context)
     private val keyboard = com.liquidos.launcher.ui.IosKeyboardView(context)
     private val adapter = ResultAdapter()
@@ -107,13 +109,17 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         cancel.setPadding(dpi(10f), dpi(6f), dpi(2f), dpi(6f))
         cancel.setOnClickListener { close() }
         fieldRow.addView(cancel)
-        column.addView(fieldRow)
-
+        val titleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         suggestTitle.text = "Siri Suggestions"; suggestTitle.setTextColor(0xB3FFFFFF.toInt()); suggestTitle.textSize = 11f
         suggestTitle.typeface = Fonts.medium; suggestTitle.setPadding(dpi(4f), dpi(14f), 0, dpi(6f))
-        column.addView(suggestTitle)
+        titleRow.addView(suggestTitle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        showMore.text = "Show More"; showMore.setTextColor(0xB3FFFFFF.toInt()); showMore.textSize = 11f; showMore.typeface = Fonts.medium
+        showMore.setPadding(dpi(8f), dpi(14f), dpi(6f), dpi(6f))
+        showMore.setOnClickListener { moreOpen = !moreOpen; showMore.text = if (moreOpen) "Show Less" else "Show More"; buildSuggestions() }
+        titleRow.addView(showMore)
+        column.addView(titleRow)
         val suggestCard = LiquidGlassView(context).apply { cornerRadius = dp(18f) }
-        suggestRow.orientation = LinearLayout.HORIZONTAL
+        suggestRow.orientation = LinearLayout.VERTICAL
         suggestRow.setPadding(dpi(4f), dpi(6f), dpi(4f), dpi(2f))
         suggestCard.addView(suggestRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         column.addView(suggestCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -122,6 +128,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         results.adapter = adapter
         results.overScrollMode = View.OVER_SCROLL_NEVER
         column.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dpi(8f) })
+        column.addView(fieldRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(8f); bottomMargin = dpi(8f) })
         // in-launcher keyboard: edge to edge under the results (the column has side padding, so pull it out with negative margins)
         keyboard.onText = { t -> val s = input.selectionStart.coerceAtLeast(0); input.text.insert(s, t) }
         keyboard.onBackspace = {
@@ -178,11 +185,17 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private fun buildSuggestions() {
         suggestRow.removeAllViews()
         val tileH = (host.profile.screenW * 0.2f).toInt()
-        for (a in AppRepository.suggestedApps(4)) {
-            val t = AppTileView(context)
-            t.app = a
-            t.setOnClickListener { host.launch(a, t); close() }
-            suggestRow.addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
+        val apps = AppRepository.suggestedApps(if (moreOpen) 8 else 4)
+        apps.chunked(4).forEach { chunk ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (a in chunk) {
+                val t = AppTileView(context)
+                t.app = a
+                t.setOnClickListener { host.launch(a, t); close() }
+                row.addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
+            }
+            repeat(4 - chunk.size) { row.addView(View(context), LinearLayout.LayoutParams(0, tileH, 1f)) }
+            suggestRow.addView(row)
         }
     }
 
@@ -191,6 +204,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         val token = ++queryToken
         val rows = ArrayList<Row>()
         suggestTitle.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+        showMore.visibility = suggestTitle.visibility
         (suggestRow.parent as View).visibility = suggestTitle.visibility
         if (query.isEmpty()) {
             val recent = AppRepository.recentApps().take(5)

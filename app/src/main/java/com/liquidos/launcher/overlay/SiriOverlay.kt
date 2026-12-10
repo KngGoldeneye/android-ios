@@ -86,8 +86,48 @@ class SiriOverlay(context: Context, host: OverlayHost) : SystemOverlay(context, 
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
     }
 
+    /** Built-in answers and actions; returns true when [l] was understood. Result is shown in the card, then Siri closes. */
+    private fun answer(l: String): Boolean {
+        fun done(msg: String, ms: Long = 1600) { sub.text = msg; postDelayed({ close() }, ms) }
+        val num = "(\\d+|an?|one|two|three|five|ten|fifteen|twenty|thirty)"
+        fun n(s: String) = when (s) { "a", "an", "one" -> 1; "two" -> 2; "three" -> 3; "five" -> 5; "ten" -> 10; "fifteen" -> 15; "twenty" -> 20; "thirty" -> 30; else -> s.toIntOrNull() ?: 1 }
+        Regex("timer.*?$num\\s*(second|minute|hour)").find(l)?.let { m ->
+            val v = n(m.groupValues[1]); val unit = m.groupValues[2]
+            val ms = v * when (unit) { "second" -> 1000L; "hour" -> 3600_000L; else -> 60_000L }
+            com.liquidos.launcher.core.LiveActivities.startTimer(context, ms); done("Timer set for $v $unit${if (v == 1) "" else "s"}"); return true
+        }
+        if (Regex("what('s| is) the time|what time is it").containsMatchIn(l)) { done(android.text.format.DateFormat.format("h:mm a", java.util.Date()).toString(), 3000); return true }
+        if (Regex("what('s| is) (the )?(date|day)|today's date").containsMatchIn(l)) { done(android.text.format.DateFormat.format("EEEE, d MMMM", java.util.Date()).toString(), 3000); return true }
+        if (Regex("(flashlight|torch)").containsMatchIn(l)) {
+            val on = !l.contains("off")
+            try {
+                val id = com.liquidos.launcher.core.SystemStateMonitor.torchCameraId
+                if (id != null) { (context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager).setTorchMode(id, on); done("Flashlight ${if (on) "on" else "off"}"); return true }
+            } catch (_: Exception) {}
+            done("I can't reach the flashlight"); return true
+        }
+        Regex("(do not disturb|focus|sleep mode)").find(l)?.let {
+            val fm = com.liquidos.launcher.core.FocusManager
+            val off = l.contains("off") || l.contains("stop") || l.contains("disable")
+            fm.set(if (off) null else (fm.list.firstOrNull { l.contains(it.name.lowercase()) }?.id ?: "dnd")); done(if (off) "Focus off" else "Focus on"); return true
+        }
+        if (Regex("^(play|resume|pause|stop) (the )?(music|song|audio)?$").containsMatchIn(l) || l == "pause" || l == "play") {
+            com.liquidos.launcher.core.LauncherNotificationService.playPause(context); done("OK"); return true
+        }
+        if (l.startsWith("next song") || l == "skip") { com.liquidos.launcher.core.LauncherNotificationService.next(context); done("Next"); return true }
+        if (Regex("stopwatch").containsMatchIn(l)) { com.liquidos.launcher.core.Stopwatch.toggle(); done("Stopwatch toggled"); return true }
+        Regex("^(call|dial|phone)\\s+(.+)$").find(l)?.let { m ->
+            val num2 = m.groupValues[2].filter { it.isDigit() || it == '+' }
+            if (num2.length >= 3) { close(); host.startIntentSafely(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num2"))) }
+            else { close(); host.startIntentSafely(Intent(Intent.ACTION_DIAL)) }
+            return true
+        }
+        return false
+    }
+
     private fun handle(q: String) {
         val l = q.lowercase(Locale.getDefault()).trim()
+        if (answer(l)) return
         val open = Regex("^(open|launch|start)\\s+(.+)$").find(l)
         if (open != null) {
             val name = open.groupValues[2]
