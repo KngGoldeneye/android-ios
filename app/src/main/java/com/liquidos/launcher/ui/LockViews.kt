@@ -78,6 +78,9 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private val date = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lens = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lensM = Matrix()
+    private val loc = IntArray(2)
     private val measure = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
     private val prefListener: (String) -> Unit = { k -> if (k.startsWith("clock_")) { geo = null; invalidate(); requestLayout() } }
@@ -98,7 +101,10 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private fun clockFont() = if (Prefs.clockTall) (if (Prefs.clockWeight <= 1) Fonts.medium else Fonts.bold) else when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
 
     /** Top / middle / bottom fill colours of the numerals for the chosen colour mode. */
-    private fun fillColors(): IntArray = when (val c = Prefs.clockColor) {
+    private fun fillColors(): IntArray = if (Prefs.getBool("clock_focus", false) && com.liquidos.launcher.core.FocusManager.active != null) {
+        val f = com.liquidos.launcher.core.FocusManager.active!!.color
+        intArrayOf((0xF5 shl 24) or (f and 0xFFFFFF), (0xDC shl 24) or (f and 0xFFFFFF), (0xB4 shl 24) or (f and 0xFFFFFF))
+    } else when (val c = Prefs.clockColor) {
         // iOS 27 glass: bright cream-white on top, letting the wallpaper show through lower down
         Prefs.CLOCK_GLASS -> intArrayOf(0xF8FFFCF5.toInt(), 0xC8FFFAF0.toInt(), 0x99FFF8EC.toInt())
         Prefs.CLOCK_WALLPAPER -> GlassEngine.accentLight.let { intArrayOf((0xF0 shl 24) or (it and 0xFFFFFF), (0xB8 shl 24) or (it and 0xFFFFFF), (0x90 shl 24) or (it and 0xFFFFFF)) }
@@ -155,20 +161,35 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val w = width.toFloat()
         val ds = dateSize(w)
         date.color = 0xFFFFFFFF.toInt(); date.alpha = 240; date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
-        date.textSize = ds; date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x2E000000)
-        c.drawText(DateFormat.format("EEE MMM d", Calendar.getInstance()).toString(), w / 2, dateBase(w), date)
+        date.textSize = ds; Typo.apply(date, ds, resources.displayMetrics.density); date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x2E000000)
+        c.drawText(DateFormat.format(when (Prefs.getInt("lock_date_style", 0)) { 1 -> "EEEE d MMMM"; 2 -> "d MMMM"; else -> "EEE MMM d" }, Calendar.getInstance()).toString(), w / 2, dateBase(w), date)
 
         val g = geometry(w)
         val base = baseY(w, g.capH)
         val top = base - g.capH
         c.save(); c.translate(w / 2, base)
         fill.style = Paint.Style.FILL
-        fill.shader = android.graphics.LinearGradient(0f, top - base, 0f, 0f, fillColors(), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
+        val glassy = Prefs.clockColor == Prefs.CLOCK_GLASS && !A11y.reduceTransparency && GlassEngine.blurred?.isRecycled == false
+        val gradTop = top - base
+        if (glassy) {
+            // real glass numerals: the wallpaper shows (blurred, refracted) through them, with lit edges
+            val b = GlassEngine.blurred!!
+            getLocationOnScreen(loc)
+            lensM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
+            lensM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
+            lens.style = Paint.Style.FILL
+            lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
+            lens.setShadowLayer(dp(14f), 0f, dp(4f), 0x40000000)
+            c.drawPath(g.path, lens)
+            lens.clearShadowLayer()
+        }
+        fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, fillColors(), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        fill.alpha = if (glassy) 190 else 255
+        if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
-        rim.shader = android.graphics.LinearGradient(0f, top - base, 0f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt(), 0xE0FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        rim.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt(), 0xE0FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
         rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
         c.drawPath(g.path, rim)
@@ -194,18 +215,23 @@ class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemState
         path.reset(); path.addRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, Path.Direction.CW)
         glass.draw(c, path, h)
         p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt(); p.textAlign = Paint.Align.CENTER
+        val slot = Prefs.getInt("lock_widget_slot", 0)
+        if (slot == 3) return
         val wx = WeatherRepository.current
-        val cx1 = w * 0.27f; val cx2 = w * 0.73f
+        val cx1 = if (slot == 1) w * 0.5f else w * 0.27f; val cx2 = if (slot == 2) w * 0.5f else w * 0.73f
+        if (slot != 2) {
         p.textSize = h * 0.38f; p.typeface = Fonts.medium
         c.drawText(wx?.let { "${it.temp}°" } ?: "--°", cx1, h * 0.52f, p)
-        p.textSize = h * 0.22f; p.typeface = Fonts.regular; p.alpha = 200
+        p.textSize = h * 0.22f; p.typeface = Fonts.regular; p.alpha = 200; Typo.apply(p, p.textSize, resources.displayMetrics.density)
         c.drawText(wx?.let { "H${it.high}° L${it.low}°" } ?: "Weather", cx1, h * 0.80f, p)
+        }
+        if (slot == 1) return
         val cal = Calendar.getInstance()
         p.alpha = 255; p.typeface = Fonts.bold; p.textSize = h * 0.22f; p.color = 0xFFFF453A.toInt()
         c.drawText(DateFormat.format("EEE", cal).toString().uppercase(Locale.getDefault()), cx2, h * 0.36f, p)
         p.color = 0xFFFFFFFF.toInt(); p.typeface = Fonts.medium; p.textSize = h * 0.40f
         c.drawText(cal.get(Calendar.DAY_OF_MONTH).toString(), cx2, h * 0.78f, p)
-        p.color = 0x33FFFFFF; c.drawRect(w / 2 - 0.5f, h * 0.22f, w / 2 + 0.5f, h * 0.78f, p)
+        if (slot == 0) { p.color = 0x33FFFFFF; c.drawRect(w / 2 - 0.5f, h * 0.22f, w / 2 + 0.5f, h * 0.78f, p) }
     }
 }
 

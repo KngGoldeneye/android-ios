@@ -17,6 +17,7 @@ import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.FolderItem
 import com.liquidos.launcher.core.HomeItem
 import com.liquidos.launcher.core.IosIconPackManager
+import com.liquidos.launcher.core.Prefs
 import androidx.dynamicanimation.animation.FloatPropertyCompat
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -85,7 +86,7 @@ class IconView(context: Context) : View(context) {
     }
     private val pressSpring = SpringAnimation(this, pressProp).apply { setMinimumVisibleChange(0.002f) }
     private fun animatePress(target: Float) {
-        pressSpring.setSpring(SpringForce(target).setStiffness(Springs.PRESS_STIFFNESS).setDampingRatio(if (target > 0f) 0.9f else Springs.PRESS_DAMPING))
+        pressSpring.setSpring(SpringForce(target).setStiffness(Springs.PRESS.k).setDampingRatio(if (Prefs.reduceMotion || target > 0f) 0.9f else Springs.PRESS_DAMPING))
         pressSpring.start()
     }
     private var dragging = false

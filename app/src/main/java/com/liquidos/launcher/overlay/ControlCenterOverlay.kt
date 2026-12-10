@@ -32,6 +32,7 @@ import com.liquidos.launcher.ui.ControlGalleryView
 import com.liquidos.launcher.ui.HomePagerView
 import com.liquidos.launcher.ui.NowPlayingPanelView
 import com.liquidos.launcher.ui.PageDotsView
+import com.liquidos.launcher.ui.DetailPanelView
 import com.liquidos.launcher.core.ScreenRecordRequestActivity
 import com.liquidos.launcher.core.ScreenRecordService
 import com.liquidos.launcher.core.Stopwatch
@@ -86,6 +87,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val content = Page(context)
     private val page2 = FrameLayout(context).apply { clipChildren = false }
     private val dots = PageDotsView(context)
+    private val tabs = com.liquidos.launcher.ui.SideTabsView(context)
+    private val privacy = com.liquidos.launcher.ui.PrivacyPillView(context)
+    private val page3 = FrameLayout(context).apply { clipChildren = false }
     private val editLayer = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
     private val scrim = View(context).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f; visibility = View.GONE }
     private val holder = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
@@ -146,6 +150,8 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val npPanel = NowPlayingPanelView(context)
     private val connPanel = ConnPanelView(context)
     private val timerPanel = TimerPanelView(context)
+    private val focusPanel = com.liquidos.launcher.ui.FocusPanelView(context)
+    private val focusListener: () -> Unit = { dnd.invalidate(); focusPanel.invalidate() }
 
     private val ctls = ArrayList<Ctl>()
     private val enabled = ArrayList<String>()
@@ -167,7 +173,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         override fun setValue(o: ControlCenterOverlay, v: Float) { o.panelProgress = v; o.applyPanel(v) }
     }).apply {
         setMinimumVisibleChange(0.002f)
-        setSpring(SpringForce().setStiffness(Springs.MORPH_STIFFNESS).setDampingRatio(Springs.MORPH_DAMPING))
+        setSpring(Springs.force(Springs.MORPH))
         addEndListener { _, _, value, _ -> if (!panelOpen && value <= 0.01f) finishPanel() }
     }
 
@@ -179,17 +185,19 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pager.addView(content); pager.addView(page2)
+        pager.addView(content); pager.addView(page2); pager.addView(page3)
         addView(tint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(dots, LayoutParams(0, 0))
+        addView(dots, LayoutParams(0, 0)); dots.visibility = View.GONE
+        addView(tabs, LayoutParams(0, 0)); addView(privacy, LayoutParams(0, 0))
+        tabs.onSelect = { pager.snapToPage(it) }
         addView(editLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scrim.setOnClickListener { hidePanel() }
         editLayer.setOnTouchListener { _, e -> dragTouch(e) }
         pager.listener = object : HomePagerView.Listener {
-            override fun onPageScrolled(position: Float) { dots.pos = position }
+            override fun onPageScrolled(position: Float) { dots.pos = position; tabs.pos = position }
             override fun onPageSelected(page: Int) {}
             override fun onOverscrollPastEnd() {}
             override fun shouldBlockIntercept(x: Float, y: Float) = editing
@@ -201,7 +209,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
             darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
-        page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
+        page2.addView(bigNp, LayoutParams(0, 0)); page3.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
@@ -252,9 +260,36 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         qr.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
         mirror.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) }
         power.setOnClickListener { Haptics.tick(it); host.openOverlay("lock") }
-        dnd.setOnClickListener { host.startIntentSafely(Intent("android.settings.ZEN_MODE_SETTINGS")) }
+        dnd.setOnClickListener { Haptics.tick(it); com.liquidos.launcher.core.FocusManager.toggle(); dnd.invalidate() }
+        dnd.setOnLongClickListener { Haptics.heavy(it); showFocusPanel(); true }
+        focusPanel.onChanged = { dnd.invalidate() }
         timer.setOnClickListener { Haptics.tick(it); showTimerPanel() }   // tap opens the timer panel, like the preview
         timer.setOnLongClickListener { Haptics.heavy(it); showTimerPanel(); true }
+        darkMode.setOnLongClickListener { Haptics.heavy(it); showDetail(darkMode, "Appearance",
+            DetailPanelView.Row("Light", checked = { !Prefs.autoAppearance && !Prefs.darkMode }) { Prefs.autoAppearance = false; Prefs.darkMode = false },
+            DetailPanelView.Row("Dark", checked = { !Prefs.autoAppearance && Prefs.darkMode }) { Prefs.autoAppearance = false; Prefs.darkMode = true },
+            DetailPanelView.Row("Automatic", checked = { Prefs.autoAppearance }) { Prefs.autoAppearance = true }); true }
+        haptics.setOnLongClickListener { Haptics.heavy(it); showDetail(haptics, "Haptics",
+            DetailPanelView.Row("Haptic Feedback", checked = { Prefs.hapticsEnabled }) { Prefs.hapticsEnabled = !Prefs.hapticsEnabled },
+            DetailPanelView.Row("Keyboard Clicks", checked = { Prefs.keyClicks }) { Prefs.keyClicks = !Prefs.keyClicks },
+            DetailPanelView.Row("Lock Sound", checked = { Prefs.lockSound }) { Prefs.lockSound = !Prefs.lockSound }); true }
+        lowPower.setOnLongClickListener { Haptics.heavy(it); showDetail(lowPower, "Battery",
+            DetailPanelView.Row("Charge", value = { SystemStateMonitor.batteryLevel.toString() + "%" + if (SystemStateMonitor.charging) " ⚡" else "" }) {},
+            DetailPanelView.Row("Low Power Mode", value = { if (SystemStateMonitor.powerSave) "On" else "Off" }) { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }); true }
+        alarm.setOnLongClickListener { Haptics.heavy(it); showDetail(alarm, "Alarm",
+            DetailPanelView.Row("Next Alarm", value = { nextAlarmText() }) {},
+            DetailPanelView.Row("Open Clock", value = { "›" }) { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) },
+            DetailPanelView.Row("New Alarm", value = { "›" }) { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SET_ALARM)) }); true }
+        hotspot.setOnLongClickListener { Haptics.heavy(it); showDetail(hotspot, "Personal Hotspot",
+            DetailPanelView.Row("Tethering Settings", value = { "›" }) { host.startIntentSafely(Intent("android.settings.TETHER_SETTINGS")) }); true }
+        screenRecord.setOnLongClickListener { Haptics.heavy(it); showDetail(screenRecord, "Screen Recording",
+            DetailPanelView.Row(if (ScreenRecordService.recording) "Stop Recording" else "Start Recording") { screenRecord.performClick() },
+            DetailPanelView.Row("Open Photos", value = { "›" }) { close(); host.startIntentSafely(Intent(Intent.ACTION_VIEW).setType("video/*")) }); true }
+        magnifier.setOnLongClickListener { Haptics.heavy(it); showDetail(magnifier, "Accessibility",
+            DetailPanelView.Row("Reduce Transparency", checked = { Prefs.reduceTransparency }) { Prefs.reduceTransparency = !Prefs.reduceTransparency },
+            DetailPanelView.Row("Reduce Motion", checked = { Prefs.reduceMotion }) { Prefs.reduceMotion = !Prefs.reduceMotion },
+            DetailPanelView.Row("Increase Contrast", checked = { Prefs.increaseContrast }) { Prefs.increaseContrast = !Prefs.increaseContrast },
+            DetailPanelView.Row("Android Accessibility", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }); true }
         timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
         calculator.setOnClickListener { openApp(R.drawable.ic_ios_calculator, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)) }
         camera.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
@@ -325,8 +360,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         // page 2: big Now Playing over the Connectivity list
         val pw = w - cmargin * 2
         (bigNp.layoutParams as LayoutParams).apply { width = pw; height = (pw * 1.2f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
-        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop + (pw * 1.2f).toInt() + cgap; gravity = Gravity.TOP or Gravity.START }
+        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
         (dots.layoutParams as LayoutParams).apply { width = (w * 0.2f).toInt(); height = (w * 0.016f).toInt().coerceAtLeast(4); leftMargin = (w - width) / 2; topMargin = h - pr.homeIndicatorZone - height * 5; gravity = Gravity.TOP or Gravity.START }
+        // right-edge page tabs and the privacy pill between "+" and power
+        (tabs.layoutParams as LayoutParams).apply { width = (cmargin * 0.9f).toInt(); height = (cu * 3.2f).toInt(); leftMargin = w - width - (cmargin * 0.05f).toInt(); topMargin = ctop + cu / 2; gravity = Gravity.TOP or Gravity.START }
+        val pw2 = privacy.desiredWidth(tb)
+        (privacy.layoutParams as LayoutParams).apply { width = pw2; height = tb; leftMargin = (w - pw2) / 2; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
         relayout()
     }
 
@@ -367,7 +406,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private fun enterEdit() {
         if (editing || panelOpen) return
         editing = true; content.block = true
-        plus.visibility = View.GONE; power.visibility = View.GONE
+        plus.visibility = View.GONE; power.visibility = View.GONE; privacy.visibility = View.GONE
         editLayer.visibility = View.VISIBLE; doneBtn.visibility = View.VISIBLE; addBtn.visibility = View.VISIBLE
         buildBadges()
         pager.snapToPage(0)
@@ -380,6 +419,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         stopJiggle(); clearBadges()
         editLayer.visibility = View.GONE; doneBtn.visibility = View.GONE; addBtn.visibility = View.GONE
         plus.visibility = View.VISIBLE; power.visibility = View.VISIBLE
+        privacy.visibility = if (com.liquidos.launcher.ui.Privacy.label != null) View.VISIBLE else View.GONE
     }
 
     private fun clearBadges() { badges.forEach { editLayer.removeView(it) }; badges.clear() }
@@ -502,6 +542,15 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     // ------------------------------------------------------------------ morph panels
     private fun showConnPanel() { updateRadioRows(); showPanel(connectivity, connPanel, (width * 0.8f).toInt(), (width * 0.66f).toInt()) }
     private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.84f).toInt(), (width * 1.05f).toInt()) }
+    private fun showFocusPanel() { showPanel(dnd, focusPanel, (width * 0.82f).toInt(), (width * 0.2f * (com.liquidos.launcher.core.FocusManager.list.size + 1)).toInt()) }
+    /** Generic long-press panel for tiles without a dedicated one. */
+    private fun showDetail(src: View, title: String, vararg rows: DetailPanelView.Row) {
+        val d = DetailPanelView(context)
+        d.title = title; d.rows = rows.toList()
+        d.onAction = { d.invalidate(); refresh() }
+        showPanel(src, d, (width * 0.78f).toInt(), (width * 0.2f * (rows.size + 1.2f)).toInt())
+    }
+
     private fun showTimerPanel() { showPanel(timer, timerPanel, (width * 0.78f).toInt(), (width * 0.86f).toInt()) }
     private fun showSliderPanel(src: GlassSlider, set: (Float, Boolean) -> Unit) {
         val big = GlassSlider(context, src.glyph, src.accent)
@@ -526,6 +575,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         scrim.visibility = View.VISIBLE; holder.visibility = View.VISIBLE
         src.alpha = 0f
         panelProgress = 0f; applyPanel(0f)
+        panelSpring.spring = Springs.force(Springs.MORPH)
         panelSpring.animateToFinalPosition(1f)
     }
 
@@ -559,7 +609,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
         backdrop.alpha = c; tint.alpha = c
-        pager.alpha = c; dots.alpha = c
+        pager.alpha = c; dots.alpha = c; tabs.alpha = c; privacy.alpha = c
         pager.translationY = -(1f - p) * height * 0.1f
         val s = 0.92f + 0.08f * c
         pager.scaleX = s; pager.scaleY = s
@@ -568,6 +618,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     override fun onWillOpen() {
         SystemStateMonitor.add(this)
+        com.liquidos.launcher.core.FocusManager.add(focusListener)
         LauncherNotificationService.add(mediaListener)
         LiveActivities.add(liveListener)
         ScreenRecordService.add(recordListener)
@@ -586,6 +637,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     override fun onClosed() {
         exitEdit(); hidePanelNow()
         SystemStateMonitor.remove(this)
+        com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(mediaListener)
         LiveActivities.remove(liveListener)
         ScreenRecordService.remove(recordListener)
@@ -612,6 +664,11 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     override fun onBackgroundTap(x: Float, y: Float) { close() }
 
+    private fun nextAlarmText(): String {
+        val a = (context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock ?: return "None"
+        return android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(context)) "EEE H:mm" else "EEE h:mm a", a.triggerTime).toString()
+    }
+
     private fun refresh() {
         val s = SystemStateMonitor
         connectivity.toggles[0].on = s.airplaneOn
@@ -622,7 +679,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         updateRadioRows()
         flashlight.active = s.torchOn
         rotation.active = s.rotationLocked
-        dnd.active = false
+        dnd.active = com.liquidos.launcher.core.FocusManager.activeId != null
         silent.active = s.ringerSilent
         darkMode.active = Prefs.isDarkNow()
         haptics.active = Prefs.hapticsEnabled

@@ -25,8 +25,19 @@ object WidgetConfig {
             Opt("smart", "Smart Rotate", onOff, "on"),
             Opt("weather", "Weather", onOff, "on"), Opt("calendar", "Calendar", onOff, "on"),
             Opt("battery", "Batteries", onOff, "on"), Opt("clock", "Clock", onOff, "on"))
+        WidgetType.ACTIVITY -> listOf(Opt("goal", "Step Goal", listOf("5000" to "5,000", "8000" to "8,000", "10000" to "10,000", "12000" to "12,000"), "8000"))
+        WidgetType.CALENDAR_MONTH -> listOf(Opt("accent", "Accent", listOf("red" to "Red", "orange" to "Orange", "blue" to "Blue", "green" to "Green", "purple" to "Purple"), "red"))
         else -> emptyList()
     }
+
+    /** Free-text option edited through an alert: (option key, sheet label, alert title, hint) for the widgets that have one. */
+    fun textOption(t: WidgetType): List<TextOpt> = when (t) {
+        WidgetType.NOTES, WidgetType.NOTES_WIDE -> listOf(TextOpt("text", "Edit Note…", "Note", null))
+        WidgetType.STOCKS, WidgetType.STOCKS_WIDE -> listOf(TextOpt("symbols", "Edit Symbols…", "Symbols", "Comma separated, e.g. aapl, msft, tsla"))
+        WidgetType.REMINDERS, WidgetType.REMINDERS_WIDE -> listOf(TextOpt("items", "Clear Completed", "", null))
+        else -> emptyList()
+    }
+    class TextOpt(val key: String, val label: String, val title: String, val hint: String?)
 
     fun get(opts: Map<String, String>, key: String): String? = opts[key]
 

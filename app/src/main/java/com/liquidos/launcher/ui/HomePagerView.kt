@@ -46,7 +46,7 @@ class HomePagerView(context: Context) : ViewGroup(context) {
         override fun setValue(o: HomePagerView, v: Float) { o.scrollTo(v.roundToInt(), 0) }
     }
     private val spring = SpringAnimation(this, scrollProp).also {
-        it.setSpring(SpringForce().setDampingRatio(Springs.PAGE_DAMPING).setStiffness(Springs.PAGE_STIFFNESS))
+        it.setSpring(Springs.force(Springs.Preset(Springs.PAGE_STIFFNESS, Springs.PAGE_DAMPING)))
     }
 
     val pageCount: Int get() = childCount
@@ -80,7 +80,7 @@ class HomePagerView(context: Context) : ViewGroup(context) {
         val changed = target != currentPage
         currentPage = target
         if (!animate || width == 0) { spring.cancel(); scrollTo(target * width, 0) }
-        else { spring.setStartVelocity(-velocityX); spring.animateToFinalPosition((target * width).toFloat()) }
+        else { spring.spring = Springs.force(Springs.Preset(Springs.PAGE_STIFFNESS, Springs.PAGE_DAMPING)); spring.setStartVelocity(-velocityX); spring.animateToFinalPosition((target * width).toFloat()) }
         if (changed) listener?.onPageSelected(target)
     }
 

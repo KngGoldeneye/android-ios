@@ -36,7 +36,18 @@ enum class WidgetType(val spanX: Int, val spanY: Int, val title: String, val sub
     WEATHER(2, 2, "Weather", "Current conditions"),
     BATTERY(2, 2, "Batteries", "Battery ring"),
     CALENDAR(2, 2, "Calendar", "Today and up next"),
-    STACK(2, 2, "Smart Stack", "Weather, Calendar, Batteries and Clock — swipe up or down")
+    STACK(2, 2, "Smart Stack", "Weather, Calendar, Batteries and Clock — swipe up or down"),
+    NOTES(2, 2, "Notes", "A short note on your Home Screen"),
+    NOTES_WIDE(4, 2, "Notes", "A wider note"),
+    REMINDERS(2, 2, "Reminders", "A checklist you can tick off"),
+    REMINDERS_WIDE(4, 2, "Reminders", "A wider checklist"),
+    PHOTOS(2, 2, "Photos", "A recent picture from your gallery"),
+    PHOTOS_WIDE(4, 2, "Photos", "A wide featured photo"),
+    PHOTOS_LARGE(4, 4, "Photos", "A large featured photo"),
+    ACTIVITY(2, 2, "Activity", "Steps, walking minutes and distance rings"),
+    STOCKS(2, 2, "Stocks", "Delayed quotes for your symbols"),
+    STOCKS_WIDE(4, 2, "Stocks", "Quotes in a wide card"),
+    CALENDAR_MONTH(4, 4, "Calendar", "The whole month at a glance")
 }
 
 sealed class HomeItem {

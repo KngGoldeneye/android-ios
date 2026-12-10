@@ -32,6 +32,13 @@ class GlassPainter(private val view: View) {
         }
         view.getLocationOnScreen(loc)
         val level = GlassEngine.level
+        if (A11y.reduceTransparency) {
+            fill.color = A11y.solid(if (dark) 1 else 0); c.drawPath(path, fill)
+            rim.shader = null; rim.strokeWidth = maxOf(1f, view.dp(0.75f)); rimH = -1f
+            rim.color = if (A11y.increaseContrast) (if (Appearance.dark()) 0xA6FFFFFF.toInt() else 0x8C000000.toInt()) else 0x24000000
+            c.drawPath(path, rim)
+            return
+        }
         shader?.let { sh ->
             m.setScale(GlassEngine.screenW / b!!.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
             m.postTranslate(-loc[0] - offsetX, -loc[1] - offsetY)
@@ -44,8 +51,8 @@ class GlassPainter(private val view: View) {
         c.drawPath(path, fill)
         if (rimH != height) {
             rimH = height
-            rim.shader = LinearGradient(0f, 0f, 0f, height, 0x4DFFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP)
-            rim.strokeWidth = maxOf(1f, view.dp(0.75f))
+            rim.shader = LinearGradient(0f, 0f, 0f, height, 0xA6FFFFFF.toInt(), 0x4DFFFFFF, Shader.TileMode.CLAMP)
+            rim.strokeWidth = maxOf(1f, view.dp(1f))
         }
         c.drawPath(path, rim)
     }

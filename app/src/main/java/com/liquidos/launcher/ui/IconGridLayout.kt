@@ -102,8 +102,8 @@ class IconGridLayout(context: Context, val isDock: Boolean = false) : ViewGroup(
             if (animateNext && old != null && (old[0] != v.left || old[1] != v.top)) {
                 v.translationX = (old[0] - v.left).toFloat() + v.translationX
                 v.translationY = (old[1] - v.top).toFloat() + v.translationY
-                v.spring(DynamicAnimation.TRANSLATION_X, 0f, SpringForce.STIFFNESS_MEDIUM)
-                v.spring(DynamicAnimation.TRANSLATION_Y, 0f, SpringForce.STIFFNESS_MEDIUM)
+                v.spring(DynamicAnimation.TRANSLATION_X, 0f, Springs.FOLDER)
+                v.spring(DynamicAnimation.TRANSLATION_Y, 0f, Springs.FOLDER)
             }
             lastPos[v] = intArrayOf(v.left, v.top)
         }

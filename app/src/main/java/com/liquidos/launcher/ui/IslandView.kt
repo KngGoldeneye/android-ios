@@ -19,6 +19,7 @@ import androidx.dynamicanimation.animation.SpringForce
 import com.liquidos.launcher.core.LauncherNotificationService
 import com.liquidos.launcher.core.LiveActivities
 import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.core.SystemStateMonitor
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -56,6 +57,18 @@ class IslandView(context: Context) : View(context) {
     private var musicActive = false
     private var timerActive = false
     private var ringing = false
+    // minimal live activities: stopwatch, and a short "charging" flash when a charger is plugged in
+    private var stopActive = false
+    private var flashUntil = 0L
+    private var wasCharging = SystemStateMonitor.charging
+    private val sysListener = object : SystemStateMonitor.Listener {
+        override fun onSystemStateChanged() {
+            val ch = SystemStateMonitor.charging
+            if (ch && !wasCharging && Prefs.liveActivities) flashUntil = SystemClock.elapsedRealtime() + 3000
+            wasCharging = ch
+            refresh()
+        }
+    }
     private var lastPlaying = 0L
     private var ticks = 0
 
@@ -78,7 +91,7 @@ class IslandView(context: Context) : View(context) {
     private val listener: () -> Unit = { refresh() }
     private val tick = object : Runnable {
         override fun run() {
-            if (!musicActive && !timerActive) return
+            if (!musicActive && !timerActive && !stopActive && !flashing()) { refresh(); return }
             invalidate()
             if (++ticks % 12 == 0) refresh()
             postDelayed(this, 80)
@@ -88,12 +101,12 @@ class IslandView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        LauncherNotificationService.add(listener); LiveActivities.add(listener)
+        LauncherNotificationService.add(listener); LiveActivities.add(listener); SystemStateMonitor.add(sysListener)
         refresh()
     }
 
     override fun onDetachedFromWindow() {
-        LauncherNotificationService.remove(listener); LiveActivities.remove(listener)
+        LauncherNotificationService.remove(listener); LiveActivities.remove(listener); SystemStateMonitor.remove(sysListener)
         removeCallbacks(tick); removeCallbacks(autoCollapse)
         compactSpring.cancel(); expandSpring.cancel()
         super.onDetachedFromWindow()
@@ -110,16 +123,21 @@ class IslandView(context: Context) : View(context) {
         musicActive = rawMusic && !hidden
         timerActive = rawTimer && !hidden
         ringing = timerActive && LiveActivities.timerRinging
-        val show = musicActive || timerActive
+        val rawStop = Prefs.liveActivities && com.liquidos.launcher.core.Stopwatch.running
+        stopActive = rawStop && !hidden && !musicActive && !timerActive
+        val flash = flashing() && !hidden && !musicActive && !timerActive && !stopActive
+        val show = musicActive || timerActive || stopActive || flash
         val target = if (show) 1f else 0f
         if (target != compactTarget) { compactTarget = target; compactSpring.animateToFinalPosition(target) }
         if (ringing && !wantExpanded) setExpanded(true)
         if (!show && wantExpanded) setExpanded(false)
         if (wantExpanded) { val e = expandedExtra(); if (e != extraH) { extraH = e; requestLayout() } }
         // keep ticking while something is live, even if hidden by the lock screen, so it comes back by itself
-        if (rawMusic || rawTimer) { removeCallbacks(tick); postDelayed(tick, 80) } else removeCallbacks(tick)
+        if (rawMusic || rawTimer || rawStop || flash) { removeCallbacks(tick); postDelayed(tick, 80) } else removeCallbacks(tick)
         invalidate()
     }
+
+    private fun flashing() = SystemClock.elapsedRealtime() < flashUntil
 
     private fun setExpanded(on: Boolean) {
         wantExpanded = on
@@ -204,6 +222,25 @@ class IslandView(context: Context) : View(context) {
         // left wing: album art, or the timer glyph when only a timer runs
         if (musicActive) drawArt(c, leftX, cy - s / 2f, min(s, leftLimit - leftX))
         else if (timerActive) Glyphs.draw(c, Glyphs.G.TIMER, leftX + s / 2f, cy, s, orange)
+        if (!musicActive && !timerActive) {
+            if (stopActive) {
+                val green = 0xFF30D158.toInt()
+                Glyphs.draw(c, Glyphs.G.STOPWATCH, leftX + s / 2f, cy, s, green)
+                tp.typeface = Fonts.medium; tp.color = green; tp.textAlign = Paint.Align.RIGHT; tp.alpha = 255
+                tp.textSize = bh * 0.44f
+                val txt = com.liquidos.launcher.core.Stopwatch.format(com.liquidos.launcher.core.Stopwatch.elapsed())
+                val avail = rightEdge - rightStart; val tw = tp.measureText(txt)
+                if (tw > avail) tp.textSize *= avail / tw
+                c.drawText(txt, rightEdge, cy - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2f, tp)
+            } else {
+                val green = 0xFF30D158.toInt()
+                Glyphs.draw(c, Glyphs.G.BOLT, leftX + s / 2f, cy, s, green)
+                tp.typeface = Fonts.medium; tp.color = green; tp.textAlign = Paint.Align.RIGHT; tp.alpha = 255
+                tp.textSize = bh * 0.44f
+                c.drawText("${SystemStateMonitor.batteryLevel}%", rightEdge, cy - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2f, tp)
+            }
+            return
+        }
         // right wing: remaining time, or the equaliser
         if (timerActive) {
             val txt = if (ringing) "00:00" else LiveActivities.format(LiveActivities.timerRemaining())
