@@ -86,6 +86,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val content = Page(context)
     private val page2 = FrameLayout(context).apply { clipChildren = false }
     private val dots = PageDotsView(context)
+    private val tabs = com.liquidos.launcher.ui.SideTabsView(context)
+    private val privacy = com.liquidos.launcher.ui.PrivacyPillView(context)
+    private val page3 = FrameLayout(context).apply { clipChildren = false }
     private val editLayer = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
     private val scrim = View(context).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f; visibility = View.GONE }
     private val holder = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
@@ -181,17 +184,19 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pager.addView(content); pager.addView(page2)
+        pager.addView(content); pager.addView(page2); pager.addView(page3)
         addView(tint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(dots, LayoutParams(0, 0))
+        addView(dots, LayoutParams(0, 0)); dots.visibility = View.GONE
+        addView(tabs, LayoutParams(0, 0)); addView(privacy, LayoutParams(0, 0))
+        tabs.onSelect = { pager.snapToPage(it) }
         addView(editLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scrim.setOnClickListener { hidePanel() }
         editLayer.setOnTouchListener { _, e -> dragTouch(e) }
         pager.listener = object : HomePagerView.Listener {
-            override fun onPageScrolled(position: Float) { dots.pos = position }
+            override fun onPageScrolled(position: Float) { dots.pos = position; tabs.pos = position }
             override fun onPageSelected(page: Int) {}
             override fun onOverscrollPastEnd() {}
             override fun shouldBlockIntercept(x: Float, y: Float) = editing
@@ -203,7 +208,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
             darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
-        page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
+        page2.addView(bigNp, LayoutParams(0, 0)); page3.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
@@ -329,8 +334,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         // page 2: big Now Playing over the Connectivity list
         val pw = w - cmargin * 2
         (bigNp.layoutParams as LayoutParams).apply { width = pw; height = (pw * 1.2f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
-        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop + (pw * 1.2f).toInt() + cgap; gravity = Gravity.TOP or Gravity.START }
+        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
         (dots.layoutParams as LayoutParams).apply { width = (w * 0.2f).toInt(); height = (w * 0.016f).toInt().coerceAtLeast(4); leftMargin = (w - width) / 2; topMargin = h - pr.homeIndicatorZone - height * 5; gravity = Gravity.TOP or Gravity.START }
+        // right-edge page tabs and the privacy pill between "+" and power
+        (tabs.layoutParams as LayoutParams).apply { width = (cmargin * 0.9f).toInt(); height = (cu * 3.2f).toInt(); leftMargin = w - width - (cmargin * 0.05f).toInt(); topMargin = ctop + cu / 2; gravity = Gravity.TOP or Gravity.START }
+        val pw2 = privacy.desiredWidth(tb)
+        (privacy.layoutParams as LayoutParams).apply { width = pw2; height = tb; leftMargin = (w - pw2) / 2; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
         relayout()
     }
 
@@ -371,7 +380,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private fun enterEdit() {
         if (editing || panelOpen) return
         editing = true; content.block = true
-        plus.visibility = View.GONE; power.visibility = View.GONE
+        plus.visibility = View.GONE; power.visibility = View.GONE; privacy.visibility = View.GONE
         editLayer.visibility = View.VISIBLE; doneBtn.visibility = View.VISIBLE; addBtn.visibility = View.VISIBLE
         buildBadges()
         pager.snapToPage(0)
@@ -384,6 +393,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         stopJiggle(); clearBadges()
         editLayer.visibility = View.GONE; doneBtn.visibility = View.GONE; addBtn.visibility = View.GONE
         plus.visibility = View.VISIBLE; power.visibility = View.VISIBLE
+        privacy.visibility = if (com.liquidos.launcher.ui.Privacy.label != null) View.VISIBLE else View.GONE
     }
 
     private fun clearBadges() { badges.forEach { editLayer.removeView(it) }; badges.clear() }
@@ -565,7 +575,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
         backdrop.alpha = c; tint.alpha = c
-        pager.alpha = c; dots.alpha = c
+        pager.alpha = c; dots.alpha = c; tabs.alpha = c; privacy.alpha = c
         pager.translationY = -(1f - p) * height * 0.1f
         val s = 0.92f + 0.08f * c
         pager.scaleX = s; pager.scaleY = s
