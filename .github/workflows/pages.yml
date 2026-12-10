@@ -1,0 +1,44 @@
+name: Deploy preview to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - preview_3inch.html
+      - fonts/**
+      - app/src/main/res/drawable-nodpi/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/app/src/main/res
+          cp preview_3inch.html _site/index.html
+          cp -r fonts _site/fonts
+          cp -r app/src/main/res/drawable-nodpi _site/app/src/main/res/drawable-nodpi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
