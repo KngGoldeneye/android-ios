@@ -130,10 +130,22 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
         val startScale = sw / panel.width
         val s = startScale + (1f - startScale) * p
         panel.scaleX = s; panel.scaleY = s
+        // morph: starts as the icon's rounded square and settles into the panel's corner radius (visual radius stays constant under the scale)
+        val r = panel.width * 0.22f + (host.profile.folderPanelCorner - panel.width * 0.22f) * p.coerceIn(0f, 1f)
+        if (kotlin.math.abs(panel.cornerRadius - r) > 0.5f) panel.cornerRadius = r
         val pcx = panel.left + panel.width / 2f; val pcy = panel.top + panel.height / 2f
         panel.translationX = (source.exactCenterX() - pcx) * (1f - p)
         panel.translationY = (source.exactCenterY() - pcy) * (1f - p)
         grid.alpha = ((c - 0.3f) / 0.7f).coerceIn(0f, 1f)
+        // tiles bloom out of the icon: staggered scale from the panel centre
+        val n = grid.childCount
+        for (i in 0 until n) {
+            val v = grid.getChildAt(i)
+            val lag = 0.35f * i / maxOf(1, n)
+            val t = ((p - lag) / (1f - 0.35f)).coerceIn(0f, 1.15f)
+            val k = 0.55f + 0.45f * minOf(1f, t) + 0.03f * kotlin.math.sin(minOf(1f, t) * Math.PI).toFloat()
+            if (!jiggle) { v.scaleX = k; v.scaleY = k }
+        }
         panel.invalidateGlass()
     }
 

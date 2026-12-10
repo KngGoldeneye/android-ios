@@ -40,26 +40,26 @@ class PageIndicatorView(context: Context) : View(context), GlassSampler {
         val cx = width / 2f; val cy = height / 2f
         val gap = dotSize * 1.35f
         val dotsW = pageCount * dotSize + (pageCount - 1) * gap
-        p.textSize = height * 0.36f; p.typeface = Fonts.medium
-        val searchW = p.measureText("Search") + height * 0.9f
+        p.textSize = height * 0.32f; p.typeface = Fonts.medium
+        val searchW = p.measureText("Search") + height * 0.8f
         val pillW = dotsW + dotSize * 3 + (searchW - dotsW - dotSize * 3) * (1f - dotsAlpha)
-        val pillH = height * 0.66f
+        val pillH = height * 0.56f
         rect.set(cx - pillW / 2, cy - pillH / 2, cx + pillW / 2, cy + pillH / 2)
         path.reset(); path.addRoundRect(rect, pillH / 2, pillH / 2, Path.Direction.CW)
-        glass.draw(c, path, height.toFloat())
+        glass.draw(c, path, height.toFloat(), extraTint = -0.07f)
 
         // "Search" label with a magnifier
         if (dotsAlpha < 1f) {
             p.color = ((1f - dotsAlpha) * 235).toInt() shl 24 or 0xFFFFFF
             p.textAlign = Paint.Align.LEFT
             val tw = p.measureText("Search")
-            val total = tw + height * 0.34f
+            val total = tw + height * 0.3f
             val sx = cx - total / 2
-            val r = height * 0.09f
+            val r = height * 0.08f
             Glyphs.draw(c, Glyphs.G.SEARCH, sx + r * 1.3f, cy, r * 3.2f, p.color)
             p.style = Paint.Style.FILL
             val fm = p.fontMetrics
-            c.drawText("Search", sx + height * 0.34f, cy - (fm.ascent + fm.descent) / 2, p)
+            c.drawText("Search", sx + height * 0.3f, cy - (fm.ascent + fm.descent) / 2, p)
         }
         if (dotsAlpha > 0f) {
             var x = cx - dotsW / 2 + dotSize / 2
