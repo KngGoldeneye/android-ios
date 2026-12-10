@@ -63,6 +63,8 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
 
 /** iOS vertical pill slider (brightness / volume): glass track with a white fill that rises. */
 class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8E8E93.toInt()) : LiquidGlassView(context) {
+    /** Shown instead of [glyph] when the slider is at zero (e.g. a crossed-out speaker for volume). */
+    var zeroGlyph: Glyphs.G? = null
     var value = 0.5f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     var onChange: ((Float, Boolean) -> Unit)? = null
@@ -91,7 +93,7 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
         canvas.drawRect(0f, h * (1f - value), w, h, p)
         canvas.restore()
         val gy = h - w * 0.5f
-        Glyphs.draw(canvas, glyph, w / 2, gy, w * 0.38f, if (value * h > h - gy + w * 0.2f) accent else 0xFFFFFFFF.toInt())
+        Glyphs.draw(canvas, if (value <= 0.001f) zeroGlyph ?: glyph else glyph, w / 2, gy, w * 0.38f, if (value * h > h - gy + w * 0.2f) accent else 0xFFFFFFFF.toInt())
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

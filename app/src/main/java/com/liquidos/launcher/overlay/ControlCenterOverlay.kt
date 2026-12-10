@@ -95,7 +95,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val qr = CcButton(context, Glyphs.G.QR)
     private val silent = CcButton(context, Glyphs.G.BELL, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val brightness = GlassSlider(context, Glyphs.G.SUN, 0xFFFFB800.toInt())
-    private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF0A84FF.toInt())
+    private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF0A84FF.toInt()).apply { zeroGlyph = Glyphs.G.MUTE }
     private val flashlight = CcButton(context, Glyphs.G.FLASHLIGHT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val timer = CcButton(context, Glyphs.G.TIMER, 0xFFFF9F0A.toInt(), 0xFFFFFFFF.toInt())
     private val calculator = CcButton(context, Glyphs.G.CALCULATOR)
