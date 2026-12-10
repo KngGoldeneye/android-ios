@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
@@ -51,6 +52,7 @@ object AppRepository {
         app = ctx.applicationContext
         launcherApps = app.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
         SwitcherSnapshots.init(app)
+        Prefs.addListener { k -> if (k == "icon_style" || k == "icon_tint") rebuildIcons() }
         loadUsage()
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageAdded(packageName: String, user: UserHandle) = reloadPackage(packageName, user, added = true)
@@ -127,6 +129,15 @@ object AppRepository {
         keys.forEach { apps.remove(it); removeKeyFromLayout(it) }
         commit()
         listeners.forEach { it.onAppsLoaded() }
+    }
+
+    /** Re-masks every icon after the icon style / tint changed (Settings → Appearance → Icon Style). */
+    fun rebuildIcons() {
+        worker.execute {
+            val icons = HashMap<String, Bitmap>()
+            for (info in launcherApps.getActivityList(null, Process.myUserHandle())) icons[keyOf(info.componentName)] = IosIconPackManager.makeIcon(app, info, iconSize)
+            main.post { icons.forEach { (k, b) -> apps[k]?.icon = b }; listeners.forEach { it.onAppsLoaded() } }
+        }
     }
 
     /** Re-draws the date-dependent Calendar icon (call when the day changes). */

@@ -104,6 +104,15 @@ class LauncherNotificationService : NotificationListenerService() {
             it.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: it.getBitmap(MediaMetadata.METADATA_KEY_ART)
         }
         val isPlaying: Boolean get() = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+        /** Track length in ms, or 0 for streams that don't report one. */
+        val mediaDuration: Long get() = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        /** Current position in ms, extrapolated from the last playback-state update while playing. */
+        val mediaPosition: Long get() {
+            val s = controller?.playbackState ?: return 0L
+            if (s.state != PlaybackState.STATE_PLAYING) return s.position
+            return (s.position + (android.os.SystemClock.elapsedRealtime() - s.lastPositionUpdateTime) * s.playbackSpeed).toLong()
+        }
+        fun seekTo(pos: Long) { controller?.transportControls?.seekTo(pos.coerceAtLeast(0L)) }
 
         /** Works even without notification access, via media key events. */
         fun playPause(ctx: Context) {

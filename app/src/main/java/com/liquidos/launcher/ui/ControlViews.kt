@@ -31,7 +31,12 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
 
     init { glassStyle = STYLE_DARK; isClickable = true }
 
-    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); highlight = if (pressed) 0.6f else 0f; scaleX = if (pressed) 0.96f else 1f; scaleY = scaleX }
+    override fun setPressed(pressed: Boolean) {
+        super.setPressed(pressed); highlight = if (pressed) 0.6f else 0f
+        val s = if (pressed) 0.94f else 1f   // spring squish, like iOS interactive glass
+        spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, s, 600f, 0.6f)
+        spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, s, 600f, 0.6f)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -64,6 +69,10 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private var startY = 0f; private var startV = 0f
+    /** Fires when the finger rests on the slider for ~0.45 s (Control Center expands it). */
+    var onLongPress: (() -> Unit)? = null
+    private var longFired = false
+    private val longRunnable = Runnable { longFired = true; Haptics.heavy(this); onLongPress?.invoke() }
 
     init { glassStyle = STYLE_DARK }
 
@@ -87,11 +96,21 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { startY = e.y; startV = value; parent?.requestDisallowInterceptTouchEvent(true); scaleX = 1.04f; scaleY = 1.02f }
-            MotionEvent.ACTION_MOVE -> { value = startV + (startY - e.y) / height; onChange?.invoke(value, false) }
+            MotionEvent.ACTION_DOWN -> {
+                startY = e.y; startV = value; longFired = false
+                if (onLongPress != null) postDelayed(longRunnable, 450)
+                parent?.requestDisallowInterceptTouchEvent(true); scaleX = 1.04f; scaleY = 1.02f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (longFired) return true
+                if (kotlin.math.abs(e.y - startY) > 12f) removeCallbacks(longRunnable)
+                value = startV + (startY - e.y) / height; onChange?.invoke(value, false)
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longRunnable); scaleX = 1f; scaleY = 1f
+                if (longFired) { longFired = false; return true }
                 if (kotlin.math.abs(e.y - startY) < 8f) value = 1f - e.y / height
-                onChange?.invoke(value, true); scaleX = 1f; scaleY = 1f
+                onChange?.invoke(value, true)
             }
         }
         return true
@@ -155,6 +174,9 @@ class NowPlayingModule(context: Context) : LiquidGlassView(context) {
     var onPlayPause: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
     var onOpen: (() -> Unit)? = null
+    var onLongPress: (() -> Unit)? = null
+    private var longFired = false
+    private val longRunnable = Runnable { longFired = true; Haptics.heavy(this); onLongPress?.invoke() }
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val rect = RectF()
@@ -192,7 +214,11 @@ class NowPlayingModule(context: Context) : LiquidGlassView(context) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { longFired = false; if (onLongPress != null) postDelayed(longRunnable, 450) }
+        if (e.actionMasked == MotionEvent.ACTION_CANCEL) removeCallbacks(longRunnable)
         if (e.actionMasked == MotionEvent.ACTION_UP) {
+            removeCallbacks(longRunnable)
+            if (longFired) { longFired = false; return true }
             Haptics.tick(this)
             if (e.y > height * 0.68f) when {
                 e.x < width * 0.36f -> onPrev?.invoke()

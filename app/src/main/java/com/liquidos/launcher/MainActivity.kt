@@ -124,7 +124,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         dockGlass = findViewById(R.id.dock)
         homeIndicator = findViewById(R.id.home_indicator)
         overlayLayer = findViewById(R.id.overlay_layer)
-        island = com.liquidos.launcher.ui.IslandView(this)
+        island = com.liquidos.launcher.ui.IslandView(this).also { iv -> iv.suppressWhen = { openOverlays.any { it is LockScreenOverlay && it.locked } } }
         (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
         volumeHud = com.liquidos.launcher.ui.VolumeHudView(this)
         (overlayLayer.parent as FrameLayout).addView(volumeHud, FrameLayout.LayoutParams(10, 10))
@@ -271,17 +271,18 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             leftMargin = (p.screenW * 0.035f).toInt(); topMargin = (p.statusBarH * 2.2f).toInt(); gravity = android.view.Gravity.TOP or android.view.Gravity.START
         }
         lp(findViewById(R.id.pager_container)) { height = p.cellH * p.rows; topMargin = p.gridTop }
-        val dockBottom = (p.homeIndicatorZone * 0.55f).toInt()
+        val dockBottom = p.dockBottom
         lp(dockGlass) {
             height = p.dockH; width = p.screenW - p.dockSideMargin * 2
             bottomMargin = dockBottom; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
         }
         dockGlass.cornerRadius = p.dockCorner
         dockGlass.setPadding(p.sidePadding / 2, 0, p.sidePadding / 2, 0)
-        val indicatorTop = p.gridTop + p.cellH * p.rows
-        val freeSpace = p.screenH - dockBottom - p.dockH - indicatorTop
+        // the Search pill / page dots sit fully above the dock, never under it
+        val dockTop = p.screenH - dockBottom - p.dockH
+        val indH = maxOf(p.pageDotsH, (p.screenW * 0.075f).toInt())
         lp(findViewById(R.id.indicator_container)) {
-            height = maxOf(p.pageDotsH, (p.screenW * 0.075f).toInt()); topMargin = indicatorTop + (freeSpace - height) / 2
+            height = indH; topMargin = dockTop - indH - (p.screenW * 0.012f).toInt()
         }
         indicator.dotSize = p.pageDotSize.toFloat()
         lp(homeIndicator) { height = p.homeIndicatorZone; gravity = android.view.Gravity.BOTTOM }
@@ -336,10 +337,11 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     override fun onOverlayOpened(o: SystemOverlay) {
         openOverlays.add(o)
+        (island as? com.liquidos.launcher.ui.IslandView)?.refresh()
         if (o !is ActionSheetOverlay && o !is FolderOverlay) controller.exitJiggle()
     }
 
-    override fun onOverlayClosed(o: SystemOverlay) { openOverlays.remove(o); hideSystemUi() }
+    override fun onOverlayClosed(o: SystemOverlay) { openOverlays.remove(o); hideSystemUi(); (island as? com.liquidos.launcher.ui.IslandView)?.refresh() }
 
     override fun openOverlay(kind: String) {
         when (kind) {
