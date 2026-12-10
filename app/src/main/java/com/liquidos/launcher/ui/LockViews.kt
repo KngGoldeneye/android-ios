@@ -78,7 +78,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val w = width.toFloat()
         val ds = w * 0.043f
         date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.regular; date.textAlign = Paint.Align.CENTER
-        date.textSize = ds; date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
+        date.textSize = ds; Typo.apply(date, ds, resources.displayMetrics.density); date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
         val dateBase = ds * 1.05f
         c.drawText(DateFormat.format(when (Prefs.getInt("lock_date_style", 0)) { 1 -> "EEEE d MMMM"; 2 -> "d MMMM"; else -> "EEE MMM d" }, Calendar.getInstance()).toString(), w / 2, dateBase, date)
 
@@ -146,7 +146,7 @@ class LockWidgetRow(context: Context) : View(context), GlassSampler, SystemState
         if (slot != 2) {
         p.textSize = h * 0.38f; p.typeface = Fonts.medium
         c.drawText(wx?.let { "${it.temp}°" } ?: "--°", cx1, h * 0.52f, p)
-        p.textSize = h * 0.22f; p.typeface = Fonts.regular; p.alpha = 200
+        p.textSize = h * 0.22f; p.typeface = Fonts.regular; p.alpha = 200; Typo.apply(p, p.textSize, resources.displayMetrics.density)
         c.drawText(wx?.let { "H${it.high}° L${it.low}°" } ?: "Weather", cx1, h * 0.80f, p)
         }
         if (slot == 1) return
