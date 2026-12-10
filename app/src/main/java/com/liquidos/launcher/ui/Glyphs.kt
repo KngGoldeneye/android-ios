@@ -595,14 +595,3 @@ class ClearButtonView(context: android.content.Context, private val input: andro
     }
     override fun onDraw(c: Canvas) { Glyphs.draw(c, Glyphs.G.XCIRCLE, width / 2f, height / 2f, height * 0.95f, color) }
 }
-
-/** A [Glyphs] symbol as a Drawable, so it can be a TextView compound drawable (centred together with the text). */
-class GlyphDrawable(private val g: Glyphs.G, private val color: Int, private val sizePx: Int) : android.graphics.drawable.Drawable() {
-    override fun draw(c: Canvas) { Glyphs.draw(c, g, bounds.exactCenterX(), bounds.exactCenterY(), sizePx.toFloat(), color) }
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
-    @Suppress("DEPRECATION")
-    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-    override fun getIntrinsicWidth() = sizePx
-    override fun getIntrinsicHeight() = sizePx
-}
