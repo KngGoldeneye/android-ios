@@ -537,3 +537,13 @@ object Glyphs {
         if (!open) c.drawLine(cx + s * 0.18f, cy - s * 0.18f, cx + s * 0.18f, cy - s * 0.06f, p)
     }
 }
+
+/** A drawable that renders a [Glyphs.G] glyph, for compound drawables / ImageViews. */
+class GlyphDrawable(private val g: Glyphs.G, private val color: Int, private val sizePx: Int) : android.graphics.drawable.Drawable() {
+    override fun draw(c: Canvas) { val b = bounds; Glyphs.draw(c, g, b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()).toFloat(), color) }
+    override fun getIntrinsicWidth() = sizePx
+    override fun getIntrinsicHeight() = sizePx
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}

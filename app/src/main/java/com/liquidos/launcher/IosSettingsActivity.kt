@@ -165,7 +165,10 @@ class IosSettingsActivity : Activity() {
 
     private fun refreshTop() {
         titleView.text = stack.lastOrNull()?.first ?: ""
-        backView.text = if (stack.size > 1) "‹ " + stack[stack.size - 2].first else ""
+        backView.text = if (stack.size > 1) stack[stack.size - 2].first else ""
+        val chev = Glyphs.G.CHEVRON_LEFT
+        backView.setCompoundDrawablesWithIntrinsicBounds(if (stack.size > 1) com.liquidos.launcher.ui.GlyphDrawable(chev, backView.currentTextColor, dp(22f).toInt()) else null, null, null, null)
+        backView.compoundDrawablePadding = dp(2f).toInt()
         updateNav((stack.lastOrNull()?.second as? ScrollView)?.scrollY ?: 0)
     }
 
