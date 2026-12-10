@@ -21,21 +21,74 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * iOS 27 lock-screen date + clock: a small date line above huge, tall Liquid Glass numerals that span almost the
- * whole width (translucent white fill, soft rim and shadow).
+ * Tall uniform-stroke lock-screen numerals: each digit is a centre-line in a normalised 0..1 box (SVG path data,
+ * shared with the browser preview). The box is scaled to the cell, then stroked with one constant width, so
+ * every stem and bowl has the same weight like the real iOS clock.
+ */
+object TallDigits {
+    private val paths = mapOf(
+        '0' to "M0,.2 C0,.06 .2,0 .5,0 C.8,0 1,.06 1,.2 L1,.8 C1,.94 .8,1 .5,1 C.2,1 0,.94 0,.8 Z",
+        '1' to "M1,-.049 L1,1.049 M1,-.009 L.05,.086",
+        '2' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 C1,.34 .3,.66 0,1 L1,1",
+        '3' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 L1,.31 C1,.4 .85,.46 .42,.46 C.88,.46 1,.54 1,.65 L1,.875 C1,.965 .78,1 .5,1 C.22,1 0,.965 0,.875",
+        '4' to "M.64,1.049 L.64,-.049 L0,.78 L1,.78",
+        '5' to "M1,0 L.05,0 L.05,.44 C.22,.405 .4,.39 .55,.39 C.85,.39 1,.5 1,.68 L1,.875 C1,.965 .78,1 .5,1 C.22,1 0,.965 0,.875",
+        '6' to "M.94,.12 C.94,.035 .76,0 .5,0 C.22,0 0,.035 0,.125 L0,.875 C0,.965 .22,1 .5,1 C.78,1 1,.965 1,.875 L1,.5 C1,.41 .8,.38 .5,.38 C.2,.38 0,.41 0,.5",
+        '7' to "M0,0 L1,0 L.47,.8 C.42,.93 .4,.94 .4,1.049",
+        '8' to "M0,.14 C0,.04 .2,0 .5,0 C.8,0 1,.04 1,.14 L1,.3 C1,.4 .8,.46 .5,.46 C.2,.46 0,.4 0,.3 Z M0,.62 C0,.52 .2,.46 .5,.46 C.8,.46 1,.52 1,.62 L1,.86 C1,.96 .8,1 .5,1 C.2,1 0,.96 0,.86 Z",
+        '9' to "M.06,.88 C.06,.965 .24,1 .5,1 C.78,1 1,.965 1,.875 L1,.125 C1,.035 .78,0 .5,0 C.22,0 0,.035 0,.125 L0,.5 C0,.59 .2,.62 .5,.62 C.8,.62 1,.59 1,.5"
+    )
+    private val ry = 0.107f
+
+    class Result(val outline: Path, val capH: Float)
+
+    fun build(text: String, w: Float): Result {
+        val sw = w * 0.062f; val ch = w * 0.70f
+        val cw = w * 0.21f; val c1 = w * 0.14f; val cc = w * 0.07f; val gap = w * 0.028f
+        val cells = text.map { it to (if (it == ':') cc else if (it == '1') c1 else if (it == '4') w * 0.235f else cw) }
+        var total = cells.sumOf { it.second.toDouble() }.toFloat() + gap * (cells.size - 1)
+        val k = minOf(1f, 0.78f * w / total); total *= k
+        var x = -total / 2f
+        val centre = Path(); val dots = Path()
+        val m = android.graphics.Matrix()
+        for ((c, cellW) in cells) {
+            val cwK = cellW * k
+            if (c == ':') {
+                for (f in floatArrayOf(0.33f, 0.72f)) dots.addCircle(x + cwK / 2f, f * ch, sw * 0.58f, Path.Direction.CW)
+            } else paths[c]?.let { d ->
+                val p = androidx.core.graphics.PathParser.createPathFromPathData(d)
+                m.reset(); m.setScale(cwK - sw, ch - sw); m.postTranslate(x + sw / 2f, sw / 2f)
+                p.transform(m); centre.addPath(p)
+            }
+            x += cwK + gap * k
+        }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER; strokeMiter = 1.6f }
+        val out = Path(); stroke.getFillPath(centre, out); out.addPath(dots)
+        out.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
+        return Result(out, ch)
+    }
+}
+
+/**
+ * iOS 27 lock-screen date + clock: a small date line above huge, very tall Liquid Glass numerals (about 64% of the
+ * width wide and 68% of the width tall, like the real Lock Screen). The glyph outlines are squeezed horizontally,
+ * then widened again by a horizontal union so the stems keep the weight of a tall condensed face.
  */
 class GlassClockView(context: Context) : View(context), SystemStateMonitor.Listener {
     private val date = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-    private val lens = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lens = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lensM = Matrix()
     private val loc = IntArray(2)
+    private val measure = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
-    /** Tall numerals are stretched vertically (iOS 26+ look); regular keeps the font's own proportions. */
-    private val stretch: Float get() = if (Prefs.clockTall) 1.6f else 1.12f
-    private val prefListener: (String) -> Unit = { k -> if (k.startsWith("clock_")) { invalidate(); requestLayout() } }
+    private val prefListener: (String) -> Unit = { k -> if (k.startsWith("clock_")) { geo = null; invalidate(); requestLayout() } }
     private val glassListener = object : GlassEngine.Listener { override fun onGlassChanged() = invalidate() }
+
+    /** Numerals as one outline: ink bottom on y = 0 (the baseline), centred on x = 0. */
+    private class Geo(val key: String, val path: Path, val capH: Float)
+    private var geo: Geo? = null
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow(); SystemStateMonitor.add(this); Prefs.addListener(prefListener); GlassEngine.add(glassListener)
@@ -45,16 +98,17 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     }
     override fun onSystemStateChanged() = invalidate()
 
-    private fun clockFont() = when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
+    private fun clockFont() = if (Prefs.clockTall) (if (Prefs.clockWeight <= 1) Fonts.medium else Fonts.bold) else when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
 
-    /** Top and bottom fill colours of the numerals for the chosen colour mode. */
-    private fun fillColors(): Pair<Int, Int> = if (Prefs.getBool("clock_focus", false) && com.liquidos.launcher.core.FocusManager.active != null) {
+    /** Top / middle / bottom fill colours of the numerals for the chosen colour mode. */
+    private fun fillColors(): IntArray = if (Prefs.getBool("clock_focus", false) && com.liquidos.launcher.core.FocusManager.active != null) {
         val f = com.liquidos.launcher.core.FocusManager.active!!.color
-        (0xF5 shl 24 or (f and 0xFFFFFF)) to (0xC8 shl 24 or (f and 0xFFFFFF))
+        intArrayOf((0xF5 shl 24) or (f and 0xFFFFFF), (0xDC shl 24) or (f and 0xFFFFFF), (0xB4 shl 24) or (f and 0xFFFFFF))
     } else when (val c = Prefs.clockColor) {
-        Prefs.CLOCK_GLASS -> 0xF5FFFFFF.toInt() to 0x8CFFFFFF.toInt()
-        Prefs.CLOCK_WALLPAPER -> GlassEngine.accentLight.let { (0xF5 shl 24 or (it and 0xFFFFFF)) to (0xA0 shl 24 or (it and 0xFFFFFF)) }
-        else -> (0xF5 shl 24 or (c and 0xFFFFFF)) to (0xC8 shl 24 or (c and 0xFFFFFF))
+        // iOS 27 glass: bright cream-white on top, letting the wallpaper show through lower down
+        Prefs.CLOCK_GLASS -> intArrayOf(0xF8FFFCF5.toInt(), 0xC8FFFAF0.toInt(), 0x99FFF8EC.toInt())
+        Prefs.CLOCK_WALLPAPER -> GlassEngine.accentLight.let { intArrayOf((0xF0 shl 24) or (it and 0xFFFFFF), (0xB8 shl 24) or (it and 0xFFFFFF), (0x90 shl 24) or (it and 0xFFFFFF)) }
+        else -> intArrayOf((0xF0 shl 24) or (c and 0xFFFFFF), (0xDC shl 24) or (c and 0xFFFFFF), (0xB4 shl 24) or (c and 0xFFFFFF))
     }
 
     private fun timeText(): String {
@@ -62,63 +116,85 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         return DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", cal).toString()
     }
 
-    /** Text size that makes the current time span ~88% of [w]. */
-    private fun clockSize(w: Float): Float {
-        fill.typeface = clockFont(); fill.textSize = 100f; fill.letterSpacing = -0.02f
-        return 100f * (w * 0.88f) / fill.measureText(timeText()).coerceAtLeast(1f)
+    private fun geometry(w: Float): Geo {
+        val text = timeText()
+        val tall = Prefs.clockTall
+        val key = "$text|${w.toInt()}|$tall|${Prefs.clockWeight}"
+        geo?.let { if (it.key == key) return it }
+        if (tall) return TallDigits.build(text, w).let { Geo(key, it.outline, it.capH) }.also { geo = it }
+        measure.typeface = clockFont(); measure.textSize = 100f; measure.letterSpacing = 0f
+        val raw = Path(); measure.getTextPath(text, 0, text.length, 0f, 0f, raw)
+        val ink = RectF(); raw.computeBounds(ink, true)
+        val targetW = w * (if (tall) 0.64f else 0.88f)
+        val inkW = ink.width().coerceAtLeast(1f); val inkH = ink.height().coerceAtLeast(1f)
+        // horizontal dilation (px) that restores stem weight after the squeeze; heavier weights get more
+        val capGuess = if (tall) w * 0.68f else inkH * (targetW / inkW) * 1.12f
+        val grow = if (tall) capGuess * (0.026f + 0.005f * Prefs.clockWeight) else 0f
+        val sx = (targetW - 2f * grow) / inkW
+        val capH = if (tall) w * 0.68f else inkH * sx * 1.12f
+        val sy = capH / inkH
+        val m = Matrix(); m.postTranslate(-ink.centerX(), -ink.bottom); m.postScale(sx, sy)
+        val squeezed = Path(); raw.transform(m, squeezed)
+        val out = Path(squeezed)
+        if (grow > 0f) {
+            val shifted = Path()
+            for (i in -4..4) {
+                if (i == 0) continue
+                shifted.reset(); shifted.addPath(squeezed, grow * i / 4f, 0f)
+                out.op(shifted, Path.Op.UNION)
+            }
+        }
+        return Geo(key, out, capH).also { geo = it }
     }
 
     /** Height this view needs (px) for a screen [w] px wide. */
     fun desiredHeight(w: Int): Int {
-        val ds = w * 0.043f
-        return (ds * 1.5f + clockSize(w.toFloat()) * 0.73f * stretch + w * 0.05f).toInt()
+        val wf = w.toFloat()
+        return (baseY(wf, geometry(wf).capH) + wf * 0.03f).toInt()
     }
+
+    private fun dateSize(w: Float) = w * 0.043f
+    private fun dateBase(w: Float) = w * 0.05f + dateSize(w)
+    private fun baseY(w: Float, capH: Float) = dateBase(w) + w * 0.045f + capH
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
-        val ds = w * 0.043f
-        date.color = 0xFFFFFFFF.toInt(); date.alpha = 235; date.typeface = Fonts.regular; date.textAlign = Paint.Align.CENTER
-        date.textSize = ds; Typo.apply(date, ds, resources.displayMetrics.density); date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x33000000)
-        val dateBase = ds * 1.05f
-        c.drawText(DateFormat.format(when (Prefs.getInt("lock_date_style", 0)) { 1 -> "EEEE d MMMM"; 2 -> "d MMMM"; else -> "EEE MMM d" }, Calendar.getInstance()).toString(), w / 2, dateBase, date)
+        val ds = dateSize(w)
+        date.color = 0xFFFFFFFF.toInt(); date.alpha = 240; date.typeface = Fonts.medium; date.textAlign = Paint.Align.CENTER
+        date.textSize = ds; Typo.apply(date, ds, resources.displayMetrics.density); date.setShadowLayer(dp(2f), 0f, dp(0.5f), 0x2E000000)
+        c.drawText(DateFormat.format(when (Prefs.getInt("lock_date_style", 0)) { 1 -> "EEEE d MMMM"; 2 -> "d MMMM"; else -> "EEE MMM d" }, Calendar.getInstance()).toString(), w / 2, dateBase(w), date)
 
-        val size = clockSize(w)
-        val text = timeText()
-        val capH = size * 0.73f
-        val base = dateBase + ds * 0.5f + capH * stretch
-        listOf(fill, rim).forEach { it.typeface = clockFont(); it.textSize = size; it.textAlign = Paint.Align.CENTER; it.letterSpacing = -0.02f }
+        val g = geometry(w)
+        val base = baseY(w, g.capH)
+        val top = base - g.capH
+        c.save(); c.translate(w / 2, base)
         fill.style = Paint.Style.FILL
-        val (top, bottom) = fillColors()
-        fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, top, bottom, Shader.TileMode.CLAMP)
-        fill.setShadowLayer(dp(10f), 0f, dp(3f), 0x33000000)
-        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f))
-        rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xCCFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
         val glassy = Prefs.clockColor == Prefs.CLOCK_GLASS && !A11y.reduceTransparency && GlassEngine.blurred?.isRecycled == false
-        c.save(); c.scale(1f, stretch, w / 2, base)
+        val gradTop = top - base
         if (glassy) {
-            // real glass numerals: the wallpaper shows (blurred, refracted) through them, lightly tinted, with lit edges
+            // real glass numerals: the wallpaper shows (blurred, refracted) through them, with lit edges
             val b = GlassEngine.blurred!!
             getLocationOnScreen(loc)
             lensM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
-            lensM.postTranslate(-loc[0].toFloat(), -loc[1].toFloat())
-            lensM.postScale(1f, 1f / stretch, w / 2, base)
-            lens.typeface = clockFont(); lens.textSize = size; lens.textAlign = Paint.Align.CENTER; lens.letterSpacing = -0.02f
+            lensM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
             lens.style = Paint.Style.FILL
             lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
-            lens.setShadowLayer(dp(12f), 0f, dp(4f), 0x40000000)
-            c.drawText(text, w / 2, base, lens)
+            lens.setShadowLayer(dp(14f), 0f, dp(4f), 0x40000000)
+            c.drawPath(g.path, lens)
             lens.clearShadowLayer()
-            // white body: brighter at the top, clearer at the bottom
-            fill.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0x8CFFFFFF.toInt(), 0x33FFFFFF, Shader.TileMode.CLAMP)
-            c.drawText(text, w / 2, base, fill)
-            rim.strokeWidth = maxOf(1.5f, dp(1.4f))
-            rim.shader = android.graphics.LinearGradient(0f, base - capH * stretch, 0f, base, 0xF2FFFFFF.toInt(), 0x80FFFFFF.toInt(), Shader.TileMode.CLAMP)
-            c.drawText(text, w / 2, base, rim)
-        } else {
-            c.drawText(text, w / 2, base, fill)
-            fill.clearShadowLayer()
-            c.drawText(text, w / 2, base, rim)
         }
+        fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, fillColors(), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        fill.alpha = if (glassy) 190 else 255
+        if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
+        c.drawPath(g.path, fill)
+        fill.clearShadowLayer()
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
+        rim.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt(), 0xE0FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        // soft outer glow, then the crisp bright rim on top
+        rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
+        c.drawPath(g.path, rim)
+        rim.clearShadowLayer()
+        c.drawPath(g.path, rim)
         c.restore()
     }
 }

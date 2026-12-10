@@ -28,6 +28,27 @@ object WallpaperFactory {
     data class Blob(val x: Float, val y: Float, val r: Float, val color: Int)
     data class Ribbon(val pts: FloatArray, val width: Float, val c1: Int, val c2: Int)
 
+    /** Titanium silk folds: SVG path data in a 600x1232 box, scaled to the screen. Same art as the browser preview. */
+    class Fold(val d: String, val g: FloatArray, val colors: IntArray, val pos: FloatArray)
+    class Edge(val d: String, val alpha: Int, val width: Float)
+    val titaniumFolds: List<Fold> = listOf(
+        Fold("M0,0 L600,0 L600,1232 L0,1232 Z", floatArrayOf(0.0f, 0.0f, 0.0f, 1232.0f), intArrayOf(0xFFA98544.toInt(), 0xFF6B5030.toInt(), 0xFF3A2B23.toInt(), 0xFF54464C.toInt(), 0xFF2D2845.toInt(), 0xFF1F2238.toInt()), floatArrayOf(0.0f, 0.3f, 0.38f, 0.6f, 0.85f, 1.0f)),
+        Fold("M300,0 L600,0 L600,210 C560,330 450,400 330,420 C270,430 220,440 150,475 C260,380 330,250 300,0 Z", floatArrayOf(300.0f, 0.0f, 520.0f, 430.0f), intArrayOf(0xFFEFE5CF.toInt(), 0xFFA98D62.toInt()), floatArrayOf(0.0f, 1.0f)),
+        Fold("M0,0 L335,0 C335,120 285,250 190,330 C130,385 60,440 0,545 Z", floatArrayOf(0.0f, 150.0f, 330.0f, 330.0f), intArrayOf(0xFFBD9650.toInt(), 0xFFDCC79A.toInt(), 0xFFF3E8D0.toInt()), floatArrayOf(0.0f, 0.55f, 1.0f)),
+        Fold("M0,545 C60,445 150,405 240,415 C330,425 420,440 600,330 L600,520 C500,600 400,610 300,585 C200,560 100,520 0,600 Z", floatArrayOf(0.0f, 420.0f, 0.0f, 600.0f), intArrayOf(0xFF4A382A.toInt(), 0xFF2A1F1B.toInt()), floatArrayOf(0.0f, 1.0f)),
+        Fold("M0,600 C60,560 140,520 220,550 C320,590 420,632 520,585 C560,565 590,535 600,500 L600,1232 L0,1232 Z", floatArrayOf(0.0f, 520.0f, 0.0f, 1232.0f), intArrayOf(0xFFF0E6D2.toInt(), 0xFFC8B8A2.toInt(), 0xFF76677A.toInt(), 0xFF3A3358.toInt(), 0xFF232640.toInt()), floatArrayOf(0.0f, 0.22f, 0.5f, 0.78f, 1.0f)),
+        Fold("M600,545 C565,650 445,745 385,865 C325,985 292,1070 300,1232 L600,1232 Z", floatArrayOf(300.0f, 700.0f, 600.0f, 1000.0f), intArrayOf(0xE6BFB0A2.toInt(), 0xFFFDF9F1.toInt()), floatArrayOf(0.0f, 1.0f)),
+        Fold("M300,1232 C288,1150 330,1075 430,1052 C500,1038 560,1050 600,1040 L600,1232 Z", floatArrayOf(0.0f, 1040.0f, 0.0f, 1232.0f), intArrayOf(0xFF566D82.toInt(), 0xFF1D2840.toInt()), floatArrayOf(0.0f, 1.0f)),
+    )
+    val titaniumEdges: List<Edge> = listOf(
+        Edge("M335,0 C335,120 285,250 190,330 C130,385 60,440 0,545", 230, 2.2f),
+        Edge("M0,600 C60,560 140,520 220,550 C320,590 420,632 520,585 C560,565 590,535 600,500", 242, 2.4f),
+        Edge("M600,545 C565,650 445,745 385,865 C325,985 292,1070 300,1232", 217, 2.2f),
+        Edge("M0,1010 C100,890 250,790 380,720 C480,665 560,610 600,565", 178, 1.4f),
+        Edge("M0,880 C150,800 330,700 600,575", 115, 1.1f),
+        Edge("M300,1232 C288,1150 330,1075 430,1052 C500,1038 560,1050 600,1040", 128, 1.3f),
+    )
+
     val specs: List<Spec> = listOf(
         Spec(
             "Liquid Blue", 0xFF0A3D8F.toInt(), 0xFF46C6E8.toInt(),
@@ -81,7 +102,9 @@ object WallpaperFactory {
                 Ribbon(floatArrayOf(-0.2f, 0.6f, 0.3f, 0.35f, 0.7f, 0.8f, 1.2f, 0.5f), 0.24f, 0x445E5CE6, 0x000A84FF)
             ),
             Ribbon(floatArrayOf(0.62f, 0.98f, 0.38f, 0.64f, 0.18f, 0.38f, -0.2f, 0.2f), 0.16f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
-        )
+        ),
+        // iOS 27 default: layered silk folds (see [titaniumFolds]); blobs/ribbons unused
+        Spec("Titanium", 0xFF3A2B23.toInt(), 0xFF232640.toInt(), emptyList(), emptyList())
     )
 
     /**
@@ -106,8 +129,30 @@ object WallpaperFactory {
         return bmp
     }
 
+    private fun renderFolds(w: Int, h: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val m = android.graphics.Matrix().apply { setScale(w / 600f, h / 1232f) }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        for (f in titaniumFolds) {
+            val path = androidx.core.graphics.PathParser.createPathFromPathData(f.d).apply { transform(m) }
+            val pts = floatArrayOf(f.g[0], f.g[1], f.g[2], f.g[3]); m.mapPoints(pts)
+            p.style = Paint.Style.FILL
+            p.shader = LinearGradient(pts[0], pts[1], pts[2], pts[3], f.colors, f.pos, Shader.TileMode.CLAMP)
+            c.drawPath(path, p)
+        }
+        p.shader = null; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+        for (e in titaniumEdges) {
+            val path = androidx.core.graphics.PathParser.createPathFromPathData(e.d).apply { transform(m) }
+            p.strokeWidth = e.width * w / 600f; p.color = Color.argb(e.alpha, 255, 255, 255)
+            c.drawPath(path, p)
+        }
+        return bmp
+    }
+
     fun render(id: Int, w: Int, h: Int): Bitmap {
         val spec = specs[id.coerceIn(0, specs.lastIndex)]
+        if (spec.name == "Titanium") return renderFolds(w, h)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)

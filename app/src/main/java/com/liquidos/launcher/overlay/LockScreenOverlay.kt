@@ -83,6 +83,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         elevation = 32f * context.resources.displayMetrics.density
         translationZ = 32f * context.resources.displayMetrics.density
         hint.gravity = Gravity.CENTER
+        hint.visibility = View.GONE        // iOS 27 shows no "Swipe up to open" text, only the home indicator
+        widgets.visibility = View.GONE
         padlock.visibility = View.GONE
         torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
         addView(wallpaper, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -143,27 +145,25 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         val pillW = focusPill.desiredWidth(pillH)
         val pillSpace = if (pillW > 0) pillH + dp(4f) else 0
         lp(focusPill, (w - pillW) / 2, pr.statusBarH + dp(2f), pillW, pillH)
-        val clockTop = pr.statusBarH + dp(2f) + pillSpace
+        val clockTop = pr.statusBarH + pillSpace
         val clockH = clock.desiredHeight(w)
         lp(clock, 0, clockTop, w, clockH)
         lp(depthView, 0, 0, w, (h * 0.45f).toInt())
-        // BELOW CLOCK: compact single-row glass widget strip
-        val wTop = clockTop + clockH + dp(12f)
-        val wH = dp(44f)
-        val wW = minOf(w - dp(32f), dp(220f))
-        lp(widgets, (w - wW) / 2, wTop, wW, wH)
-        // BOTTOM: flashlight 40dp left, camera 40dp right, hint between, home indicator pinned
+        // The stock iOS 27 Lock Screen has no widget strip unless the user adds one: keep it out of the layout.
+        val wTop = clockTop + clockH
+        lp(widgets, 0, 0, 1, 1)
+        // BOTTOM: flashlight and camera circles inset 13% from the edges, ~12% of the width above the bottom edge
         val btn = maxOf(dp(46f), (w * 0.135f).toInt())
-        val side = (w * 0.075f).toInt()
-        val bottomBtnTop = h - pr.homeIndicatorZone - btn - dp(10f)
+        val side = (w * 0.13f).toInt()
+        val bottomBtnTop = h - maxOf((w * 0.118f).toInt(), dp(24f)) - btn
         lp(torch, side, bottomBtnTop, btn, btn)
         lp(camera, w - side - btn, bottomBtnTop, btn, btn)
         val hintW = w - 2 * (side + btn + dp(8f))
         lp(hint, side + btn + dp(8f), bottomBtnTop, hintW, btn)
         // MIDDLE: empty wallpaper, or notification cards between widgets and buttons
         val actH = activity.desiredHeight(w - dp(24f))
-        lp(activity, dp(12f), wTop + wH + dp(10f), w - dp(24f), actH)
-        val listTop = wTop + wH + dp(12f) + (if (actH > 0) actH + dp(10f) else 0)
+        lp(activity, dp(12f), wTop + dp(10f), w - dp(24f), actH)
+        val listTop = wTop + dp(12f) + (if (actH > 0) actH + dp(10f) else 0)
         val sumH = dp(22f)
         lp(summary, margin0(w), listTop, w - margin0(w) * 2, sumH)
         val listTop2 = listTop + sumH
@@ -206,7 +206,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     fun lock() {
         locked = true
         padlock.open = false; padlock.invalidate()
-        hint.text = "Swipe up to open"
+        hint.text = ""
         openImmediately()
     }
 
