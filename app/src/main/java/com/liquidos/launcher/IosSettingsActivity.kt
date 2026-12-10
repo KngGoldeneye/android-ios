@@ -571,6 +571,9 @@ class IosSettingsActivity : Activity() {
         section(footer = "Music that is playing and countdown timers appear inside the Dynamic Island. Tap it to expand. Content always stays clear of the camera hole.") {
             switchRow("Live Activities", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), Prefs.liveActivities) { Prefs.liveActivities = it }
         }
+        section(footer = "Draws the Dynamic Island on phones without a camera hole. Phones with a camera cutout always show it.") {
+            switchRow("Virtual Island", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), Prefs.virtualIsland) { Prefs.virtualIsland = it }
+        }
         section(footer = "Nudge or resize the black pill until it sits exactly over your camera hole. Changes show on the Home Screen the next time it opens.") {
             fun slider(title: String, get: () -> Float, set: (Float) -> Unit, lo: Float, hi: Float) {
                 val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(10f), dpi(16f), dpi(10f)) }
@@ -796,6 +799,9 @@ class IosSettingsActivity : Activity() {
         }
         section {
             switchRow("Show App Labels", null, 0, Prefs.showLabels) { Prefs.showLabels = it }
+        }
+        section(footer = "The bar at the bottom edge used on Face ID iPhones. Off matches the classic Home-button layout.") {
+            switchRow("Home Indicator", null, 0, Prefs.showHomeIndicator) { Prefs.showHomeIndicator = it }
         }
     }
 
