@@ -295,6 +295,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, pos: Int) {
             if (holder is FooterVH) {
                 holder.label.text = "Show ${all.size - items.size} more"
+                holder.label.setCompoundDrawablesWithIntrinsicBounds(null, null, com.liquidos.launcher.ui.GlyphDrawable(com.liquidos.launcher.ui.Glyphs.G.CHEVRON_DOWN, 0xFFFFFFFF.toInt(), holder.itemView.context.dpi(14f)), null)
+                holder.label.compoundDrawablePadding = holder.itemView.context.dpi(2f)
                 holder.itemView.setOnClickListener { expanded = true; refresh() }
                 return
             }
