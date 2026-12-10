@@ -303,11 +303,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             h.app.text = (app?.label ?: it.pkg).uppercase()
             h.time.text = DateUtils.getRelativeTimeSpanString(it.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
             h.title.text = it.title
-            val more = hidden[it.key] ?: 0
-            h.text.text = if (more > 0) it.text + "\n+ $more more notification" + (if (more > 1) "s" else "") else it.text
-            h.itemView.setOnClickListener { _ ->
-                if (more > 0) { expanded.add(it.pkg); regroup() } else openNotification(it)
-            }
+            h.text.text = it.text
+            h.itemView.setOnClickListener { _ -> openNotification(it) }
         }
     }
 }
