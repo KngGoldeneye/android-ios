@@ -91,6 +91,7 @@
 .icon.png { background: none; box-shadow: none; }
   .icon.png::after { display: none; }
   .icon.png img { width: 100%; height: 100%; display: block; }
+  .icon.png { filter: drop-shadow(0 2px 4px rgba(0,0,0,.22)); overflow: visible; }
   .icon .cal-day, .icon .cal-num { position: absolute; left: 0; right: 0; text-align: center; color: #ff3b30; font-weight: 600; }
   .icon .cal-day { top: 1%; font-size: 10px; letter-spacing: .5px; color: #fff; line-height: 20px; }
   .icon .cal-num { top: 30%; font-size: 46px; font-weight: 300; color: #1c1c1e; line-height: 1; }
@@ -529,39 +530,8 @@ if (window.CSS && CSS.supports('transition-timing-function','linear(0,1)')) {
   for (const k in SPR) { document.documentElement.style.setProperty('--e-'+k, SPR[k].ease); document.documentElement.style.setProperty('--d-'+k, SPR[k].dur+'ms'); }
 }
 
-/* ---- Vector icons (own artwork, 100×100). Masked by a superellipse (n=5) ≈ the iOS continuous-corner shape. ---- */
-(function(){ const n=5,N=180,p=[]; for(let i=0;i<N;i++){ const t=i/N*2*Math.PI,c=Math.cos(t),s=Math.sin(t);
-  p.push(((.5+.5*Math.sign(c)*Math.pow(Math.abs(c),2/n))).toFixed(4)+' '+((.5+.5*Math.sign(s)*Math.pow(Math.abs(s),2/n))).toFixed(4)); }
-  document.getElementById('sqp').setAttribute('d','M'+p.join('L')+'Z'); })();
-const petals = ['#ff9f0a','#ffd60a','#a6e22e','#30d158','#32ade6','#5e5ce6','#bf5af2','#ff375f'].map((c,i)=>`<ellipse cx="50" cy="30" rx="11" ry="19" fill="${c}" opacity=".92" style="mix-blend-mode:multiply" transform="rotate(${i*45} 50 50)"/>`).join('');
-const calcKeys = [34,53,72].map((y,ri)=>[10.5,31.5,52.5,73.5].map((x,ci)=>`<rect x="${x}" y="${y}" width="16" height="15" rx="5" fill="${ci===3?'#ff9f0a':ri===0?'#a5a5a5':'#5b5b60'}"/>`).join('')).join('');
-const ticks = Array.from({length:12},(_,i)=>`<rect x="48.8" y="11" width="2.4" height="${i%3===0?7:4}" rx="1.2" fill="#1c1c1e" transform="rotate(${i*30} 50 50)"/>`).join('');
-const teeth = Array.from({length:8},(_,i)=>`<rect x="-5" y="-34" width="10" height="15" rx="3" transform="rotate(${i*45})"/>`).join('');
-const bg = id => `<rect width="100" height="100" fill="url(#${id})"/>`;
-const VEC = {
-  phone: bg('g-green')+`<path fill="#fff" d="M32 20L41 20C42 20 43 21 44 22L48 32C49 34 48 36 47 37L42 41C46 50 50 54 59 58L63 53C64 52 66 51 68 52L78 56C79 57 80 58 80 59L80 68C80 73 76 78 70 78C46 76 24 54 22 30C22 25 26 20 32 20Z"/>`,
-  messages: bg('g-green')+`<ellipse cx="50" cy="46" rx="31" ry="25" fill="#fff"/><path d="M27 62c-1 6-4 10-8 13 7 0 13-2 18-6z" fill="#fff"/>`,
-  music: bg('g-red')+`<path d="M44 28L72 21V34L44 41Z" fill="#fff"/><rect x="42" y="28" width="5" height="38" fill="#fff"/><rect x="70" y="21" width="5" height="38" fill="#fff"/><ellipse cx="36" cy="66" rx="10" ry="8" fill="#fff"/><ellipse cx="64" cy="59" rx="10" ry="8" fill="#fff"/>`,
-  mail: bg('g-blue')+`<rect x="17" y="27" width="66" height="46" rx="8" fill="#fff"/><path d="M20 33l30 23 30-23" fill="none" stroke="#3b8cf5" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`,
-  browser: bg('g-lt')+`<circle cx="50" cy="50" r="39" fill="url(#g-compass)"/><circle cx="50" cy="50" r="33" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 8.6" opacity=".85"/><g transform="rotate(45 50 50)"><path d="M50 20l8 30h-16z" fill="#ff3b30"/><path d="M50 80l-8-30h16z" fill="#fff"/></g><circle cx="50" cy="50" r="3" fill="#1c1c1e" opacity=".5"/>`,
-  calendar: `<rect width="100" height="100" fill="#fff"/>`,
-  photos: `<rect width="100" height="100" fill="#fff"/>`+petals,
-  camera: bg('g-gray')+`<path d="M36 33l4-7h20l4 7z" fill="#1c1c1e"/><rect x="19" y="32" width="62" height="42" rx="9" fill="#1c1c1e"/><circle cx="50" cy="53" r="14" fill="#d0d0d5"/><circle cx="50" cy="53" r="10" fill="#3a3a3e"/><circle cx="46.5" cy="49.5" r="2.6" fill="#fff" opacity=".55"/><circle cx="71" cy="40" r="2.6" fill="#ffd60a"/>`,
-  maps: `<rect width="100" height="100" fill="#f1ead6"/><path d="M0 62Q35 50 60 70T100 66V100H0Z" fill="#cfe8bb"/><path d="M-5 40Q30 55 60 35T105 30" stroke="#8ccdf5" stroke-width="10" fill="none"/><path d="M20 102L80 -2" stroke="#fff" stroke-width="11"/><path d="M20 102L80 -2" stroke="#ffd34d" stroke-width="3"/><path d="M50 80c-12-14-17-22-17-31a17 17 0 0134 0c0 9-5 17-17 31z" fill="#ff3b30"/><circle cx="50" cy="49" r="6.5" fill="#fff"/>`,
-  weather: bg('g-sky')+`<circle cx="36" cy="36" r="15" fill="#ffd54a"/><ellipse cx="45" cy="68" rx="22" ry="13" fill="#fff"/><circle cx="38" cy="60" r="12" fill="#fff"/><circle cx="56" cy="57" r="15" fill="#fff"/><ellipse cx="67" cy="68" rx="14" ry="11" fill="#fff"/>`,
-  clock: `<rect width="100" height="100" fill="#000"/><circle cx="50" cy="50" r="43" fill="#fff"/>`+ticks,
-  notes: `<rect width="100" height="100" fill="#fff"/><rect width="100" height="25" fill="#ffd60a"/><path d="M12 43h76M12 57h76M12 71h76M12 85h76" stroke="#e5e5ea" stroke-width="2"/>`,
-  reminders: `<rect width="100" height="100" fill="#fff"/>`+[['#ff9f0a',27],['#0a84ff',50],['#ff3b30',73]].map(([c,y])=>`<circle cx="24" cy="${y}" r="7.5" fill="none" stroke="${c}" stroke-width="3"/><path d="M40 ${y}h46" stroke="#d1d1d6" stroke-width="4" stroke-linecap="round"/>`).join(''),
-  settings: bg('g-set')+`<g transform="translate(50 50)"><g fill="#4b4d55">${teeth}<circle r="27"/></g><circle r="11.5" fill="#c9cbd2"/></g>`,
-  store: bg('g-store')+`<g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"><path d="M50 22L72 72"/><path d="M50 22L28 72"/><path d="M33 58h34" stroke-width="6"/></g>`,
-  calculator: bg('g-dark')+`<rect x="10.5" y="13" width="79" height="15" rx="5" fill="#2c2c2e"/>`+calcKeys,
-  files: bg('g-lt')+`<path d="M18 34a6 6 0 016-6h16l7 8h29a6 6 0 016 6v28a6 6 0 01-6 6H24a6 6 0 01-6-6z" fill="#2f8cff"/><path d="M18 46h64v26a6 6 0 01-6 6H24a6 6 0 01-6-6z" fill="#62b3ff"/>`,
-  contacts: bg('g-lt')+`<circle cx="50" cy="40" r="14" fill="#8e8e93"/><path d="M22 84c0-16 12-27 28-27s28 11 28 27z" fill="#8e8e93"/>`
-};
-const CLOCKHANDS = '<svg class="hands" viewBox="0 0 100 100"><line class="h" x1="50" y1="50" x2="50" y2="25"/><line class="m" x1="50" y1="50" x2="50" y2="13"/><line class="s" x1="50" y1="59" x2="50" y2="10"/><circle cx="50" cy="50" r="2.8" fill="#ff6a00"/><circle cx="50" cy="50" r="1.1" fill="#fff"/></svg>';
-const icon = k => VEC[k]
-  ? `<div class="icon vec"><div class="in"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${VEC[k]}<rect width="100" height="100" fill="url(#gl)"/></svg>${k==='calendar' ? '<span class="cal-day"></span><span class="cal-num"></span>' : k==='clock' ? CLOCKHANDS : ''}</div></div>`
-  : `<div class="icon png"><img src="${ICON_DIR}ic_ios_${k}.png" alt="" draggable="false"></div>`;
+/* App icons: the real artwork (res/drawable-nodpi/ic_ios_*.png), shown untouched */
+const icon = k => `<div class="icon png"><img src="${ICON_DIR}ic_ios_${k}.png" alt="" draggable="false"></div>`;
 const app = k => `<div class="app" data-k="${k}"><span class="badge">–</span>${icon(k)}<span class="label">${name(k)}</span></div>`;
 
 const now = new Date();
@@ -1271,7 +1241,7 @@ phone.addEventListener('pointerup', e => {
 });
 
 // device profile + on-screen scale
-function geom(){ const ph = DEV.H - DEV.sb - 170, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 14)/rh))); ROWH = (ph - 14)/ROWS; return ph; }
+function geom(){ const ph = DEV.H - DEV.sb - 186, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 14)/rh))); ROWH = (ph - 14)/ROWS; return ph; }
 function fit(){ const availW = innerWidth > 1000 ? innerWidth - 540 : innerWidth - 24;
   phone.style.setProperty('--sc', Math.max(.25, Math.min(1.25, availW/504, (innerHeight - 36)/(DEV.H + 24)))); }
 function applyDevice(id){ DEV = DEVS[id] || DEVS.fwvga; S.dev = DEVS[id] ? id : 'fwvga'; const s = phone.style;
