@@ -1403,7 +1403,8 @@ function applyDevice(id){ DEV = DEVS[id] || DEVS.fwvga; S.dev = DEVS[id] ? id : 
   document.getElementById('dev').value = S.dev; fit(); lastHome = ''; apply(); layoutLock(); }
 addEventListener('resize', fit);
 document.getElementById('dev').innerHTML = Object.entries(DEVS).map(([k,v]) => `<option value="${k}">${v.n}</option>`).join('');
-if (S.wall !== 0 && S.wall !== -1) wall(S.wall);
+if (!S.wallv3) { if (S.wall === 0) S.wall = 3; S.wallv3 = 1; }   // Titanium is the new default: move visitors still on the old default (Aurora)
+if (S.wall !== -1) wall(S.wall);   // always sync every layer (home, lock, depth ribbon) to the saved wallpaper
 applyDevice(S.dev);
 </script>
 <!-- Glyph sprite: <svg width="24" height="24"><use href="#g-hotspot"/></svg>; colour follows CSS "color". Mirrors Glyphs.kt -->
