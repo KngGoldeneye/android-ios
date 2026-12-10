@@ -28,25 +28,34 @@ object WallpaperFactory {
     data class Blob(val x: Float, val y: Float, val r: Float, val color: Int)
     data class Ribbon(val pts: FloatArray, val width: Float, val c1: Int, val c2: Int)
 
-    /** Titanium silk folds: SVG path data in a 600x1232 box, scaled to the screen. [front] folds are also drawn over the Lock Screen clock. */
-    class Fold(val d: String, val g: FloatArray, val colors: IntArray, val pos: FloatArray, val front: Boolean)
+    /** Silk-fold wallpaper art: SVG path data in a 600x1232 box, scaled to the screen. Colours come from a [Palette]; [front] folds are also drawn over the Lock Screen clock. Same data as the browser preview. */
+    class Palette(val d: Int, val m: Int, val l: Int, val x: Int) { fun of(key: Char) = when (key) { 'D' -> d; 'M' -> m; 'L' -> l; else -> x } }
+    class Fold(val d: String, val g: FloatArray, val pos: FloatArray, val keys: String, val alphas: FloatArray, val front: Boolean)
     class Edge(val d: String, val alpha: Int, val width: Float, val front: Boolean)
-    val titaniumFolds: List<Fold> = listOf(
-        Fold("M0,0 L600,0 L600,1232 L0,1232 Z", floatArrayOf(0.0f, 0.0f, 0.0f, 1232.0f), intArrayOf(0xFFA98544.toInt(), 0xFF6B5030.toInt(), 0xFF3A2B23.toInt(), 0xFF54464C.toInt(), 0xFF2D2845.toInt(), 0xFF1F2238.toInt()), floatArrayOf(0.0f, 0.3f, 0.38f, 0.6f, 0.85f, 1.0f), false),
-        Fold("M300,0 L600,0 L600,210 C560,330 450,400 330,420 C270,430 220,440 150,475 C260,380 330,250 300,0 Z", floatArrayOf(300.0f, 0.0f, 520.0f, 430.0f), intArrayOf(0xFFEFE5CF.toInt(), 0xFFA98D62.toInt()), floatArrayOf(0.0f, 1.0f), false),
-        Fold("M0,0 L335,0 C335,120 285,250 190,330 C130,385 60,440 0,545 Z", floatArrayOf(0.0f, 150.0f, 330.0f, 330.0f), intArrayOf(0xFFBD9650.toInt(), 0xFFDCC79A.toInt(), 0xFFF3E8D0.toInt()), floatArrayOf(0.0f, 0.55f, 1.0f), false),
-        Fold("M0,545 C60,445 150,405 240,415 C330,425 420,440 600,330 L600,520 C500,600 400,610 300,585 C200,560 100,520 0,600 Z", floatArrayOf(0.0f, 420.0f, 0.0f, 600.0f), intArrayOf(0xFF4A382A.toInt(), 0xFF2A1F1B.toInt()), floatArrayOf(0.0f, 1.0f), false),
-        Fold("M 0,560 C 60,520 140,480 220,510 C 320,550 420,592 520,545 C 560,525 590,495 600,460 L 600,1260 L 0,1260 Z", floatArrayOf(0.0f, 480.0f, 0.0f, 1192.0f), intArrayOf(0xFFF0E6D2.toInt(), 0xFFC8B8A2.toInt(), 0xFF76677A.toInt(), 0xFF3A3358.toInt(), 0xFF232640.toInt()), floatArrayOf(0.0f, 0.22f, 0.5f, 0.78f, 1.0f), true),
-        Fold("M 600,505 C 565,610 445,705 385,825 C 325,945 292,1030 300,1260 L 600,1260 Z", floatArrayOf(300.0f, 660.0f, 600.0f, 960.0f), intArrayOf(0xE6BFB0A2.toInt(), 0xFFFDF9F1.toInt()), floatArrayOf(0.0f, 1.0f), true),
-        Fold("M 300,1260 C 288,1110 330,1035 430,1012 C 500,998 560,1010 600,1000 L 600,1260 Z", floatArrayOf(0.0f, 1000.0f, 0.0f, 1192.0f), intArrayOf(0xFF566D82.toInt(), 0xFF1D2840.toInt()), floatArrayOf(0.0f, 1.0f), true),
+    val silkPalettes: Map<String, Palette> = mapOf(
+        "Titanium" to Palette(0xFF3A2B24.toInt(), 0xFFA8957A.toInt(), 0xFFF2EADB.toInt(), 0xFF5A5575.toInt()),
+        "Slate" to Palette(0xFF12122A.toInt(), 0xFF34345E.toInt(), 0xFF8A8AC8.toInt(), 0xFF1C1C38.toInt()),
+        "Blue" to Palette(0xFF0C4F9C.toInt(), 0xFF2F86C8.toInt(), 0xFFB4DCF2.toInt(), 0xFF0A3F86.toInt()),
+        "Crimson" to Palette(0xFF3A0008.toInt(), 0xFFB00020.toInt(), 0xFFF58AA8.toInt(), 0xFF50000F.toInt()),
+        "Emerald" to Palette(0xFF04483C.toInt(), 0xFF1C9A78.toInt(), 0xFFA6ECD8.toInt(), 0xFF0A4A60.toInt()),
+        "Gold" to Palette(0xFF6E4510.toInt(), 0xFFD9A63C.toInt(), 0xFFF8E3A0.toInt(), 0xFF8A5A1A.toInt()),
+        "Copper" to Palette(0xFF2A1710.toInt(), 0xFF8A5038.toInt(), 0xFFE8B094.toInt(), 0xFF5A3426.toInt())
     )
-    val titaniumEdges: List<Edge> = listOf(
-        Edge("M335,0 C335,120 285,250 190,330 C130,385 60,440 0,545", 230, 2.2f, false),
-        Edge("M 0,560 C 60,520 140,480 220,510 C 320,550 420,592 520,545 C 560,525 590,495 600,460", 242, 2.4f, true),
-        Edge("M 600,505 C 565,610 445,705 385,825 C 325,945 292,1030 300,1192", 217, 2.2f, true),
-        Edge("M 0,970 C 100,850 250,750 380,680 C 480,625 560,570 600,525", 178, 1.4f, true),
-        Edge("M 0,840 C 150,760 330,660 600,535", 115, 1.1f, true),
-        Edge("M 300,1192 C 288,1110 330,1035 430,1012 C 500,998 560,1010 600,1000", 128, 1.3f, true),
+    val silkFolds: List<Fold> = listOf(
+        Fold("M 0,0 L 600,0 L 600,1232 L 0,1232 Z", floatArrayOf(0.0f, 0.0f, 0.0f, 1232.0f), floatArrayOf(0.0f, 0.42f, 1.0f), "MDD", floatArrayOf(1.0f, 1.0f, 1.0f), false),
+        Fold("M 0,0 L 303,0 C 304.3,11 316.3,35.8 311,66 C 305.7,96.2 296.2,140 271,181 C 245.8,222 197.2,268.2 160,312 C 122.8,355.8 73.3,405.7 48,444 C 22.7,482.3 14.7,525.7 8,542 L 0,542 Z", floatArrayOf(0.0f, 0.0f, 300.0f, 0.0f), floatArrayOf(0.0f, 1.0f), "ML", floatArrayOf(1.0f, 0.85f), false),
+        Fold("M 303,0 L 600,0 L 600,99 C 598.3,109.8 610.2,128.5 590,164 C 569.8,199.5 524.2,273.7 479,312 C 433.8,350.3 372.2,372 319,394 C 265.8,416 210.5,422 160,444 C 109.5,466 40,512.3 16,526 L 8,542 C 14.7,525.7 22.7,482.3 48,444 C 73.3,405.7 122.8,355.8 160,312 C 197.2,268.2 245.8,222 271,181 C 296.2,140 305.7,96.2 311,66 C 316.3,35.8 304.3,11 303,0 Z", floatArrayOf(120.0f, 470.0f, 560.0f, 60.0f), floatArrayOf(0.0f, 0.55f, 1.0f), "MLL", floatArrayOf(1.0f, 0.9f, 1.0f), false),
+        Fold("M 600,99 C 598.3,109.8 610.2,128.5 590,164 C 569.8,199.5 524.2,273.7 479,312 C 433.8,350.3 372.2,372 319,394 C 265.8,416 210.5,422 160,444 C 109.5,466 40,512.3 16,526 L 0,559 C 16,554.8 69.3,537.7 96,534 C 122.7,530.3 122.8,528.8 160,537 C 197.2,545.2 265.8,570.7 319,583 C 372.2,595.3 439,609.7 479,611 C 519,612.3 538.8,605.2 559,591 C 579.2,576.8 593.2,536.8 600,526 Z", floatArrayOf(0.0f, 420.0f, 600.0f, 420.0f), floatArrayOf(0.0f, 0.62f, 1.0f), "DDL", floatArrayOf(1.0f, 1.0f, 0.95f), false),
+        Fold("M 0,551 C 16,546.8 69.3,529.7 96,526 C 122.7,522.3 122.8,520.8 160,529 C 197.2,537.2 265.8,562.7 319,575 C 372.2,587.3 439,601.7 479,603 C 519,604.3 538.8,597.2 559,583 C 579.2,568.8 593.2,528.8 600,518 L 600,551 C 590.5,567.3 576.5,619 543,649 C 509.5,679 455,703.7 399,731 C 343,758.3 260.2,782.8 207,813 C 153.8,843.2 114.5,870.8 80,912 C 45.5,953.2 13.3,1035.3 0,1060 Z", floatArrayOf(0.0f, 532.0f, 0.0f, 992.0f), floatArrayOf(0.0f, 0.4f, 1.0f), "LMX", floatArrayOf(1.0f, 1.0f, 1.0f), true),
+        Fold("M 600,551 C 590.5,567.3 576.5,619 543,649 C 509.5,679 455,703.7 399,731 C 343,758.3 260.2,782.8 207,813 C 153.8,843.2 114.5,870.8 80,912 C 45.5,953.2 13.3,1035.3 0,1060 L 0,1292 L 303,1292 L 303,1224 C 301.7,1204.8 289.7,1144.5 295,1109 C 300.3,1073.5 309.7,1049.3 335,1011 C 360.3,972.7 412.3,925.7 447,879 C 481.7,832.3 517.5,777.5 543,731 C 568.5,684.5 590.5,621.8 600,600 Z", floatArrayOf(0.0f, 892.0f, 300.0f, 1224.0f), floatArrayOf(0.0f, 0.5f, 1.0f), "MXD", floatArrayOf(1.0f, 1.0f, 1.0f), true),
+        Fold("M 600,600 C 590.5,621.8 568.5,684.5 543,731 C 517.5,777.5 481.7,832.3 447,879 C 412.3,925.7 360.3,972.7 335,1011 C 309.7,1049.3 300.3,1073.5 295,1109 C 289.7,1144.5 301.7,1204.8 303,1224 L 303,1292 L 600,1292 Z", floatArrayOf(300.0f, 792.0f, 600.0f, 1224.0f), floatArrayOf(0.0f, 1.0f), "ML", floatArrayOf(1.0f, 1.0f), true),
+    )
+    val silkEdges: List<Edge> = listOf(
+        Edge("M 303,0 C 304.3,11 316.3,35.8 311,66 C 305.7,96.2 296.2,140 271,181 C 245.8,222 197.2,268.2 160,312 C 122.8,355.8 73.3,405.7 48,444 C 22.7,482.3 14.7,525.7 8,542", 217, 2.0f, false),
+        Edge("M 600,99 C 598.3,109.8 610.2,128.5 590,164 C 569.8,199.5 524.2,273.7 479,312 C 433.8,350.3 372.2,372 319,394 C 265.8,416 210.5,422 160,444 C 109.5,466 40,512.3 16,526", 230, 1.8f, false),
+        Edge("M 0,551 C 16,546.8 69.3,529.7 96,526 C 122.7,522.3 122.8,520.8 160,529 C 197.2,537.2 265.8,562.7 319,575 C 372.2,587.3 439,601.7 479,603 C 519,604.3 538.8,597.2 559,583 C 579.2,568.8 593.2,528.8 600,518", 242, 2.2f, true),
+        Edge("M 600,551 C 590.5,567.3 576.5,619 543,649 C 509.5,679 455,703.7 399,731 C 343,758.3 260.2,782.8 207,813 C 153.8,843.2 114.5,870.8 80,912 C 45.5,953.2 13.3,1035.3 0,1060", 217, 2.0f, true),
+        Edge("M 600,600 C 590.5,621.8 568.5,684.5 543,731 C 517.5,777.5 481.7,832.3 447,879 C 412.3,925.7 360.3,972.7 335,1011 C 309.7,1049.3 300.3,1073.5 295,1109 C 289.7,1144.5 301.7,1204.8 303,1224", 204, 1.8f, true),
     )
 
     val specs: List<Spec> = listOf(
@@ -103,8 +112,14 @@ object WallpaperFactory {
             ),
             Ribbon(floatArrayOf(0.62f, 0.98f, 0.38f, 0.64f, 0.18f, 0.38f, -0.2f, 0.2f), 0.16f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
         ),
-        // iOS 27 default: layered silk folds (see [titaniumFolds]); blobs/ribbons unused
-        Spec("Titanium", 0xFF3A2B23.toInt(), 0xFF232640.toInt(), emptyList(), emptyList())
+        // iOS 27 silk folds (see [silkFolds]); one spec per colourway, Titanium first. Blobs/ribbons are unused.
+        Spec("Titanium", 0xFF3A2B24.toInt(), 0xFF5A5575.toInt(), emptyList(), emptyList()),
+        Spec("Slate", 0xFF12122A.toInt(), 0xFF1C1C38.toInt(), emptyList(), emptyList()),
+        Spec("Blue", 0xFF0C4F9C.toInt(), 0xFF0A3F86.toInt(), emptyList(), emptyList()),
+        Spec("Crimson", 0xFF3A0008.toInt(), 0xFF50000F.toInt(), emptyList(), emptyList()),
+        Spec("Emerald", 0xFF04483C.toInt(), 0xFF0A4A60.toInt(), emptyList(), emptyList()),
+        Spec("Gold", 0xFF6E4510.toInt(), 0xFF8A5A1A.toInt(), emptyList(), emptyList()),
+        Spec("Copper", 0xFF2A1710.toInt(), 0xFF5A3426.toInt(), emptyList(), emptyList())
     )
 
     /**
@@ -121,7 +136,7 @@ object WallpaperFactory {
      * Screen cuts the wallpaper out with it and draws that cut-out over the clock, so the clock passes behind.
      */
     fun depthMask(id: Int, w: Int, h: Int): Bitmap? {
-        if (specs[id.coerceIn(0, specs.lastIndex)].name == "Titanium") return foldMask(w, h)
+        if (silkPalettes.containsKey(specs[id.coerceIn(0, specs.lastIndex)].name)) return foldMask(w, h)
         val rb = specs[id.coerceIn(0, specs.lastIndex)].depth ?: return null
         val mh = (h * 0.45f).toInt()
         val bmp = Bitmap.createBitmap(w, mh, Bitmap.Config.ALPHA_8)
@@ -137,26 +152,27 @@ object WallpaperFactory {
         val c = Canvas(bmp)
         val m = android.graphics.Matrix().apply { setScale(w / 600f, h / 1232f) }
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE }
-        for (f in titaniumFolds) if (f.front) c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(f.d).apply { transform(m) }, p)
+        for (f in silkFolds) if (f.front) c.drawPath(androidx.core.graphics.PathParser.createPathFromPathData(f.d).apply { transform(m) }, p)
         return bmp
     }
 
-    private fun renderFolds(w: Int, h: Int): Bitmap {
+    private fun renderFolds(w: Int, h: Int, pal: Palette): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val m = android.graphics.Matrix().apply { setScale(w / 600f, h / 1232f) }
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        for (f in titaniumFolds) {
+        for (f in silkFolds) {
             val path = androidx.core.graphics.PathParser.createPathFromPathData(f.d).apply { transform(m) }
             val pts = floatArrayOf(f.g[0], f.g[1], f.g[2], f.g[3]); m.mapPoints(pts)
             p.style = Paint.Style.FILL
-            p.shader = LinearGradient(pts[0], pts[1], pts[2], pts[3], f.colors, f.pos, Shader.TileMode.CLAMP)
+            val cols = IntArray(f.pos.size) { i -> Color.argb((f.alphas[i] * 255).toInt(), Color.red(pal.of(f.keys[i])), Color.green(pal.of(f.keys[i])), Color.blue(pal.of(f.keys[i]))) }
+            p.shader = LinearGradient(pts[0], pts[1], pts[2], pts[3], cols, f.pos, Shader.TileMode.CLAMP)
             c.drawPath(path, p)
         }
         p.shader = null; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-        for (e in titaniumEdges) {
+        for (e in silkEdges) {
             val path = androidx.core.graphics.PathParser.createPathFromPathData(e.d).apply { transform(m) }
-            p.strokeWidth = e.width * w / 600f; p.color = Color.argb(e.alpha, 255, 255, 255)
+            p.strokeWidth = e.width * w / 600f; p.color = Color.argb(e.alpha, Color.red(pal.l), Color.green(pal.l), Color.blue(pal.l))
             c.drawPath(path, p)
         }
         return bmp
@@ -164,7 +180,7 @@ object WallpaperFactory {
 
     fun render(id: Int, w: Int, h: Int): Bitmap {
         val spec = specs[id.coerceIn(0, specs.lastIndex)]
-        if (spec.name == "Titanium") return renderFolds(w, h)
+        silkPalettes[spec.name]?.let { return renderFolds(w, h, it) }
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
