@@ -1271,14 +1271,22 @@ phone.addEventListener('pointerdown', e => {
   const a = e.target.closest('.app');
   if (a && !overlayOpen()) lp = setTimeout(() => { setJiggle(true); moved = true; buzz(); }, 500);
 });
+// a swipe must never stay "stuck": cancel it whenever the pointer is lost (released outside the phone, over the map, window blur...)
+function abortSwipe(){ clearTimeout(lp); sx = null; if (drag) { drag = false; pages.style.transition = ''; setPage(page); } document.body.classList.remove('swiping'); }
 phone.addEventListener('pointermove', e => {
-  if (sx == null) return; const [x, y] = pt(e), dx = x - sx, dy = y - sy;
+  if (sx == null) return;
+  if (e.pointerType === 'mouse' && e.buttons === 0) { abortSwipe(); return; }          // button was released where we couldn't see it
+  const [x, y] = pt(e), dx = x - sx, dy = y - sy;
   if (Math.hypot(dx, dy) > 10) clearTimeout(lp);
   const t = performance.now(); if (t > lastT) { vx = (x - lastX)/(t - lastT); lastX = x; lastT = t; }
-  if (!drag && !moved && !overlayOpen() && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)*1.2) { drag = true; clearTimeout(lp); pages.style.transition = 'none'; document.body.classList.add('swiping'); }
+  if (!drag && !moved && !overlayOpen() && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)*1.2) { drag = true; clearTimeout(lp); pages.style.transition = 'none'; document.body.classList.add('swiping'); try { phone.setPointerCapture(e.pointerId); } catch(_){} }
   if (drag) { let off = -480*page + dx; if (off > 0) off = rubber(off); else if (off < -480) off = -480 - rubber(-480 - off); pages.style.transform = `translateX(${off}px)`; }
 });
-phone.addEventListener('pointercancel', () => { sx = null; if (drag) { drag = false; pages.style.transition = ''; setPage(page); } });
+phone.addEventListener('pointercancel', abortSwipe);
+phone.addEventListener('lostpointercapture', () => { if (drag) abortSwipe(); });
+addEventListener('blur', abortSwipe);
+addEventListener('pointerup', () => { if (drag) abortSwipe(); });   // only matters if phone's own handler never ran
+document.addEventListener('visibilitychange', () => { if (document.hidden) abortSwipe(); });
 phone.addEventListener('pointerup', e => {
   clearTimeout(lp); if (sx == null) return;
   const [x, y] = pt(e), dx = x - sx, dy = y - sy, x0 = sx, y0 = sy; sx = null;
