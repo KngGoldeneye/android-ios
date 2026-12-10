@@ -31,6 +31,8 @@ import com.liquidos.launcher.ui.ControlGalleryView
 import com.liquidos.launcher.ui.HomePagerView
 import com.liquidos.launcher.ui.NowPlayingPanelView
 import com.liquidos.launcher.ui.PageDotsView
+import com.liquidos.launcher.core.ScreenRecordRequestActivity
+import com.liquidos.launcher.core.ScreenRecordService
 import com.liquidos.launcher.ui.RemoveBadgeView
 import com.liquidos.launcher.ui.Springs
 import com.liquidos.launcher.ui.TimerPanelView
@@ -105,6 +107,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val haptics = CcButton(context, Glyphs.G.HAPTICS, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val lowPower = CcButton(context, Glyphs.G.LOW_POWER, 0xFFFFD60A.toInt(), 0xFF1C1C1E.toInt())
     private val hotspot = CcButton(context, Glyphs.G.HOTSPOT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
+    private val screenRecord = CcButton(context, Glyphs.G.RECORD, 0xFFFFFFFF.toInt(), 0xFFFF3B30.toInt())
     private val alarm = CcButton(context, Glyphs.G.ALARM, 0xFFFF9F0A.toInt(), 0xFF1C1C1E.toInt())
     private val magnifier = CcButton(context, Glyphs.G.MAGNIFIER)
     private val gear = CcButton(context, Glyphs.G.GEAR)
@@ -116,6 +119,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private var askedWriteSettings = false
     private val mediaListener: () -> Unit = { updateMedia() }
     private val liveListener: () -> Unit = { timer.active = LiveActivities.timerActive }
+    private val recordListener: () -> Unit = { screenRecord.active = ScreenRecordService.recording }
 
     // page 2 and the expanded panels (each view is created once and reused)
     private val bigNp = NowPlayingPanelView(context)
@@ -177,12 +181,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
-            darkMode, haptics, lowPower, hotspot, alarm, magnifier, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
+            darkMode, haptics, lowPower, hotspot, alarm, magnifier, screenRecord, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
         page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
-        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, magnifier, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, magnifier, screenRecord, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
         calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
 
         ctls += Ctl("connectivity", "Connectivity", Glyphs.G.WIFI, 2, 2, connectivity)
@@ -203,6 +207,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         ctls += Ctl("haptics", "Haptics", Glyphs.G.HAPTICS, 1, 1, haptics)
         ctls += Ctl("lowpower", "Low Power Mode", Glyphs.G.LOW_POWER, 1, 1, lowPower)
         ctls += Ctl("hotspot", "Personal Hotspot", Glyphs.G.HOTSPOT, 1, 1, hotspot)
+        ctls += Ctl("screenrecord", "Screen Recording", Glyphs.G.RECORD, 1, 1, screenRecord)
         ctls += Ctl("alarm", "Alarm", Glyphs.G.ALARM, 1, 1, alarm)
         ctls += Ctl("magnifier", "Magnifier", Glyphs.G.MAGNIFIER, 1, 1, magnifier)
         loadEnabled()
@@ -236,6 +241,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         darkMode.setOnClickListener { Prefs.autoAppearance = false; Prefs.darkMode = !Prefs.isDarkNow(); Haptics.tick(it); refresh() }
         haptics.setOnClickListener { Prefs.hapticsEnabled = !Prefs.hapticsEnabled; if (Prefs.hapticsEnabled) Haptics.tick(it); refresh() }
         hotspot.setOnClickListener { host.startIntentSafely(Intent("android.settings.TETHER_SETTINGS")) }
+        screenRecord.setOnClickListener {
+            if (ScreenRecordService.recording) context.startService(Intent(context, ScreenRecordService::class.java).setAction(ScreenRecordService.ACTION_STOP))
+            else { close(); host.startIntentSafely(Intent(context, ScreenRecordRequestActivity::class.java)) }
+        }
         alarm.setOnClickListener { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }
         magnifier.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
@@ -539,6 +548,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         SystemStateMonitor.add(this)
         LauncherNotificationService.add(mediaListener)
         LiveActivities.add(liveListener)
+        ScreenRecordService.add(recordListener)
         SystemStateMonitor.refreshRadios()
         loadEnabled(); relayout(); applyTint()
         pager.snapToPage(0, animate = false)
@@ -555,6 +565,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         SystemStateMonitor.remove(this)
         LauncherNotificationService.remove(mediaListener)
         LiveActivities.remove(liveListener)
+        ScreenRecordService.remove(recordListener)
     }
 
     /** While a panel is open or the grid is being edited, "close" first goes back one step. */
@@ -592,6 +603,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         darkMode.active = Prefs.isDarkNow()
         haptics.active = Prefs.hapticsEnabled
         lowPower.active = s.powerSave
+        screenRecord.active = ScreenRecordService.recording
         carrier.text = if (s.airplaneOn) "Airplane Mode" else s.carrier.ifEmpty { if (s.hasSim) "" else "No SIM" }
         status.invalidate()
     }
