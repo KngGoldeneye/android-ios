@@ -56,17 +56,17 @@
 
   /* Status bar */
   #status { position: absolute; top: 0; left: 0; right: 0; height: var(--sb); padding-top: max(0px, calc(var(--it) * 2 + var(--ih) - var(--sb))); display: flex; align-items: center;
-            justify-content: space-between; font-weight: 600; font-size: 19px; letter-spacing: -.012em; z-index: 50;
+            justify-content: space-between; font-weight: 700; font-size: 18px; letter-spacing: -.012em; z-index: 50;
             font-feature-settings: "tnum"; pointer-events: none; }
   /* iOS puts the clock and the indicators in the two "ears" either side of the Dynamic Island */
   #status #clock { width: calc((100% - var(--iw)) / 2); text-align: center; }
   #status .right { width: calc((100% - var(--iw)) / 2); display: flex; gap: 6px; align-items: center; justify-content: center; }
-  .batt { width: 33px; height: 16px; border-radius: 5.5px; position: relative; background: rgba(255,255,255,.32); overflow: hidden; margin-right: 4px; }
+  .batt { width: 28px; height: 14px; border-radius: 4.2px; position: relative; background: rgba(255,255,255,.32); overflow: hidden; margin-right: 4px; }
   .batt::after { content: ""; }
   .batt i { position: absolute; left: 0; top: 0; bottom: 0; width: 80%; background: #fff; }
-  .batt b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; color: #000; letter-spacing: -.3px; mix-blend-mode: normal; }
+  .batt b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; color: #000; letter-spacing: -.3px; mix-blend-mode: normal; }
   .battwrap { position: relative; display: flex; align-items: center; }
-  .battwrap::after { content: ""; width: 2.5px; height: 6px; margin-left: -2px; background: rgba(255,255,255,.4); border-radius: 0 2px 2px 0; }
+  .battwrap::after { content: ""; width: 2px; height: 4.5px; margin-left: -2px; background: rgba(255,255,255,.35); border-radius: 0 2px 2px 0; }
   /* iOS volume HUD (replaces Android's volume panel) */
   #vol { position: absolute; left: 14px; top: calc(var(--sb) + 56px); width: 52px; height: 220px; border-radius: 26px; z-index: 65; overflow: hidden; opacity: 0; transform: translateX(-20px);
          transition: opacity .2s, transform .2s; background: rgba(40,40,44,.45); touch-action: none; cursor: ns-resize; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
@@ -317,8 +317,8 @@
   #sw .card .hd { position: absolute; left: calc(var(--cw) * .06); top: calc(var(--cw) * .045); height: calc(var(--cw) * .2); display: flex; align-items: center; gap: 10px; font-size: calc(var(--cw) * .06); font-weight: 600; }
   #sw .card .hd img { width: calc(var(--cw) * .124); height: calc(var(--cw) * .124); }
   #sw .card .th { position: absolute; left: calc(var(--cw) * .04); right: calc(var(--cw) * .04); top: calc(var(--cw) * .24); bottom: calc(var(--cw) * .04); border-radius: calc(var(--cw) * .06); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-  #sw .card .th i { position: absolute; inset: 0; } #sw .card .th img { position: relative; width: 42%; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
-  #sw .card .hd .icon { width: calc(var(--cw) * .124); height: calc(var(--cw) * .124); } #sw .card .th .icon { position: relative; width: 42%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+  #sw .card .th i { position: absolute; inset: 0; }
+  #sw .card .hd .icon { width: calc(var(--cw) * .124); height: calc(var(--cw) * .124); } #sw .card .th .icon { position: relative; flex: none; width: calc(var(--cw) * .3); height: calc(var(--cw) * .3); border-radius: calc(var(--cw) * .3 * .225); filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
   #sw .empty { position: absolute; top: 46%; left: 0; right: 0; text-align: center; font-size: 17px; opacity: .8; display: none; }
   /* Overlays */
   .ov { position: absolute; inset: 0; z-index: 40; transition: transform var(--d-smooth) var(--e-smooth), opacity .3s; }
@@ -449,7 +449,7 @@
   <div id="island"><svg class="face" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 11V7a4 4 0 014-4h4M25 3h4a4 4 0 014 4v4M33 25v4a4 4 0 01-4 4h-4M11 33H7a4 4 0 01-4-4v-4M12 13v3M24 13v3M18 13v7h-2M13 25c3 2.5 7 2.5 10 0"/></svg><svg class="ok" viewBox="0 0 36 36" fill="none" stroke="#30d158" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19l7 7 13-15"/></svg></div>
   <div id="status"><span id="clock">9:41</span>
     <span class="right">
-      <svg width="22" height="15" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="22" height="15" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg>
       <svg width="21" height="15" viewBox="0 0 17 12" fill="#fff"><path d="M8.5 2.5c2.4 0 4.6.9 6.2 2.5l1.3-1.3C14 1.8 11.4.7 8.5.7S3 1.8 1 3.7L2.3 5c1.6-1.6 3.8-2.5 6.2-2.5zm0 3.4c1.5 0 2.8.6 3.8 1.5l1.3-1.3C12.3 4.8 10.5 4 8.5 4s-3.8.8-5.1 2.1l1.3 1.3c1-.9 2.3-1.5 3.8-1.5zm0 3.4c-.6 0-1.1.2-1.5.6L8.5 11.4 10 9.9c-.4-.4-.9-.6-1.5-.6z"/></svg>
       <span class="battwrap"><span class="batt"><i></i><b>80</b></span></span>
     </span>
