@@ -41,7 +41,7 @@ object WallpaperFactory {
                 Ribbon(floatArrayOf(-0.2f, 0.55f, 0.3f, 0.25f, 0.7f, 0.75f, 1.2f, 0.4f), 0.32f, 0x88FFFFFF.toInt(), 0x0026D0FF),
                 Ribbon(floatArrayOf(-0.1f, 0.95f, 0.4f, 0.6f, 0.8f, 1.05f, 1.2f, 0.75f), 0.22f, 0x6600E1FF, 0x00FFFFFF)
             ),
-            Ribbon(floatArrayOf(0.5f, 0.62f, 0.8f, 0.42f, 0.9f, 0.2f, 1.2f, 0.1f), 0.15f, 0xFFEAF8FF.toInt(), 0xFF6CCBF0.toInt())
+            Ribbon(floatArrayOf(0.38f, 0.98f, 0.62f, 0.64f, 0.82f, 0.38f, 1.2f, 0.2f), 0.16f, 0xFFEAF8FF.toInt(), 0xFF6CCBF0.toInt())
         ),
         Spec(
             "Sunset Glass", 0xFF2C5A8C.toInt(), 0xFFE58A4E.toInt(),
@@ -54,7 +54,7 @@ object WallpaperFactory {
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.7f, 0.35f, 0.55f, 0.65f, 0.85f, 1.2f, 0.62f), 0.26f, 0x66FFE0B0, 0x00FFFFFF)
             ),
-            Ribbon(floatArrayOf(0.5f, 0.62f, 0.2f, 0.42f, 0.1f, 0.2f, -0.2f, 0.1f), 0.15f, 0xFFFFE3B8.toInt(), 0xFFE9893F.toInt())
+            Ribbon(floatArrayOf(0.62f, 0.98f, 0.38f, 0.64f, 0.18f, 0.38f, -0.2f, 0.2f), 0.16f, 0xFFFFE3B8.toInt(), 0xFFE9893F.toInt())
         ),
         Spec(
             "Bloom", 0xFFFF8FB1.toInt(), 0xFFFFC36B.toInt(),
@@ -68,7 +68,7 @@ object WallpaperFactory {
                 Ribbon(floatArrayOf(-0.2f, 0.4f, 0.3f, 0.1f, 0.6f, 0.6f, 1.2f, 0.3f), 0.3f, 0x77FFFFFF, 0x00FFD1E8),
                 Ribbon(floatArrayOf(-0.2f, 0.85f, 0.4f, 0.65f, 0.75f, 0.95f, 1.2f, 0.7f), 0.2f, 0x55FFFFFF, 0x00FFFFFF)
             ),
-            Ribbon(floatArrayOf(0.5f, 0.62f, 0.8f, 0.42f, 0.9f, 0.2f, 1.2f, 0.1f), 0.15f, 0xFFFFE6F1.toInt(), 0xFFFF8FB1.toInt())
+            Ribbon(floatArrayOf(0.38f, 0.98f, 0.62f, 0.64f, 0.82f, 0.38f, 1.2f, 0.2f), 0.16f, 0xFFFFE6F1.toInt(), 0xFFFF8FB1.toInt())
         ),
         Spec(
             "Midnight", 0xFF05060F.toInt(), 0xFF1B1F3B.toInt(),
@@ -80,13 +80,17 @@ object WallpaperFactory {
             listOf(
                 Ribbon(floatArrayOf(-0.2f, 0.6f, 0.3f, 0.35f, 0.7f, 0.8f, 1.2f, 0.5f), 0.24f, 0x445E5CE6, 0x000A84FF)
             ),
-            Ribbon(floatArrayOf(0.5f, 0.62f, 0.2f, 0.42f, 0.1f, 0.2f, -0.2f, 0.1f), 0.15f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
+            Ribbon(floatArrayOf(0.62f, 0.98f, 0.38f, 0.64f, 0.18f, 0.38f, -0.2f, 0.2f), 0.16f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
         )
     )
 
-    private fun depthPath(rb: Ribbon, w: Int, h: Int) = Path().apply {
-        moveTo(rb.pts[0] * w, rb.pts[1] * h)
-        cubicTo(rb.pts[2] * w, rb.pts[3] * h, rb.pts[4] * w, rb.pts[5] * h, rb.pts[6] * w, rb.pts[7] * h)
+    /**
+     * The depth ribbon's y coordinates are fractions of the screen WIDTH, not height: the Lock Screen clock is sized
+     * from the width, so the ribbon then crosses the lower corner of the digits on every aspect ratio (3" to tall).
+     */
+    private fun depthPath(rb: Ribbon, w: Int, @Suppress("UNUSED_PARAMETER") h: Int) = Path().apply {
+        moveTo(rb.pts[0] * w, rb.pts[1] * w)
+        cubicTo(rb.pts[2] * w, rb.pts[3] * w, rb.pts[4] * w, rb.pts[5] * w, rb.pts[6] * w, rb.pts[7] * w)
     }
 
     /**

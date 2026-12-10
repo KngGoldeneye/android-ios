@@ -9,6 +9,9 @@ import android.graphics.RectF
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
+import android.widget.FrameLayout
+import com.liquidos.launcher.ui.Glyphs
+import com.liquidos.launcher.ui.dpi
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -68,6 +71,11 @@ class AppSwitcherOverlay(context: Context, host: OverlayHost) : SystemOverlay(co
         }).attachToRecyclerView(cards)
         empty.text = "No Recent Apps"; empty.setTextColor(0xB3FFFFFF.toInt()); empty.textSize = 14f; empty.gravity = Gravity.CENTER
         addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // "Clear All": a round glass trash button at the bottom
+        val clearAll = com.liquidos.launcher.ui.CcButton(context, Glyphs.G.TRASH).apply { circle = true; glyphScale = 0.46f }
+        clearAll.setOnClickListener { AppRepository.clearRecents(); close() }
+        val cs = dpi(38f)
+        addView(clearAll, FrameLayout.LayoutParams(cs, cs, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dpi(28f) })
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

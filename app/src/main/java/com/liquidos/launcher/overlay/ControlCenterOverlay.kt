@@ -91,7 +91,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val connectivity = ConnectivityModule(context)
     private val nowPlaying = NowPlayingModule(context)
     private val rotation = CcButton(context, Glyphs.G.ROTATION_LOCK, 0xFFFFFFFF.toInt(), 0xFFFF3B30.toInt())
-    private val mirror = CcButton(context, Glyphs.G.MIRROR)
+    private val mirror = CcButton(context, Glyphs.G.AIRPLAY)
     private val qr = CcButton(context, Glyphs.G.QR)
     private val silent = CcButton(context, Glyphs.G.BELL, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val brightness = GlassSlider(context, Glyphs.G.SUN, 0xFFFFB800.toInt())
@@ -102,8 +102,11 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val camera = CcButton(context, Glyphs.G.CAMERA)
     private val dnd = com.liquidos.launcher.ui.FocusTile(context)
     private val darkMode = CcButton(context, Glyphs.G.HALF, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
-    private val haptics = CcButton(context, Glyphs.G.HAND, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
-    private val lowPower = CcButton(context, Glyphs.G.BATTERY, 0xFFFFD60A.toInt(), 0xFF1C1C1E.toInt())
+    private val haptics = CcButton(context, Glyphs.G.HAPTICS, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
+    private val lowPower = CcButton(context, Glyphs.G.LOW_POWER, 0xFFFFD60A.toInt(), 0xFF1C1C1E.toInt())
+    private val hotspot = CcButton(context, Glyphs.G.HOTSPOT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
+    private val alarm = CcButton(context, Glyphs.G.ALARM, 0xFFFF9F0A.toInt(), 0xFF1C1C1E.toInt())
+    private val magnifier = CcButton(context, Glyphs.G.MAGNIFIER)
     private val gear = CcButton(context, Glyphs.G.GEAR)
     private val plus = CcButton(context, Glyphs.G.PLUS)
     private val power = CcButton(context, Glyphs.G.POWER)
@@ -174,12 +177,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
-            darkMode, haptics, lowPower, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
+            darkMode, haptics, lowPower, hotspot, alarm, magnifier, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
         page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
-        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, magnifier, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
         calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
 
         ctls += Ctl("connectivity", "Connectivity", Glyphs.G.WIFI, 2, 2, connectivity)
@@ -193,12 +196,15 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         ctls += Ctl("timer", "Timer", Glyphs.G.TIMER, 1, 1, timer)
         ctls += Ctl("calculator", "Calculator", Glyphs.G.CALCULATOR, 1, 1, calculator)
         ctls += Ctl("camera", "Camera", Glyphs.G.CAMERA, 1, 1, camera)
-        ctls += Ctl("mirror", "Screen Mirroring", Glyphs.G.MIRROR, 1, 1, mirror)
+        ctls += Ctl("mirror", "Screen Mirroring", Glyphs.G.AIRPLAY, 1, 1, mirror)
         ctls += Ctl("qr", "Code Scanner", Glyphs.G.QR, 1, 1, qr)
         ctls += Ctl("settings", "Launcher Settings", Glyphs.G.GEAR, 1, 1, gear)
         ctls += Ctl("darkmode", "Dark Mode", Glyphs.G.HALF, 1, 1, darkMode)
-        ctls += Ctl("haptics", "Haptics", Glyphs.G.HAND, 1, 1, haptics)
-        ctls += Ctl("lowpower", "Low Power Mode", Glyphs.G.BATTERY, 1, 1, lowPower)
+        ctls += Ctl("haptics", "Haptics", Glyphs.G.HAPTICS, 1, 1, haptics)
+        ctls += Ctl("lowpower", "Low Power Mode", Glyphs.G.LOW_POWER, 1, 1, lowPower)
+        ctls += Ctl("hotspot", "Personal Hotspot", Glyphs.G.HOTSPOT, 1, 1, hotspot)
+        ctls += Ctl("alarm", "Alarm", Glyphs.G.ALARM, 1, 1, alarm)
+        ctls += Ctl("magnifier", "Magnifier", Glyphs.G.MAGNIFIER, 1, 1, magnifier)
         loadEnabled()
 
         connectivity.onTap = { i -> toggleConnectivity(i) }
@@ -229,6 +235,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         camera.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
         darkMode.setOnClickListener { Prefs.autoAppearance = false; Prefs.darkMode = !Prefs.isDarkNow(); Haptics.tick(it); refresh() }
         haptics.setOnClickListener { Prefs.hapticsEnabled = !Prefs.hapticsEnabled; if (Prefs.hapticsEnabled) Haptics.tick(it); refresh() }
+        hotspot.setOnClickListener { host.startIntentSafely(Intent("android.settings.TETHER_SETTINGS")) }
+        alarm.setOnClickListener { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }
+        magnifier.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
         gear.setOnClickListener {
             close()
@@ -370,6 +379,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         val top = (a and 0x00FFFFFF) or (0x66 shl 24)
         val mid = (a and 0x00FFFFFF) or (0x26 shl 24)
         tint.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, mid, 0))
+        // tiles pick up a light wash of the same accent so the glass matches the wallpaper
+        val wash = (a and 0x00FFFFFF) or (0x30 shl 24)
+        val glass = ctls.map { it.view } + listOf(plus, power, connPanel, npPanel, timerPanel, bigNp, bigConn)
+        glass.forEach { (it as? com.liquidos.launcher.ui.LiquidGlassView)?.accentColor = wash }
     }
 
     // ---- drag to reorder (edit mode)

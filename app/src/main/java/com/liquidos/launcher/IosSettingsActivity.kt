@@ -165,7 +165,10 @@ class IosSettingsActivity : Activity() {
 
     private fun refreshTop() {
         titleView.text = stack.lastOrNull()?.first ?: ""
-        backView.text = if (stack.size > 1) "‹ " + stack[stack.size - 2].first else ""
+        backView.text = if (stack.size > 1) stack[stack.size - 2].first else ""
+        val chev = Glyphs.G.CHEVRON_LEFT
+        backView.setCompoundDrawablesWithIntrinsicBounds(if (stack.size > 1) com.liquidos.launcher.ui.GlyphDrawable(chev, backView.currentTextColor, dp(22f).toInt()) else null, null, null, null)
+        backView.compoundDrawablePadding = dp(2f).toInt()
         updateNav((stack.lastOrNull()?.second as? ScrollView)?.scrollY ?: 0)
     }
 
@@ -224,6 +227,7 @@ class IosSettingsActivity : Activity() {
             })
         }
         bar.addView(input, LinearLayout.LayoutParams(0, -1, 1f))
+        bar.addView(com.liquidos.launcher.ui.ClearButtonView(this, input, 0xFF8A8A8E.toInt()), LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
         col.addView(bar, LinearLayout.LayoutParams(-1, dpi(38f)).apply { bottomMargin = dpi(2f) })
     }
 
@@ -388,15 +392,21 @@ class IosSettingsActivity : Activity() {
             row("Wi-Fi", Glyphs.G.WIFI, 0xFF007AFF.toInt(), value = if (sm.wifiEnabled && !sm.airplaneOn) "On" else "Off", onClick = { push("Wi-Fi", buildWifi()) })
             row("Bluetooth", Glyphs.G.BLUETOOTH, 0xFF007AFF.toInt(), value = if (sm.bluetoothOn) "On" else "Off", onClick = { push("Bluetooth", buildBluetooth()) })
             row("Mobile Data", Glyphs.G.CELLULAR, 0xFF34C759.toInt(), value = if (sm.mobileDataOn && !sm.airplaneOn) "On" else "Off", onClick = { push("Mobile Data", buildMobile()) })
-            row("Display & Brightness", Glyphs.G.SUN, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
-            row("Sounds & Haptics", Glyphs.G.SPEAKER, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
+            row("Personal Hotspot", Glyphs.G.HOTSPOT, 0xFF34C759.toInt(), onClick = { open(Intent("android.settings.TETHER_SETTINGS")) })
+            row("VPN", Glyphs.G.VPN, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_VPN_SETTINGS)) })
+            row("NFC", Glyphs.G.NFC, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_NFC_SETTINGS)) })
+            row("Display & Brightness", Glyphs.G.DISPLAY, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
+            row("Sounds & Haptics", Glyphs.G.HAPTICS, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
             row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
+            row("Accessibility", Glyphs.G.ACCESSIBILITY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            row("Privacy & Security", Glyphs.G.PRIVACY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_PRIVACY_SETTINGS)) })
+            row("Storage", Glyphs.G.STORAGE, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
             row("Default Home App", Glyphs.G.CHECK, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_HOME_SETTINGS)) })
             row("All Android Settings", Glyphs.G.GEAR, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_SETTINGS)) })
         }
         section("About", "Liquid Home ${versionName()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})") {
-            row("Model", value = Build.MODEL, chevron = false)
+            row("Model", Glyphs.G.INFO, 0xFF8E8E93.toInt(), value = Build.MODEL, chevron = false)
             row("Screen", value = "${GlassEngine.screenW}×${GlassEngine.screenH}", chevron = false)
         }
     }
@@ -536,7 +546,7 @@ class IosSettingsActivity : Activity() {
             row("Icon Style", value = IconStyle.names[Prefs.iconStyle], onClick = { push("Icon Style", buildIconStyle()) })
         }
         section(footer = "Apple's SF Pro can't be bundled, so Inter is used. Pick your own SF Pro .ttf (variable or regular) to use it everywhere; restart the launcher afterwards.") {
-            row("Font", value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
+            row("Font", Glyphs.G.PENCIL, 0xFF8E8E93.toInt(), value = if (com.liquidos.launcher.ui.Fonts.customFile(context).exists()) "Custom" else "Inter",
                 onClick = { push("Font", buildFont()) })
         }
         section(footer = "Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.") {
@@ -571,7 +581,7 @@ class IosSettingsActivity : Activity() {
             slider("Horizontal", { Prefs.islandDx }, { Prefs.islandDx = it }, -0.1f, 0.1f)
             slider("Vertical", { Prefs.islandDy }, { Prefs.islandDy = it }, -0.06f, 0.06f)
             slider("Size", { Prefs.islandScale }, { Prefs.islandScale = it }, 0.6f, 1.6f)
-            row("Reset", titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
+            row("Reset", Glyphs.G.TRASH, 0xFFFF3B30.toInt(), titleColor = 0xFFFF3B30.toInt(), chevron = false, onClick = {
                 Prefs.islandDx = 0f; Prefs.islandDy = 0f; Prefs.islandScale = 1f; pop()
             })
         }
@@ -660,7 +670,7 @@ class IosSettingsActivity : Activity() {
         section(footer = "Shows the real battery. Low Power Mode is controlled by Android.") {
             row("Battery Level", value = "${sm.batteryLevel}%", chevron = false)
             row("Charging", value = if (sm.charging) "Yes" else "No", chevron = false)
-            row("Low Power Mode", value = if (sm.powerSave) "On" else "Off", chevron = false)
+            row("Low Power Mode", Glyphs.G.LOW_POWER, 0xFFFFCC00.toInt(), value = if (sm.powerSave) "On" else "Off", chevron = false)
             row("Battery Usage", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) })
         }
     }
