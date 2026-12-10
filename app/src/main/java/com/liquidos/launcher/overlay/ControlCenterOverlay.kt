@@ -146,6 +146,8 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val npPanel = NowPlayingPanelView(context)
     private val connPanel = ConnPanelView(context)
     private val timerPanel = TimerPanelView(context)
+    private val focusPanel = com.liquidos.launcher.ui.FocusPanelView(context)
+    private val focusListener: () -> Unit = { dnd.invalidate(); focusPanel.invalidate() }
 
     private val ctls = ArrayList<Ctl>()
     private val enabled = ArrayList<String>()
@@ -252,7 +254,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         qr.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
         mirror.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) }
         power.setOnClickListener { Haptics.tick(it); host.openOverlay("lock") }
-        dnd.setOnClickListener { host.startIntentSafely(Intent("android.settings.ZEN_MODE_SETTINGS")) }
+        dnd.setOnClickListener { Haptics.tick(it); com.liquidos.launcher.core.FocusManager.toggle(); dnd.invalidate() }
+        dnd.setOnLongClickListener { Haptics.heavy(it); showFocusPanel(); true }
+        focusPanel.onChanged = { dnd.invalidate() }
         timer.setOnClickListener { Haptics.tick(it); showTimerPanel() }   // tap opens the timer panel, like the preview
         timer.setOnLongClickListener { Haptics.heavy(it); showTimerPanel(); true }
         timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
@@ -502,6 +506,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     // ------------------------------------------------------------------ morph panels
     private fun showConnPanel() { updateRadioRows(); showPanel(connectivity, connPanel, (width * 0.8f).toInt(), (width * 0.66f).toInt()) }
     private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.84f).toInt(), (width * 1.05f).toInt()) }
+    private fun showFocusPanel() { showPanel(dnd, focusPanel, (width * 0.82f).toInt(), (width * 0.2f * (com.liquidos.launcher.core.FocusManager.list.size + 1)).toInt()) }
     private fun showTimerPanel() { showPanel(timer, timerPanel, (width * 0.78f).toInt(), (width * 0.86f).toInt()) }
     private fun showSliderPanel(src: GlassSlider, set: (Float, Boolean) -> Unit) {
         val big = GlassSlider(context, src.glyph, src.accent)
@@ -569,6 +574,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     override fun onWillOpen() {
         SystemStateMonitor.add(this)
+        com.liquidos.launcher.core.FocusManager.add(focusListener)
         LauncherNotificationService.add(mediaListener)
         LiveActivities.add(liveListener)
         ScreenRecordService.add(recordListener)
@@ -587,6 +593,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     override fun onClosed() {
         exitEdit(); hidePanelNow()
         SystemStateMonitor.remove(this)
+        com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(mediaListener)
         LiveActivities.remove(liveListener)
         ScreenRecordService.remove(recordListener)
@@ -623,7 +630,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         updateRadioRows()
         flashlight.active = s.torchOn
         rotation.active = s.rotationLocked
-        dnd.active = false
+        dnd.active = com.liquidos.launcher.core.FocusManager.activeId != null
         silent.active = s.ringerSilent
         darkMode.active = Prefs.isDarkNow()
         haptics.active = Prefs.hapticsEnabled

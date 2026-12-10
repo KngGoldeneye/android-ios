@@ -223,6 +223,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         if (day != lastDay) { lastDay = day; AppRepository.refreshDynamicIcons() }
         AppRepository.refreshIconStyleIfNeeded()
+        com.liquidos.launcher.core.FocusManager.evaluate()
         if (Prefs.lockScreenEnabled && isKeyguardLocked() && !lockScreen.isOpen) lockScreen.lock()
         root.invalidateGlass()
     }

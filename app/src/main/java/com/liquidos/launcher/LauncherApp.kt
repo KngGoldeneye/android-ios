@@ -17,6 +17,7 @@ class LauncherApp : Application() {
         GlassEngine.init(this)
         SystemStateMonitor.init(this)
         com.liquidos.launcher.core.Sounds.init(this)
+        com.liquidos.launcher.core.FocusManager.init(this)
         AppRepository.init(this)
         Glide.get(this).setMemoryCategory(MemoryCategory.LOW)
     }

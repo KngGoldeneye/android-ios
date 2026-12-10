@@ -359,6 +359,8 @@ class IosSettingsActivity : Activity() {
             row("Wallpaper", Glyphs.G.PHOTO, 0xFF30B0C7.toInt(), onClick = { push("Wallpaper", buildWallpaper()) })
             row("Dynamic Island", Glyphs.G.ISLAND, 0xFF1C1C1E.toInt(), onClick = { push("Dynamic Island", buildIsland()) })
             row("Lock Screen Clock", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), onClick = { push("Lock Screen Clock", buildLockClock()) })
+            row("Focus", Glyphs.G.MOON, 0xFF5E5CE6.toInt(), value = com.liquidos.launcher.core.FocusManager.active?.name ?: "Off", onClick = { push("Focus", buildFocusList()) })
+            row("StandBy", Glyphs.G.ISLAND, 0xFFFF9F0A.toInt(), value = if (Prefs.standBy) "On" else "Off", onClick = { push("StandBy", buildStandBy()) })
             row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
