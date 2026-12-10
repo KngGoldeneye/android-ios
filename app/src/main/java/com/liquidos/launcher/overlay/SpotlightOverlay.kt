@@ -89,6 +89,19 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         inner.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         field.addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         inner.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
+        val mic = object : View(context) {
+            override fun onDraw(c: android.graphics.Canvas) {
+                val cx = width / 2f; val cy = height / 2f; val s = height * 0.5f
+                val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); strokeWidth = s * 0.12f; strokeCap = android.graphics.Paint.Cap.ROUND }
+                pt.style = android.graphics.Paint.Style.FILL
+                c.drawRoundRect(cx - s * 0.2f, cy - s * 0.55f, cx + s * 0.2f, cy + s * 0.1f, s * 0.2f, s * 0.2f, pt)
+                pt.style = android.graphics.Paint.Style.STROKE
+                c.drawArc(cx - s * 0.38f, cy - s * 0.3f, cx + s * 0.38f, cy + s * 0.34f, 0f, 180f, false, pt)
+                c.drawLine(cx, cy + s * 0.34f, cx, cy + s * 0.58f, pt)
+            }
+        }
+        mic.setOnClickListener { close(); host.openOverlay("siri") }
+        inner.addView(mic, LinearLayout.LayoutParams(dpi(18f), dpi(18f)).apply { leftMargin = dpi(6f) })
         fieldRow.addView(field, LinearLayout.LayoutParams(0, dpi(34f), 1f))
         cancel.text = context.getString(R.string.cancel); cancel.setTextColor(0xFFFFFFFF.toInt()); cancel.textSize = 13f
         cancel.setPadding(dpi(10f), dpi(6f), dpi(2f), dpi(6f))

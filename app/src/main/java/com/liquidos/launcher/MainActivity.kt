@@ -31,6 +31,7 @@ import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.WeatherRepository
 import com.liquidos.launcher.overlay.ActionSheetOverlay
 import com.liquidos.launcher.overlay.AlertOverlay
+import com.liquidos.launcher.overlay.SiriOverlay
 import com.liquidos.launcher.overlay.AppLibraryOverlay
 import com.liquidos.launcher.overlay.AppSwitcherOverlay
 import com.liquidos.launcher.overlay.ControlCenterOverlay
@@ -93,6 +94,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private val folder by lazy { addOverlay(FolderOverlay(this, this)) }
     private val appLibrary by lazy { addOverlay(AppLibraryOverlay(this, this) { folder }) }
     private val switcher by lazy { addOverlay(AppSwitcherOverlay(this, this)) }
+    private val siri by lazy { addOverlay(SiriOverlay(this, this)) }
     private val alert by lazy { addOverlay(AlertOverlay(this, this)) }
     private val sheet by lazy { addOverlay(ActionSheetOverlay(this, this)) }
 
@@ -390,6 +392,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             "spotlight" -> spotlight.open()
             "library" -> appLibrary.open()
             "switcher" -> switcher.open()
+            "siri" -> siri.listen()
             "lock" -> lockDevice()
         }
     }
