@@ -560,16 +560,7 @@ document.getElementById('p0').innerHTML =
   `<div class="widget glass" id="wx"><div class="wt"><span data-wx="place">Cupertino</span> <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;height:22px" data-wx="icon"></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
    <div class="widget glass" id="calw" style="cursor:pointer"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
      <div class="sub" style="margin-top:10px" data-ev="list">No more events today</div><div class="sub" data-ev="hint" style="font-size:11px;opacity:.6;margin-top:4px">Tap to import .ics</div></div>` +
-  '<span class="apps-slot" data-apps="mail,calendar,photos,camera,maps,weather,clock,notes" hidden></span>' +
-  `<div class="widget wide glass" id="muw" style="grid-row:span 1;display:flex;align-items:center;gap:14px;padding:12px 16px">
-     <div class="mu-art"><svg viewBox="0 0 24 24" width="34" height="34"><path fill="#fff" d="M9 17.5V6l11-2.5v11.8"/><circle cx="7" cy="17.5" r="2.6" fill="#fff"/><circle cx="18" cy="15.3" r="2.6" fill="#fff"/></svg></div>
-     <div style="flex:1;min-width:0">
-       <div class="wt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-mu="title">Not Playing</div>
-       <div class="sub" data-mu="sub">Tap to add audio files</div>
-       <div class="mu-bar" style="margin-top:6px"><i data-mu="bar"></i></div>
-     </div>
-     <div style="display:flex;gap:12px;font-size:24px"><span data-mu-act="prev">⏮</span><span data-mu-act="play" data-mu="btn">▶</span><span data-mu-act="next">⏭</span></div>
-   </div>`;
+  '<span class="apps-slot" data-apps="mail,calendar,photos,camera,maps,weather,clock,notes" hidden></span>';
 document.getElementById('p1').innerHTML =
   `<div class="widget wide glass" id="dash" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px 14px">
      <div><div class="wt" data-live="weekday"></div><div class="big" style="font-size:38px" data-live="time"></div><div class="sub" data-live="monthday"></div></div>
@@ -796,7 +787,6 @@ function musicAct(a){
   else if (a === 'prev') player.currentTime > 3 ? (player.currentTime = 0) : playAt(qi - 1);
 }
 document.querySelectorAll('[data-mu-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); musicAct(b.dataset.muAct); }));
-document.getElementById('muw').addEventListener('click', () => { if (!home.classList.contains('jiggle') && !queue.length) audiofiles.click(); });
 document.querySelectorAll('.mu-bar').forEach(bar => bar.addEventListener('click', e => { e.stopPropagation();
   if (player.duration) { const r = bar.getBoundingClientRect(); player.currentTime = (e.clientX - r.left) / r.width * player.duration; } }));
 audiofiles.onchange = e => { queue = [...e.target.files]; e.target.value = ''; playAt(0); };
