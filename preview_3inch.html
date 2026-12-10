@@ -33,6 +33,7 @@
                     radial-gradient(100% 70% at 30% 100%, #1fb6ff 0%, transparent 60%), #2a1f5c; }
   .w1 { background: linear-gradient(160deg, #0f2027, #203a43 50%, #2c5364); }
   .w2 { background: radial-gradient(100% 80% at 50% 0%, #ffd56b, #ff6b9a 50%, #5b2a86); }
+  .w3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 216' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M-10 120 C 20 80, 60 95, 110 40' stroke='rgba(255,255,255,.34)' stroke-width='.45'/%3E%3Cpath d='M-10 150 C 25 100, 70 125, 110 70' stroke='rgba(255,255,255,.26)' stroke-width='.4'/%3E%3Cpath d='M-10 70 C 30 40, 55 75, 110 20' stroke='rgba(255,255,255,.2)' stroke-width='.35'/%3E%3Cpath d='M-10 205 C 30 150, 80 190, 110 140' stroke='rgba(255,255,255,.22)' stroke-width='.4'/%3E%3Cpath d='M-10 40 C 25 20, 60 50, 110 0' stroke='rgba(60,45,30,.18)' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat, radial-gradient(90% 38% at 14% 56%,rgba(246,238,222,.95),transparent 70%),radial-gradient(70% 30% at 92% 62%,rgba(232,220,198,.8),transparent 70%),radial-gradient(110% 40% at 100% 26%,rgba(222,208,182,.75),transparent 70%),radial-gradient(100% 34% at 28% 96%,rgba(104,100,134,.95),transparent 72%),radial-gradient(60% 24% at 100% 100%,rgba(112,140,152,.8),transparent 70%),linear-gradient(180deg,#a09280,#8f8672 40%,#6e6a82 78%,#5e5b78); }
 
   /* Liquid Glass: frosted body + specular gradient rim + soft highlights; tint follows Light/Dark */
   .glass { --tint: 255,255,255; position: relative; isolation: isolate;
@@ -337,21 +338,17 @@
   #lock .lwall { position: absolute; inset: 0; z-index: 0; }
   #lock > :not(.lwall) { position: absolute; z-index: 1; }
   #lfid { display: none; }
-  #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 500; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.25); }
-  /* tall Liquid Glass clock spanning ~88% of the width (font-size is fitted in JS) */
-  #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 400; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
-                transform: scaleY(1.42); transform-origin: 50% 0; color: transparent;
-                background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,255,255,.55)); -webkit-background-clip: text; background-clip: text;
-                filter: drop-shadow(0 3px 8px rgba(0,0,0,.25)); }
-  #lock .lw { top: 392px; left: 50%; width: 330px; height: 66px; margin-left: -165px; border-radius: 33px; display: flex; align-items: center; }
-  #lock .lw > div { flex: 1; text-align: center; line-height: 1.1; }
-  #lock .lw > div + div { border-left: 1px solid rgba(255,255,255,.22); }
-  #lock .lw b { display: block; font-size: 26px; font-weight: 600; } #lock .lw small { font-size: 13px; opacity: .8; }
-  #lock .lw .dow { color: #ff453a; font-size: 13px; font-weight: 700; }
-  #lock .lbtn { bottom: 70px; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-  #lock .lbtn svg { width: 30px; height: 30px; }
-  #lock #lflash { left: 36px; } #lock #lcam { right: 36px; } #lock .lbtn { background: rgba(30,30,34,.38); }
-  #lock .hint { bottom: 70px; left: 112px; right: 112px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; opacity: .85; }
+  #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 500; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  /* very tall Liquid Glass clock: ~64% of the width wide, ~68% of the width tall (font-size and scaleY are fitted in JS) */
+  #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 600; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
+                transform: scaleY(2.9); transform-origin: 50% 0; color: transparent;
+                background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.55) 50%, rgba(255,255,255,.3) 100%); -webkit-background-clip: text; background-clip: text;
+                filter: drop-shadow(0 6px 14px rgba(0,0,0,.1)); }
+  /* the stock Lock Screen has no widget strip or hint text */
+  #lock .lw, #lock .hint { display: none; }
+  #lock .lbtn { bottom: 56px; width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #lock .lbtn svg { width: 28px; height: 28px; }
+  #lock #lflash { left: 62px; } #lock #lcam { right: 62px; } #lock .lbtn { background: rgba(40,40,46,.42); }
   /* home indicator: white bar pinned at the very bottom (8dp ≈ 12px) */
   #indicator { bottom: 12px !important; }
   body.locked #status #clock { visibility: hidden; }
@@ -483,7 +480,7 @@
 
   <!-- Lock screen -->
   <div id="lock" class="ov">
-    <div class="lwall w0" id="lwall"></div>
+    <div class="lwall w3" id="lwall"></div>
     <div id="lfid"><svg viewBox="0 0 24 24" fill="#fff"><path class="shackle" d="M8 10V7.5a4 4 0 018 0V10" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="10" width="14" height="10.5" rx="2.6"/></svg></div>
     <div class="date" id="ldate"></div>
     <div class="time" id="ltime">9:24</div>
@@ -516,7 +513,7 @@
   Photos <button onclick="photofiles.click()">Add photos</button><br>
   Music <button onclick="audiofiles.click()">Add audio files</button><br>
   Calendar <button onclick="icsfile.click()">Import .ics</button><button onclick="localStorage.removeItem('previewEvents');renderEvents()">Clear</button><br>
-  Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><br>
+  Wallpaper <button onclick="wall(0)">Aurora</button><button onclick="wall(1)">Ocean</button><button onclick="wall(2)">Sunset</button><button onclick="wall(3)">Titanium</button><br>
   Appearance <button onclick="setDark(false)">Light</button><button onclick="setDark(true)">Dark</button><br>
   Volume <button onclick="setVol(-8)">–</button><button onclick="setVol(8)">+</button> (or ↑ ↓ keys)<br>
   <button onclick="openSwitcher()">App Switcher</button> (or hold the home bar)<br>
@@ -657,12 +654,16 @@ function buildHome(){
 }
 
 function clockCfg(){ try { return S; } catch(e) { return { clockWeight:2, clockTall:true }; } }
-function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px';
-  const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+[200,300,400,500,700][clockCfg().clockWeight]+' 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
-  const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove(); t.style.fontSize=(100*480*0.88/pw)+'px'; }
+const CLOCK_W = () => clockCfg().clockTall ? [400,500,600,700,800] : [200,300,400,500,700];
+function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px'; t.style.fontWeight=CLOCK_W()[clockCfg().clockWeight];
+  const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+CLOCK_W()[clockCfg().clockWeight]+' 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
+  const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove();
+  const tall=clockCfg().clockTall, fs=100*480*(tall?0.545:0.88)/pw; t.style.fontSize=fs+'px';
+  t.style.transform='scaleY('+(tall ? (0.68*480)/(0.727*fs) : 1.12)+')'; }
 // lock screen stack positions follow the clock height and the camera cut-out, so any aspect ratio works
-function layoutLock(){ const t=document.getElementById('ltime'), fs=parseFloat(t.style.fontSize)||200, dTop=DEV.it+DEV.ih+6, tTop=dTop+34, lwTop=Math.round(tTop+fs*(clockCfg().clockTall?1.42:0.98)+15);
-  document.getElementById('ldate').style.top=dTop+'px'; t.style.top=tTop+'px'; document.querySelector('#lock .lw').style.top=lwTop+'px'; document.getElementById('lnotifs').style.top=(lwTop+86)+'px'; }
+function layoutLock(){ const t=document.getElementById('ltime'), fs=parseFloat(t.style.fontSize)||200, k=parseFloat((t.style.transform.match(/scaleY\(([\d.]+)\)/)||[0,1])[1]),
+    dTop=DEV.it+DEV.ih+6, capTop=dTop+42, tTop=capTop-0.138*fs*k, lwTop=Math.round(capTop+0.727*fs*k+20);
+  document.getElementById('ldate').style.top=dTop+'px'; t.style.top=tTop+'px'; document.querySelector('#lock .lw').style.top=lwTop+'px'; document.getElementById('lnotifs').style.top=lwTop+'px'; }
 function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
   ldate.textContent=`${days[d.getDay()].slice(0,3)} ${months[d.getMonth()].slice(0,3)} ${d.getDate()}`;
   fitClock(); layoutLock();
@@ -1069,7 +1070,7 @@ function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.class
 
 // ---------- State (persisted) + Settings app: every row does what it does on the phone
 const S = Object.assign({ dark:false, auto:false, glass:55, idx:0, idy:0, isc:1, cols:4, labels:true, lock:true, dev:'fwvga', haptics:true, shade:true, notif:false, loc:true,
-  air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:0, sys:true },
+  air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:3, sys:true },
   (()=>{ try { return JSON.parse(localStorage.getItem('liqS')||'{}'); } catch(e) { return {}; } })());
 for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, clockColor:'glass', live:true, ccOff:[], wopt:{} })) if (!(k in S)) S[k] = v;
 let customWall = null;
@@ -1129,7 +1130,7 @@ const tile = (ic,col) => `<div class="ico" style="background:linear-gradient(180
 const row = (t,ic,col,v,go,chev=true) => `<div class="row" ${go?`onclick="${go}"`:''}>${ic?tile(ic,col):''}${t}<span class="v">${v==null?'':v}</span>${chev&&go?CHEV_R:''}</div>`;
 const sw = (t,ic,col,key,extra='') => `<div class="row" onclick="${extra||`sset('${key}',!S.${key},true)`}">${ic?tile(ic,col):''}${t}<div class="sw ${S[key]?'on':''}"></div></div>`;
 const rng = (label,key,min,max,fmt,after='') => `<div class="box"><div class="l">${label}<span id="r_${key}">${fmt(S[key])}</span></div><input type="range" min="${min}" max="${max}" step="${(max-min)/100}" value="${S[key]}" oninput="S.${key}=+this.value;document.getElementById('r_${key}').textContent=(${fmt.toString()})(+this.value);apply();${after}"></div>`;
-const wallBg = i => ['radial-gradient(120% 70% at 20% 10%,#ff9a6b,transparent 55%),radial-gradient(90% 60% at 90% 40%,#8a5cff,transparent 60%),radial-gradient(100% 70% at 30% 100%,#1fb6ff,transparent 60%),#2a1f5c','linear-gradient(160deg,#0f2027,#203a43 50%,#2c5364)','radial-gradient(100% 80% at 50% 0%,#ffd56b,#ff6b9a 50%,#5b2a86)'][i];
+const wallBg = i => ['radial-gradient(120% 70% at 20% 10%,#ff9a6b,transparent 55%),radial-gradient(90% 60% at 90% 40%,#8a5cff,transparent 60%),radial-gradient(100% 70% at 30% 100%,#1fb6ff,transparent 60%),#2a1f5c','linear-gradient(160deg,#0f2027,#203a43 50%,#2c5364)','radial-gradient(100% 80% at 50% 0%,#ffd56b,#ff6b9a 50%,#5b2a86)','radial-gradient(90% 38% at 14% 56%,rgba(246,238,222,.95),transparent 70%),radial-gradient(70% 30% at 92% 62%,rgba(232,220,198,.8),transparent 70%),radial-gradient(110% 40% at 100% 26%,rgba(222,208,182,.75),transparent 70%),radial-gradient(100% 34% at 28% 96%,rgba(104,100,134,.95),transparent 72%),radial-gradient(60% 24% at 100% 100%,rgba(112,140,152,.8),transparent 70%),linear-gradient(180deg,#a09280,#8f8672 40%,#6e6a82 78%,#5e5b78)'][i];
 const pct = v => Math.round(v)+'%';
 
 const sPages = {
@@ -1148,7 +1149,7 @@ const sPages = {
      <div class="grp">${row('Icon Style','','',['Default','Dark','Clear','Tinted'][S.iconStyle],"spush('iconstyle','Icon Style')")}</div><div class="foot">Default, Dark, Clear or a single tint colour for every app icon.</div>
      <div class="grp">${row('Liquid Glass','','',S.glass<20?'Clear':S.glass<60?'Balanced':'Tinted',"spush('glass','Liquid Glass')")}</div><div class="foot">Dark dims the wallpaper and Home Screen. Automatic switches to Dark between 7 PM and 7 AM.</div>`,
   wallpaper: () => `<h1>Wallpaper</h1><div class="grp">${row('Add Your Own Photo…','photo','#ff9500','',"document.getElementById('wpfile').click()",false)}${sw('Also Set as Android Wallpaper','','','sys')}</div>
-     <div class="grp"><div class="wps">${[0,1,2].map(i=>`<div class="wp ${S.wall===i&&!customWall?'sel':''}" onclick="wall(${i});sref()"><i style="background:${wallBg(i)}"></i>${['Aurora','Ocean','Sunset'][i]}</div>`).join('')}
+     <div class="grp"><div class="wps">${[0,1,2,3].map(i=>`<div class="wp ${S.wall===i&&!customWall?'sel':''}" onclick="wall(${i});sref()"><i style="background:${wallBg(i)}"></i>${['Aurora','Ocean','Sunset','Titanium'][i]}</div>`).join('')}
        ${customWall?`<div class="wp ${S.wall===-1?'sel':''}" onclick="wall(-1);sref()"><i style="background-image:url(${customWall})"></i>Custom</div>`:''}</div></div>`,
   island: () => `<h1>Dynamic Island</h1><div class="grp">${rng('Horizontal','idx',-.1,.1,v=>(v*100).toFixed(1)+'%')}${rng('Vertical','idy',-.06,.06,v=>(v*100).toFixed(1)+'%')}${rng('Size','isc',.6,1.6,v=>v.toFixed(2)+'×')}
      ${row('Reset','','','',"S.idx=0;S.idy=0;S.isc=1;apply();sref()",false).replace('class="row"','class="row" style="color:#ff3b30"')}</div>
@@ -1421,7 +1422,7 @@ body.ccedit .cbadge { display: flex; } body.ccedit #cc .grid > * { animation: ji
 // =============== Icon style, lock clock, live activities, Control Center pages/edit/panels (mirrors the Android launcher)
 ['la','ccp','cced','cadds'].forEach(id => document.getElementById('phone').appendChild(document.getElementById(id)));
 const TINTS = ['#0a84ff','#64d2ff','#30d158','#ffd60a','#ff9f0a','#ff375f','#bf5af2','#e5e5ea'];
-const WACC = ['#d7b8ff','#9fdcff','#ffd29a'];
+const WACC = ['#d7b8ff','#9fdcff','#ffd29a','#f1e6d2'];
 const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
 function applyExtras(){
   document.body.classList.remove('ist0','ist1','ist2','ist3'); document.body.classList.add('ist'+S.iconStyle);

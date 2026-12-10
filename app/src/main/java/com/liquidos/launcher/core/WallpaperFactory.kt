@@ -81,6 +81,23 @@ object WallpaperFactory {
                 Ribbon(floatArrayOf(-0.2f, 0.6f, 0.3f, 0.35f, 0.7f, 0.8f, 1.2f, 0.5f), 0.24f, 0x445E5CE6, 0x000A84FF)
             ),
             Ribbon(floatArrayOf(0.62f, 0.98f, 0.38f, 0.64f, 0.18f, 0.38f, -0.2f, 0.2f), 0.16f, 0xFF5E5CE6.toInt(), 0xFF2A2766.toInt())
+        ),
+        // iOS 27 default: warm natural-titanium silk with a pale cream swirl and a violet-grey base (no depth ribbon)
+        Spec(
+            "Titanium", 0xFF9A8E7A.toInt(), 0xFF5E5B78.toInt(),
+            listOf(
+                Blob(0.12f, 0.10f, 0.95f, 0xCCB4A388.toInt()),
+                Blob(0.95f, 0.22f, 0.75f, 0xAADCCFB6.toInt()),
+                Blob(0.10f, 0.52f, 1.00f, 0xDDF2E8D6.toInt()),
+                Blob(0.85f, 0.62f, 0.70f, 0xAAE6DAC4.toInt()),
+                Blob(0.30f, 0.93f, 0.95f, 0xDD6B6788.toInt()),
+                Blob(0.98f, 0.98f, 0.60f, 0xAA6F8C98.toInt())
+            ),
+            listOf(
+                Ribbon(floatArrayOf(-0.25f, 0.66f, 0.30f, 0.50f, 0.65f, 0.72f, 1.25f, 0.40f), 0.34f, 0x88FFFFFF.toInt(), 0x00F6EEDD),
+                Ribbon(floatArrayOf(-0.20f, 0.38f, 0.25f, 0.12f, 0.55f, 0.46f, 1.25f, 0.22f), 0.20f, 0x558A7760, 0x00A89880),
+                Ribbon(floatArrayOf(-0.15f, 0.92f, 0.40f, 0.70f, 0.80f, 0.98f, 1.25f, 0.78f), 0.22f, 0x44C9C2DD, 0x00FFFFFF)
+            )
         )
     )
 
