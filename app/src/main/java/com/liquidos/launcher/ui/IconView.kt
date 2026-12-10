@@ -57,6 +57,11 @@ class IconView(context: Context) : View(context) {
     private var isClock = false
     private val tick = Runnable { invalidate() }
 
+    private fun scheduleTick() {
+        removeCallbacks(tick)
+        if (isAttachedToWindow) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
+    }
+
     override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
@@ -150,11 +155,10 @@ class IconView(context: Context) : View(context) {
                 AppRepository.get(i.key)?.icon?.let { drawBitmap(c, it, 0f, 0f, iconSize.toFloat()) }
                 if (isClock) {
                     IosIconPackManager.drawClockHands(c, iconSize)
-                    removeCallbacks(tick)
-                    if (isAttachedToWindow) postDelayed(tick, 1000 - System.currentTimeMillis() % 1000)
+                    scheduleTick()
                 }
             }
-            is FolderItem -> drawFolder(c, i)
+            is FolderItem -> if (drawFolder(c, i)) scheduleTick()
             else -> {}
         }
     }
@@ -165,7 +169,9 @@ class IconView(context: Context) : View(context) {
     }
 
     /** iOS folder: a glass squircle with a 3x3 (or 2x2) mini-grid of the first apps. */
-    private fun drawFolder(c: Canvas, f: FolderItem) {
+    /** Returns true if a Clock icon is visible in the mini-grid (so the view keeps ticking). */
+    private fun drawFolder(c: Canvas, f: FolderItem): Boolean {
+        var hasClock = false
         if (folderPathSize != iconSize) { folderPath.set(IosIconPackManager.squircle(iconSize.toFloat())); folderPathSize = iconSize }
         glass.draw(c, folderPath, iconSize.toFloat(), offsetX = iconLeft(), offsetY = iconTop())
         val n = if (f.apps.size > 4) 3 else 2
@@ -178,12 +184,14 @@ class IconView(context: Context) : View(context) {
             val cy = pad + (idx / n) * (cell + gap)
             drawBitmap(c, a.icon, cx, cy, cell)
             if (IosIconPackManager.isClock(context, a.component)) {
-                // Static hands for the current time on the mini dial.
+                hasClock = true
+                // Hands for the current time on the mini dial; redrawn every second.
                 c.save(); c.translate(cx, cy); c.scale(cell / iconSize, cell / iconSize)
                 IosIconPackManager.drawClockHands(c, iconSize)
                 c.restore()
             }
         }
+        return hasClock
     }
 
     private fun drawRemoveBadge(c: Canvas, l: Float, t: Float) {
