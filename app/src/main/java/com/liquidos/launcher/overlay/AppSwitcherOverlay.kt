@@ -11,6 +11,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.widget.FrameLayout
 import com.liquidos.launcher.ui.Glyphs
+import com.liquidos.launcher.ui.dpi
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
