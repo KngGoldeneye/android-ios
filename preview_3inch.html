@@ -798,7 +798,7 @@ phone.addEventListener('pointerup', e => {
 });
 
 // device profile + on-screen scale
-function geom(){ const ph = DEV.H - DEV.sb - 170, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 14)/rh))); ROWH = (ph - 14)/ROWS; return ph; }
+function geom(){ const ph = DEV.H - DEV.sb - 186, rh = S.cols === 3 ? 132 : 112; ROWS = Math.max(4, Math.min(S.cols === 3 ? 6 : 7, Math.floor((ph - 14)/rh))); ROWH = (ph - 14)/ROWS; return ph; }
 function fit(){ const availW = innerWidth > 1000 ? innerWidth - 540 : innerWidth - 24;
   phone.style.setProperty('--sc', Math.max(.25, Math.min(1.25, availW/504, (innerHeight - 36)/(DEV.H + 24)))); }
 function applyDevice(id){ DEV = DEVS[id] || DEVS.fwvga; S.dev = DEVS[id] ? id : 'fwvga'; const s = phone.style;
