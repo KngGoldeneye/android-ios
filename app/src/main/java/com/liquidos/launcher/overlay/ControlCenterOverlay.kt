@@ -5,6 +5,7 @@ package com.liquidos.launcher.overlay
 import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Context
+import java.util.Date
 import android.content.Intent
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -126,6 +127,16 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         stopwatch.active = Stopwatch.running
         stopwatch.caption = if (Stopwatch.hasTime) Stopwatch.format(Stopwatch.elapsed()) else null
         removeCallbacks(stopwatchTick); if (Stopwatch.running) postDelayed(stopwatchTick, 250)
+    }
+    /** The alarm tile lights up and shows the next alarm's time ("7:30", or "Mon 7:30" if it's not today). */
+    private fun updateAlarm() {
+        val next = try { (context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock } catch (_: Exception) { null }
+        alarm.active = next != null
+        alarm.caption = next?.let {
+            val d = Date(it.triggerTime)
+            val time = android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", d).toString()
+            if (android.text.format.DateUtils.isToday(it.triggerTime)) time else android.text.format.DateFormat.format("EEE", d).toString() + " " + time
+        }
     }
     private val recordListener: () -> Unit = { screenRecord.active = ScreenRecordService.recording }
 
@@ -617,6 +628,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         haptics.active = Prefs.hapticsEnabled
         lowPower.active = s.powerSave
         screenRecord.active = ScreenRecordService.recording
+        updateAlarm()
         carrier.text = if (s.airplaneOn) "Airplane Mode" else s.carrier.ifEmpty { if (s.hasSim) "" else "No SIM" }
         status.invalidate()
     }
