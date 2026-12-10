@@ -81,6 +81,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private var zoomBackRect: RectF? = null
     private var zoomBackIcon: android.graphics.Bitmap? = null
     private var zoomBackAt = 0L
+    private val standBy by lazy { com.liquidos.launcher.ui.StandByView(this).also { root.addView(it, android.widget.FrameLayout.LayoutParams(-1, -1)) } }
     private val openOverlays = LinkedHashSet<SystemOverlay>()
     private var lastDay = -1
 
@@ -199,6 +200,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     override fun onPause() {
         super.onPause()
+        if (Prefs.standBy) standBy.setActive(false)
         zoomView.hideNow()      // the app's window now covers us; nothing of the launch zoom should linger
     }
 
@@ -217,6 +219,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        if (Prefs.standBy) standBy.setActive(true)
         playZoomBack()
         applyAppearance()
         WeatherRepository.refresh(this)
