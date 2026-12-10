@@ -27,7 +27,7 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
 
     private fun fontFor(i: Int) = when (i) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
 
-    fun desiredHeight() = (232 * d).toInt()
+    fun desiredHeight() = (318 * d).toInt()
 
     private fun set(block: () -> Unit) { block(); onChange(); invalidate() }
 
@@ -86,6 +86,23 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
             if (Prefs.clockColor == col) { p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = Color_WHITE; c.drawCircle(cx, cy, sr + 3 * d, p); p.style = Paint.Style.FILL }
             hits.add(RectF(cx - sr, cy - sr, cx + sr, cy + sr) to { set { Prefs.clockColor = col } })
         }
+        // date line, widget slot, Focus link
+        y += 2 * sr + 14 * d
+        fun seg2(x: Float, ww: Float, label: String, sel: Boolean, run: () -> Unit) {
+            val r = RectF(x, y, x + ww, y + 34 * d)
+            p.style = Paint.Style.FILL; p.color = if (sel) 0x66FFFFFF else 0x26FFFFFF
+            c.drawRoundRect(r, 17 * d, 17 * d, p)
+            p.typeface = Fonts.medium; p.textSize = 12 * d; p.color = Color_WHITE; p.textAlign = Paint.Align.CENTER
+            c.drawText(label, r.centerX(), r.centerY() + 4.2f * d, p)
+            hits.add(r to run)
+        }
+        val dateNames = listOf("Tue Dec 10", "Tuesday 10 December", "10 December")
+        seg2(m, half, "Date: " + dateNames[Prefs.getInt("lock_date_style", 0).coerceIn(0, 2)], false) { set { Prefs.putInt("lock_date_style", (Prefs.getInt("lock_date_style", 0) + 1) % 3) } }
+        val slotNames = listOf("Weather & Calendar", "Weather", "Calendar", "None")
+        seg2(m + half + 8 * d, half, "Widgets: " + slotNames[Prefs.getInt("lock_widget_slot", 0).coerceIn(0, 3)], false) { set { Prefs.putInt("lock_widget_slot", (Prefs.getInt("lock_widget_slot", 0) + 1) % 4) } }
+        y += 34 * d + 8 * d
+        val link = Prefs.getBool("clock_focus", false)
+        seg2(m, w - 2 * m, "Match Focus Colour: " + (if (link) "On" else "Off"), link) { set { Prefs.putBool("clock_focus", !link) } }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

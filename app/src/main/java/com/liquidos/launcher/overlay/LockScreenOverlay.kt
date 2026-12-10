@@ -59,11 +59,13 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
     }
     private val clock = GlassClockView(context)
+    private val activity = com.liquidos.launcher.ui.LockActivityView(context)
     private val editor = com.liquidos.launcher.ui.LockEditorView(context).apply { visibility = View.GONE }
     private val focusPill = com.liquidos.launcher.ui.FocusPillView(context)
     private val widgets = LockWidgetRow(context)
     private val list = RecyclerView(context)
     private val emptyHint = TextView(context)
+    private val summary = TextView(context)
     private val torch = CcButton(context, Glyphs.G.FLASHLIGHT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val camera = CcButton(context, Glyphs.G.CAMERA)
     private val indicator = HomeIndicatorView(context).apply { forceDark = false }
@@ -85,10 +87,12 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
         addView(wallpaper, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        listOf(status, padlock, clock, depthView, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
+        listOf(status, padlock, clock, depthView, widgets, summary, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
         content.addView(focusPill, LayoutParams(0, 0))
+        content.addView(activity, LayoutParams(0, 0))
+        activity.onHeightChanged = { if (width > 0) onSizeChanged(width, height, width, height) }
         addView(editor, LayoutParams(0, 0))
-        editor.onChange = { clock.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
+        editor.onChange = { clock.invalidate(); widgets.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
         editor.onDone = { closeEditor() }
         addView(faceId, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         torch.circle = true; camera.circle = true
@@ -111,6 +115,12 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             }
         }).attachToRecyclerView(list)
 
+        summary.setTextColor(0xE6FFFFFF.toInt()); summary.textSize = 11f; summary.typeface = Fonts.medium
+        summary.setPadding(dpi(6f), 0, dpi(6f), 0); summary.gravity = Gravity.CENTER_VERTICAL
+        summary.setOnClickListener {
+            val n = LauncherNotificationService.notifications.count { it.clearable }
+            if (n > 0) { LauncherNotificationService.dismissAll(); Haptics.tick(this) }
+        }
         emptyHint.setTextColor(0xB3FFFFFF.toInt()); emptyHint.textSize = 11f; emptyHint.gravity = Gravity.CENTER
         hint.setTextColor(0xCCFFFFFF.toInt()); hint.textSize = 10f; hint.typeface = Fonts.medium
         torch.setOnClickListener { toggleTorch() }
@@ -151,16 +161,23 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         val hintW = w - 2 * (side + btn + dp(8f))
         lp(hint, side + btn + dp(8f), bottomBtnTop, hintW, btn)
         // MIDDLE: empty wallpaper, or notification cards between widgets and buttons
-        val listTop = wTop + wH + dp(12f)
-        val listH = (bottomBtnTop - dp(12f) - listTop).coerceAtLeast(0)
+        val actH = activity.desiredHeight(w - dp(24f))
+        lp(activity, dp(12f), wTop + wH + dp(10f), w - dp(24f), actH)
+        val listTop = wTop + wH + dp(12f) + (if (actH > 0) actH + dp(10f) else 0)
+        val sumH = dp(22f)
+        lp(summary, margin0(w), listTop, w - margin0(w) * 2, sumH)
+        val listTop2 = listTop + sumH
+        val listH = (bottomBtnTop - dp(12f) - listTop2).coerceAtLeast(0)
         val margin = dp(12f)
-        lp(list, margin, listTop, w - margin * 2, listH)
+        lp(list, margin, listTop2, w - margin * 2, listH)
         lp(emptyHint, 0, listTop + dp(8f), w, dp(24f))
         lp(indicator, 0, h - pr.homeIndicatorZone, w, pr.homeIndicatorZone)
         indicator.pillWidth = pr.homeIndicatorW.toFloat(); indicator.pillHeight = pr.homeIndicatorH.toFloat(); indicator.bottomGap = pr.homeIndicatorBottom.toFloat()
         (faceId.layoutParams as LayoutParams).height = (pr.statusBarH + w * 0.2f).toInt()
         faceId.requestLayout()
     }
+
+    private fun margin0(w: Int) = (12 * resources.displayMetrics.density).toInt()
 
     override fun onBackPressed(): Boolean { if (editor.visibility == View.VISIBLE) { closeEditor(); return true }; if (!locked) close(); return true }
 
@@ -230,6 +247,11 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     private fun updateEmpty() {
+        val shown = adapter.rows.count { it.item != null }
+        val total = LauncherNotificationService.notifications.size - adapter.silenced
+        summary.visibility = if (total > 0) View.VISIBLE else View.GONE
+        summary.text = if (total > 0) "$total Notification${if (total == 1) "" else "s"}   ·   Clear All" else ""
+        if (shown < 0) return
         emptyHint.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         val hidden = adapter.silenced
         emptyHint.text = when {
