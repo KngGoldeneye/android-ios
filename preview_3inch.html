@@ -342,7 +342,7 @@
   /* very tall Liquid Glass clock: ~64% of the width wide, ~68% of the width tall (font-size and scaleY are fitted in JS) */
   #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 600; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
                 transform: scaleY(2.9); transform-origin: 50% 0; color: transparent;
-                background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.55) 50%, rgba(255,255,255,.3) 100%); -webkit-background-clip: text; background-clip: text;
+                background: linear-gradient(180deg, rgba(255,252,245,.97) 0%, rgba(255,250,240,.78) 45%, rgba(255,248,236,.6) 100%); -webkit-background-clip: text; background-clip: text;
                 filter: drop-shadow(0 6px 14px rgba(0,0,0,.1)); }
   /* the stock Lock Screen has no widget strip or hint text */
   #lock .lw, #lock .hint { display: none; }
@@ -654,7 +654,7 @@ function buildHome(){
 }
 
 function clockCfg(){ try { return S; } catch(e) { return { clockWeight:2, clockTall:true }; } }
-const CLOCK_W = () => clockCfg().clockTall ? [400,500,600,700,800] : [200,300,400,500,700];
+const CLOCK_W = () => clockCfg().clockTall ? [600,700,800,900,900] : [200,300,400,500,700];
 function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px'; t.style.fontWeight=CLOCK_W()[clockCfg().clockWeight];
   const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+CLOCK_W()[clockCfg().clockWeight]+' 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
   const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove();

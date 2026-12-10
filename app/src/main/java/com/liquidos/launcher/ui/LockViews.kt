@@ -46,12 +46,12 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     }
     override fun onSystemStateChanged() = invalidate()
 
-    private fun clockFont() = when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
+    private fun clockFont() = if (Prefs.clockTall) (if (Prefs.clockWeight <= 1) Fonts.medium else Fonts.bold) else when (Prefs.clockWeight) { 0 -> Fonts.thin; 1 -> Fonts.light; 3 -> Fonts.medium; 4 -> Fonts.bold; else -> Fonts.regular }
 
     /** Top / middle / bottom fill colours of the numerals for the chosen colour mode. */
     private fun fillColors(): IntArray = when (val c = Prefs.clockColor) {
         // iOS 27 glass: bright cream-white on top, letting the wallpaper show through lower down
-        Prefs.CLOCK_GLASS -> intArrayOf(0xF0FFFFFF.toInt(), 0xB8FFFFFF.toInt(), 0x78FFFFFF.toInt())
+        Prefs.CLOCK_GLASS -> intArrayOf(0xF8FFFCF5.toInt(), 0xC8FFFAF0.toInt(), 0x99FFF8EC.toInt())
         Prefs.CLOCK_WALLPAPER -> GlassEngine.accentLight.let { intArrayOf((0xF0 shl 24) or (it and 0xFFFFFF), (0xB8 shl 24) or (it and 0xFFFFFF), (0x90 shl 24) or (it and 0xFFFFFF)) }
         else -> intArrayOf((0xF0 shl 24) or (c and 0xFFFFFF), (0xDC shl 24) or (c and 0xFFFFFF), (0xB4 shl 24) or (c and 0xFFFFFF))
     }
@@ -73,7 +73,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val inkW = ink.width().coerceAtLeast(1f); val inkH = ink.height().coerceAtLeast(1f)
         // horizontal dilation (px) that restores stem weight after the squeeze; heavier weights get more
         val capGuess = if (tall) w * 0.68f else inkH * (targetW / inkW) * 1.12f
-        val grow = if (tall) capGuess * (0.018f + 0.006f * Prefs.clockWeight) else 0f
+        val grow = if (tall) capGuess * (0.026f + 0.005f * Prefs.clockWeight) else 0f
         val sx = (targetW - 2f * grow) / inkW
         val capH = if (tall) w * 0.68f else inkH * sx * 1.12f
         val sy = capH / inkH
