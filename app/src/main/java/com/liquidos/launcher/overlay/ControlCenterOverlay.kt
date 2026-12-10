@@ -370,6 +370,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         val top = (a and 0x00FFFFFF) or (0x66 shl 24)
         val mid = (a and 0x00FFFFFF) or (0x26 shl 24)
         tint.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, mid, 0))
+        // tiles pick up a light wash of the same accent so the glass matches the wallpaper
+        val wash = (a and 0x00FFFFFF) or (0x30 shl 24)
+        val glass = ctls.map { it.view } + listOf(plus, power, connPanel, npPanel, timerPanel, bigNp, bigConn)
+        glass.forEach { (it as? com.liquidos.launcher.ui.LiquidGlassView)?.accentColor = wash }
     }
 
     // ---- drag to reorder (edit mode)
