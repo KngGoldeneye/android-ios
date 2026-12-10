@@ -26,11 +26,12 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.liquidos.launcher.core.LiveActivities
 import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.ui.ConnCell
 import com.liquidos.launcher.ui.ConnPanelView
 import com.liquidos.launcher.ui.ControlGalleryView
 import com.liquidos.launcher.ui.HomePagerView
 import com.liquidos.launcher.ui.NowPlayingPanelView
-import com.liquidos.launcher.ui.PageDotsView
+import com.liquidos.launcher.ui.SideNavView
 import com.liquidos.launcher.ui.RemoveBadgeView
 import com.liquidos.launcher.ui.Springs
 import com.liquidos.launcher.ui.TimerPanelView
@@ -81,7 +82,8 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val pager = HomePagerView(context)
     private val content = Page(context)
     private val page2 = FrameLayout(context).apply { clipChildren = false }
-    private val dots = PageDotsView(context)
+    private val page3 = FrameLayout(context).apply { clipChildren = false }
+    private val nav = SideNavView(context)
     private val editLayer = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
     private val scrim = View(context).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f; visibility = View.GONE }
     private val holder = FrameLayout(context).apply { visibility = View.GONE; clipChildren = false }
@@ -95,7 +97,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val qr = CcButton(context, Glyphs.G.QR)
     private val silent = CcButton(context, Glyphs.G.BELL, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val brightness = GlassSlider(context, Glyphs.G.SUN, 0xFFFFB800.toInt())
-    private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF0A84FF.toInt())
+    private val volume = GlassSlider(context, Glyphs.G.SPEAKER, 0xFF6E736E.toInt())
     private val flashlight = CcButton(context, Glyphs.G.FLASHLIGHT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val timer = CcButton(context, Glyphs.G.TIMER, 0xFFFF9F0A.toInt(), 0xFFFFFFFF.toInt())
     private val calculator = CcButton(context, Glyphs.G.CALCULATOR)
@@ -117,9 +119,15 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val mediaListener: () -> Unit = { updateMedia() }
     private val liveListener: () -> Unit = { timer.active = LiveActivities.timerActive }
 
-    // page 2 and the expanded panels (each view is created once and reused)
+    // page 2 (media), page 3 (connectivity) and the expanded panels (each view is created once and reused)
     private val bigNp = NowPlayingPanelView(context)
-    private val bigConn = ConnPanelView(context)
+    private val cAir = ConnCell(context, Glyphs.G.AIRPLANE, "Airplane Mode", true, 0xFFFF9F0A.toInt())
+    private val cWifi = ConnCell(context, Glyphs.G.WIFI, "Wi-Fi", false)
+    private val cDrop = ConnCell(context, Glyphs.G.AIRDROP, "AirDrop", false)
+    private val cCell = ConnCell(context, Glyphs.G.CELLULAR, "Cellular Data", false, 0xFF30D158.toInt())
+    private val cBt = ConnCell(context, Glyphs.G.BLUETOOTH, "Bluetooth", false)
+    private val cHot = ConnCell(context, Glyphs.G.HOTSPOT, "Personal Hotspot", true, 0xFF30D158.toInt())
+    private val cVpn = ConnCell(context, Glyphs.G.VPN, "VPN", true)
     private val npPanel = NowPlayingPanelView(context)
     private val connPanel = ConnPanelView(context)
     private val timerPanel = TimerPanelView(context)
@@ -156,17 +164,18 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pager.addView(content); pager.addView(page2)
+        pager.addView(content); pager.addView(page2); pager.addView(page3)
         addView(tint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(dots, LayoutParams(0, 0))
+        addView(nav, LayoutParams(0, 0))
+        nav.onSelect = { pager.snapToPage(it) }
         addView(editLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scrim.setOnClickListener { hidePanel() }
         editLayer.setOnTouchListener { _, e -> dragTouch(e) }
         pager.listener = object : HomePagerView.Listener {
-            override fun onPageScrolled(position: Float) { dots.pos = position }
+            override fun onPageScrolled(position: Float) { nav.pos = position }
             override fun onPageSelected(page: Int) {}
             override fun onOverscrollPastEnd() {}
             override fun shouldBlockIntercept(x: Float, y: Float) = editing
@@ -178,7 +187,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
             darkMode, haptics, lowPower, hotspot, alarm, magnifier, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
-        page2.addView(bigNp, LayoutParams(0, 0)); page2.addView(bigConn, LayoutParams(0, 0))
+        page2.addView(bigNp, LayoutParams(0, 0))
+        for ((cellView, idx) in listOf(cAir to 0, cCell to 1, cWifi to 2, cBt to 3, cDrop to 4, cHot to 5, cVpn to 6)) {
+            page3.addView(cellView, LayoutParams(0, 0))
+            cellView.onTap = { toggleConnectivity(idx) }
+            cellView.onLong = { openRadioSettings(idx) }
+        }
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
@@ -209,9 +223,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
         connectivity.onTap = { i -> toggleConnectivity(i) }
         connectivity.onLongPress = { _ -> showConnPanel() }
-        for (v in listOf(bigConn, connPanel)) { v.onTap = { i -> toggleConnectivity(i) }; v.onLong = { i -> openRadioSettings(i) } }
+        connPanel.onTap = { i -> toggleConnectivity(i) }; connPanel.onLong = { i -> openRadioSettings(i) }
         for (v in listOf(bigNp, npPanel)) { v.onPlayPause = { LauncherNotificationService.playPause(context); postDelayed({ updateMedia() }, 250) }
-            v.onNext = { LauncherNotificationService.next(context) }; v.onPrev = { LauncherNotificationService.previous(context) } }
+            v.onNext = { LauncherNotificationService.next(context) }; v.onPrev = { LauncherNotificationService.previous(context) }
+            v.onVolume = { x -> setVolume(x) }; v.onAirPlay = { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) } }
         brightness.onChange = { v, done -> setBrightness(v, done) }
         volume.onChange = { v, _ -> setVolume(v) }
         brightness.onLongPress = { showSliderPanel(brightness) { v, done -> setBrightness(v, done) } }
@@ -265,37 +280,42 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         enabled.clear()
         val saved = Prefs.controlsEnabled?.split(",")?.filter { id -> ctls.any { it.id == id } }
         if (saved != null) enabled.addAll(saved)
-        else enabled.addAll(listOf("connectivity", "nowplaying", "rotation", "silent", "brightness", "volume", "focus", "flashlight", "timer",
-            "calculator", "camera", "mirror", "qr", "settings"))
+        else enabled.addAll(listOf("connectivity", "nowplaying", "rotation", "mirror", "brightness", "volume", "focus", "flashlight", "timer",
+            "calculator", "camera"))
     }
 
     private fun saveEnabled() { Prefs.controlsEnabled = enabled.joinToString(",") }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val pr = host.profile
-        cmargin = (w * 0.075f).toInt()
-        cgap = (w * 0.04f).toInt()
-        cu = (w - cmargin * 2 - cgap * 3) / 4
-        ctop = (pr.statusBarH * 2.6f).toInt()
-        (status.layoutParams as LayoutParams).apply { width = w; height = pr.statusBarH; topMargin = (pr.statusBarH * 0.9f).toInt() }
-        (carrier.layoutParams as LayoutParams).apply { width = w / 2; height = pr.statusBarH; leftMargin = cmargin; topMargin = (pr.statusBarH * 0.9f).toInt() }
-        carrier.gravity = Gravity.CENTER_VERTICAL
-        status.showClock = false
-        // top bar: "+" (edit) on the left, power (lock) on the right; edit mode swaps them for "Add a Control" / "Done"
-        val tb = (cu * 0.42f).toInt()
-        (plus.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = cmargin; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
-        (power.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = w - cmargin - tb; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
-        (addBtn.layoutParams as LayoutParams).apply { width = cu * 2 + cgap; height = tb; leftMargin = cmargin; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
-        (doneBtn.layoutParams as LayoutParams).apply { width = (cu * 1.1f).toInt(); height = tb; leftMargin = w - cmargin - width; topMargin = ctop - tb - cgap; gravity = Gravity.TOP or Gravity.START }
+        // every metric is the 750px reference capture scaled by k (480x854 is exactly 0.64 of it)
+        val k = w / 750f
+        fun px(v: Float) = (v * k).toInt()
+        cmargin = px(88f); cgap = px(22f); cu = px(124f); ctop = px(173f)
+        status.ccStyle = true
+        carrier.visibility = View.GONE
+        (status.layoutParams as LayoutParams).apply { width = w; height = px(50f); topMargin = px(111f) }
+        // top bar: 58px glass circles, "+" at x=88 and power ending at x=662, centred 43px from the top; edit mode swaps them for "Add a Control" / "Done"
+        val tb = px(58f); val tbTop = px(14f)
+        (plus.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = cmargin; topMargin = tbTop; gravity = Gravity.TOP or Gravity.START }
+        (power.layoutParams as LayoutParams).apply { width = tb; height = tb; leftMargin = px(604f); topMargin = tbTop; gravity = Gravity.TOP or Gravity.START }
+        (addBtn.layoutParams as LayoutParams).apply { width = cu * 2 + cgap; height = tb; leftMargin = cmargin; topMargin = tbTop; gravity = Gravity.TOP or Gravity.START }
+        (doneBtn.layoutParams as LayoutParams).apply { width = (cu * 1.1f).toInt(); height = tb; leftMargin = px(662f) - width; topMargin = tbTop; gravity = Gravity.TOP or Gravity.START }
         listOf(addBtn, doneBtn).forEach { it.textSize = tb * 0.3f / resources.displayMetrics.scaledDensity }
-        val corner = cu * 0.42f
-        connectivity.cornerRadius = corner; nowPlaying.cornerRadius = corner; dnd.cornerRadius = corner
-        // page 2: big Now Playing over the Connectivity list
-        val pw = w - cmargin * 2
-        (bigNp.layoutParams as LayoutParams).apply { width = pw; height = (pw * 1.2f).toInt(); leftMargin = cmargin; topMargin = ctop; gravity = Gravity.TOP or Gravity.START }
-        (bigConn.layoutParams as LayoutParams).apply { width = pw; height = (pw * 0.62f).toInt(); leftMargin = cmargin; topMargin = ctop + (pw * 1.2f).toInt() + cgap; gravity = Gravity.TOP or Gravity.START }
-        (dots.layoutParams as LayoutParams).apply { width = (w * 0.2f).toInt(); height = (w * 0.016f).toInt().coerceAtLeast(4); leftMargin = (w - width) / 2; topMargin = h - pr.homeIndicatorZone - height * 5; gravity = Gravity.TOP or Gravity.START }
+        val corner = cu * 0.403f      // 50px radius on the 270px groups
+        connectivity.cornerRadius = corner; nowPlaying.cornerRadius = corner; dnd.cornerRadius = cu.toFloat()
+        // page 2: the media page is one 562 x 1000px glass panel starting 245px from the top
+        (bigNp.layoutParams as LayoutParams).apply { width = px(562f); height = px(1000f); leftMargin = cmargin; topMargin = px(245f); gravity = Gravity.TOP or Gravity.START }
+        // page 3: Airplane pill, Wi-Fi + AirDrop, Cellular + Bluetooth, Hotspot pill, VPN pill (24px gaps)
+        fun cell(v: View, x: Float, y: Float, wd: Float, ht: Float) {
+            (v.layoutParams as LayoutParams).apply { width = px(wd); height = px(ht); leftMargin = px(x); topMargin = px(y); gravity = Gravity.TOP or Gravity.START }
+        }
+        cell(cAir, 88f, 173f, 562f, 122f)
+        cell(cWifi, 88f, 319f, 269f, 268f); cell(cDrop, 381f, 319f, 269f, 268f)
+        cell(cCell, 88f, 611f, 269f, 268f); cell(cBt, 381f, 611f, 269f, 268f)
+        cell(cHot, 88f, 903f, 562f, 122f); cell(cVpn, 88f, 1049f, 562f, 122f)
+        // page switcher on the right edge: icons at x=706, y = 556 / 668 / 777
+        (nav.layoutParams as LayoutParams).apply { width = px(90f); height = px(330f); leftMargin = px(661f); topMargin = px(500f); gravity = Gravity.TOP or Gravity.START }
         relayout()
     }
 
@@ -381,7 +401,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         tint.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, mid, 0))
         // tiles pick up a light wash of the same accent so the glass matches the wallpaper
         val wash = (a and 0x00FFFFFF) or (0x30 shl 24)
-        val glass = ctls.map { it.view } + listOf(plus, power, connPanel, npPanel, timerPanel, bigNp, bigConn)
+        val glass = ctls.map { it.view } + listOf(plus, power, connPanel, npPanel, timerPanel, bigNp, cAir, cWifi, cDrop, cCell, cBt, cHot, cVpn)
         glass.forEach { (it as? com.liquidos.launcher.ui.LiquidGlassView)?.accentColor = wash }
     }
 
@@ -470,7 +490,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     // ------------------------------------------------------------------ morph panels
     private fun showConnPanel() { updateRadioRows(); showPanel(connectivity, connPanel, (width * 0.8f).toInt(), (width * 0.66f).toInt()) }
-    private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.84f).toInt(), (width * 1.05f).toInt()) }
+    private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.7f).toInt(), (width * 0.7f * 1.78f).toInt()) }
     private fun showTimerPanel() { showPanel(timer, timerPanel, (width * 0.78f).toInt(), (width * 0.86f).toInt()) }
     private fun showSliderPanel(src: GlassSlider, set: (Float, Boolean) -> Unit) {
         val big = GlassSlider(context, src.glyph, src.accent)
@@ -528,7 +548,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
         backdrop.alpha = c; tint.alpha = c
-        pager.alpha = c; dots.alpha = c
+        pager.alpha = c; nav.alpha = c
         pager.translationY = -(1f - p) * height * 0.1f
         val s = 0.92f + 0.08f * c
         pager.scaleX = s; pager.scaleY = s
@@ -548,6 +568,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         val cur = try { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Exception) { 128 }
         brightness.value = cur / 255f
         volume.value = com.liquidos.launcher.ui.VolumeControl.level(audio)
+        for (v in listOf(bigNp, npPanel)) v.volume = volume.value
     }
 
     override fun onClosed() {
@@ -598,10 +619,18 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     private fun updateRadioRows() {
         val s = SystemStateMonitor
-        for (v in listOf(bigConn, connPanel)) {
+        for (v in listOf(connPanel)) {
             v.rows[0].on = s.airplaneOn; v.rows[1].on = s.mobileDataOn && !s.airplaneOn; v.rows[2].on = s.wifiEnabled; v.rows[3].on = s.bluetoothOn
             v.invalidate()
         }
+        // connectivity page
+        cAir.on = s.airplaneOn; cAir.sub = if (s.airplaneOn) "On" else "Off"
+        cWifi.on = s.wifiEnabled; cWifi.sub = wifiLabel(); cWifi.chevrons = s.wifiEnabled
+        cDrop.on = true; cDrop.sub = "Contacts Only"; cDrop.chevrons = true
+        cCell.on = s.mobileDataOn && !s.airplaneOn; cCell.sub = if (cCell.on) "On" else "Off"; cCell.dimmed = !s.hasSim || s.airplaneOn
+        cBt.on = s.bluetoothOn; cBt.sub = if (s.bluetoothOn) "On" else "Off"; cBt.chevrons = s.bluetoothOn
+        cHot.sub = "Off"; cHot.dimmed = true
+        cVpn.sub = "Off"; cVpn.dimmed = true
     }
 
     private fun updateMedia() {
@@ -615,8 +644,23 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
             0 -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
             1 -> Settings.ACTION_DATA_ROAMING_SETTINGS
             2 -> Settings.ACTION_WIFI_SETTINGS
+            4 -> "android.settings.NFC_SHARING_SETTINGS"
+            5 -> "android.settings.TETHER_SETTINGS"
+            6 -> "android.settings.VPN_SETTINGS"
             else -> Settings.ACTION_BLUETOOTH_SETTINGS
         }))
+    }
+
+    /** Wi-Fi tile subtitle: the network name when Android lets us read it, otherwise just the state. */
+    private fun wifiLabel(): String {
+        val s = SystemStateMonitor
+        if (!s.wifiEnabled) return "Off"
+        if (s.wifiLevel < 0) return "Not Connected"
+        return try {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val ssid = wm.connectionInfo?.ssid?.removeSurrounding("\"") ?: ""
+            if (ssid.isEmpty() || ssid == "<unknown ssid>") "Connected" else ssid
+        } catch (_: Exception) { "Connected" }
     }
 
     private fun setVolume(v: Float) = com.liquidos.launcher.ui.VolumeControl.set(audio, com.liquidos.launcher.ui.VolumeControl.stream(audio), v)
@@ -636,6 +680,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
                 if (bt == null) Toast.makeText(context, "Bluetooth not available", Toast.LENGTH_SHORT).show()
                 else { if (bt.isEnabled) bt.disable() else bt.enable(); connectivity.toggles[3].on = !bt.isEnabled; connectivity.invalidate(); updateRadioRows() }
             } catch (_: Exception) { host.startIntentSafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            4, 5, 6 -> openRadioSettings(i)
         }
         postDelayed({ SystemStateMonitor.notifyChanged() }, 700)
     }

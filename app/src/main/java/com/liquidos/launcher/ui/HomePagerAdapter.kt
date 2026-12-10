@@ -46,6 +46,7 @@ class HomePagerAdapter(
         g.profile = profile
         g.cols = profile.cols; g.rows = profile.rows
         g.cellW = profile.cellW; g.cellH = profile.cellH
+        g.topInset = profile.iconHeadroom
         g.clipChildren = false; g.clipToPadding = false
         g.factory = ::createView
         g.binder = ::bindView
@@ -54,7 +55,7 @@ class HomePagerAdapter(
     private fun configureDock() {
         dock.profile = profile
         dock.cols = 4; dock.rows = 1
-        dock.cellW = (profile.screenW - profile.dockSideMargin * 2 - profile.sidePadding) / 4
+        dock.cellW = profile.cellW
         dock.cellH = profile.dockH
         dock.centerRow = true
         dock.clipChildren = false
@@ -117,6 +118,8 @@ class HomePagerAdapter(
             val inDock = v.parent === dock || (dock.viewFor(item.id) === v)
             v.iconSize = if (inDock) profile.dockIconSize else profile.iconSize
             v.labelSizePx = profile.labelSize
+            v.labelBaselinePx = profile.labelBaseline.toFloat()
+            v.topInsetPx = if (inDock) 0f else profile.iconHeadroom.toFloat()
             v.showLabel = !inDock && com.liquidos.launcher.core.Prefs.showLabels
             v.item = item
             v.jiggle = jiggle

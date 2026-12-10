@@ -45,6 +45,10 @@ class IconView(context: Context) : View(context) {
     var iconSize = 96
     var labelSizePx = 24f
         set(v) { field = v; labelPaint.textSize = v; labelPaint.letterSpacing = Typo.tracking(v / resources.displayMetrics.scaledDensity) }
+    /** Distance from the icon's bottom edge to the label baseline (reference: 32px of 750). */
+    var labelBaselinePx = 0f
+    /** Space above the icon for the badge overhang (the grid is shifted up by the same amount). */
+    var topInsetPx = 0f
     var showLabel = true
     var badgeCount = 0
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -110,7 +114,7 @@ class IconView(context: Context) : View(context) {
 
     /** Top-left of the icon square inside this view. */
     fun iconLeft() = (width - iconSize) / 2f
-    fun iconTop() = if (showLabel) maxOf(0f, (height - iconSize - labelSizePx * 1.6f) / 2f) else (height - iconSize) / 2f
+    fun iconTop() = if (showLabel) topInsetPx else (height - iconSize) / 2f
 
     override fun onDraw(c: Canvas) {
         val l = iconLeft(); val t = iconTop()
@@ -131,20 +135,21 @@ class IconView(context: Context) : View(context) {
 
         if (showLabel && label.isNotEmpty()) {
             val txt = TextUtils.ellipsize(label, labelPaint, width - dp(2f), TextUtils.TruncateAt.END).toString()
-            c.drawText(txt, width / 2f, t + iconSize + labelSizePx * 1.25f, labelPaint)
+            c.drawText(txt, width / 2f, t + iconSize + (if (labelBaselinePx > 0f) labelBaselinePx else labelSizePx * 1.4f), labelPaint)
         }
         if (badgeCount > 0 && !jiggle) {
-            val r = iconSize * 0.15f
-            val cx = l + iconSize - r * 0.6f; val cy = t + r * 0.6f
-            val text = if (badgeCount > 99) "99+" else badgeCount.toString()
+            // iOS badge: 50px circle on the 750px reference (r = 0.208 x icon), its right edge 22px past the icon's, centre 7px below its top
+            val r = iconSize * 0.208f
+            val text = if (badgeCount > 9999) "9999+" else java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(badgeCount)
             p.color = 0xFFFF3B30.toInt()
-            p.textSize = r * 1.15f; p.typeface = Fonts.medium; p.textAlign = Paint.Align.CENTER
-            val tw = maxOf(r * 2, p.measureText(text) + r)
-            rect.set(cx - tw / 2, cy - r, cx + tw / 2, cy + r)
+            p.textSize = r * 1.1f; p.typeface = Fonts.regular; p.textAlign = Paint.Align.CENTER; p.letterSpacing = 0f
+            val tw = maxOf(r * 2, p.measureText(text) + r * 0.8f)
+            val right = l + iconSize + iconSize * 0.183f; val cy = t + iconSize * 0.058f
+            rect.set(right - tw, cy - r, right, cy + r)
             c.drawRoundRect(rect, r, r, p)
             p.color = 0xFFFFFFFF.toInt()
             val fm = p.fontMetrics
-            c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, p)
+            c.drawText(text, rect.centerX(), cy - (fm.ascent + fm.descent) / 2, p)
         }
         if (jiggle) drawRemoveBadge(c, l, t)
     }

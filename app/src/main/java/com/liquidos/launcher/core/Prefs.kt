@@ -86,6 +86,15 @@ object Prefs {
         get() = sp.getFloat("island_scale", 1f)
         set(v) = sp.edit().putFloat("island_scale", v.coerceIn(0.6f, 1.6f)).apply()
 
+    /** Draw the virtual Dynamic Island even on a phone without a camera hole (default off: classic iPhone status bar). */
+    var virtualIsland: Boolean
+        get() = sp.getBoolean("virtual_island", false)
+        set(v) = sp.edit().putBoolean("virtual_island", v).apply()
+    /** Home-button iPhones have no home indicator pill; the swipe-up zone still works when it is hidden. */
+    var showHomeIndicator: Boolean
+        get() = sp.getBoolean("home_indicator", false)
+        set(v) = sp.edit().putBoolean("home_indicator", v).apply()
+
     /** Home-screen icon look (Settings → Appearance → Icon Style): 0 Default, 1 Dark, 2 Clear, 3 Tinted. */
     var iconStyle: Int
         get() = sp.getInt("icon_style", 0)

@@ -19,7 +19,9 @@ object Glyphs {
         // weather
         CLOUD, RAIN, SNOW, BOLT, WIND,
         // settings pages
-        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET }
+        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET,
+        // Control Center page switcher + connectivity page
+        MUSIC_NOTE, ANTENNA, AIRDROP }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -440,6 +442,38 @@ object Glyphs {
                 path.moveTo(ax + s * 0.14f, ay - s * 0.02f); path.lineTo(ax - s * 0.06f, ay - s * 0.14f); path.lineTo(ax - s * 0.04f, ay + s * 0.12f); path.close()
                 c.drawPath(path, p); path.reset()
             }
+            G.MUSIC_NOTE -> {   // two beamed eighth notes
+                p.style = Paint.Style.FILL
+                val sw2 = s * 0.075f; val hr = s * 0.14f
+                val h1x = cx - s * 0.26f; val h1y = cy + s * 0.26f
+                val h2x = cx + s * 0.2f; val h2y = cy + s * 0.18f
+                c.drawCircle(h1x, h1y, hr, p); c.drawCircle(h2x, h2y, hr, p)
+                c.drawRect(h1x + hr - sw2, cy - s * 0.34f, h1x + hr, h1y, p)
+                c.drawRect(h2x + hr - sw2, cy - s * 0.44f, h2x + hr, h2y, p)
+                path.moveTo(h1x + hr - sw2, cy - s * 0.34f); path.lineTo(h2x + hr, cy - s * 0.44f)
+                path.lineTo(h2x + hr, cy - s * 0.3f); path.lineTo(h1x + hr - sw2, cy - s * 0.2f); path.close()
+                c.drawPath(path, p); path.reset()
+            }
+            G.ANTENNA -> {      // mast with radio waves either side
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                c.drawLine(cx, cy - s * 0.02f, cx, cy + s * 0.4f, p)
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy - s * 0.12f, s * 0.07f, p)
+                p.style = Paint.Style.STROKE
+                for (i in 1..2) {
+                    val rr = s * 0.15f * i + s * 0.08f
+                    r.set(cx - rr, cy - s * 0.12f - rr, cx + rr, cy - s * 0.12f + rr)
+                    c.drawArc(r, 145f, 70f, false, p); c.drawArc(r, -35f, 70f, false, p)
+                }
+            }
+            G.AIRDROP -> {      // concentric rings open at the bottom around a dot
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.9f
+                for (i in 1..3) {
+                    val rr = s * 0.14f * i + s * 0.02f
+                    r.set(cx - rr, cy - s * 0.04f - rr, cx + rr, cy - s * 0.04f + rr)
+                    c.drawArc(r, 125f, 290f, false, p)
+                }
+                p.style = Paint.Style.FILL; c.drawCircle(cx, cy - s * 0.04f, s * 0.07f, p)
+            }
             G.HEART -> {
                 p.style = Paint.Style.FILL
                 path.moveTo(cx, cy + s * 0.4f)
@@ -560,4 +594,15 @@ class ClearButtonView(context: android.content.Context, private val input: andro
         setOnClickListener { input.text.clear() }
     }
     override fun onDraw(c: Canvas) { Glyphs.draw(c, Glyphs.G.XCIRCLE, width / 2f, height / 2f, height * 0.95f, color) }
+}
+
+/** A [Glyphs] symbol as a Drawable, so it can be a TextView compound drawable (centred together with the text). */
+class GlyphDrawable(private val g: Glyphs.G, private val color: Int, private val sizePx: Int) : android.graphics.drawable.Drawable() {
+    override fun draw(c: Canvas) { Glyphs.draw(c, g, bounds.exactCenterX(), bounds.exactCenterY(), sizePx.toFloat(), color) }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Suppress("DEPRECATION")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth() = sizePx
+    override fun getIntrinsicHeight() = sizePx
 }

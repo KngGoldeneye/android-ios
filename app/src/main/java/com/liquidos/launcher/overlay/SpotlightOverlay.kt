@@ -48,14 +48,22 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val field = LiquidGlassView(context)
     private val input = EditText(context)
-    private val cancel = TextView(context)
     private val suggestTitle = TextView(context)
+    private val showMore = TextView(context)
+    private val titleRow = LinearLayout(context)
+    private val suggestCard = LiquidGlassView(context)
     private val suggestRow = LinearLayout(context)
+    private val suggestRow2 = LinearLayout(context)
+    private var moreSuggestions = false
     private val results = RecyclerView(context)
     private val adapter = ResultAdapter()
     private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private var queryToken = 0
+    private val W = host.profile.screenW.toFloat()
+    private fun px(f: Float) = (W * f).toInt()
+    private var kbInset = 0
+    private val basePad = px(0.0227f)
 
     sealed class Row {
         class Header(val title: String) : Row()
@@ -64,50 +72,66 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         class Action(val title: String, val run: () -> Unit) : Row()
     }
 
+    /** The search field sits at the bottom (iOS 26 style), so it must ride above the keyboard: the window is not resized, we pad by hand. */
+    private val kbListener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+        val r = android.graphics.Rect(); getWindowVisibleDisplayFrame(r)
+        val screenH = host.profile.screenH
+        val kb = (screenH - r.bottom).coerceAtLeast(0)
+        val inset = if (kb > screenH * 0.15f) kb else 0
+        if (inset != kbInset) { kbInset = inset; column.setPadding(column.paddingLeft, column.paddingTop, column.paddingRight, basePad + inset) }
+    }
+
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val pad = dpi(10f)
-        column.setPadding(pad, host.profile.statusBarH + dpi(8f), pad, 0)
+        // reference (750px wide): "Siri Suggestions" centred at y=82, the panel spans x 33-717 / y 112-331, the field x 16-734 / y 757-851
+        column.setPadding(px(0.044f), host.profile.statusBarH, px(0.044f), basePad)
 
-        // search field
-        val fieldRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val glass = object : View(context) {
-            override fun onDraw(c: android.graphics.Canvas) = Glyphs.draw(c, Glyphs.G.SEARCH, width / 2f, height / 2f, height * 0.8f, 0xCCFFFFFF.toInt())
+        // header: "Siri Suggestions" … "Show More"
+        for (t in listOf(suggestTitle, showMore)) {
+            t.setTextColor(0xCCFFFFFF.toInt()); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, W * 0.0373f); t.typeface = Fonts.medium
+            t.gravity = Gravity.CENTER_VERTICAL
         }
-        field.cornerRadius = dp(18f)
-        field.glassStyle = LiquidGlassView.STYLE_LIGHT
-        val inner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(10f), 0, dpi(10f), 0) }
-        inner.addView(glass, LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
-        input.background = null
-        input.hint = "Search"
-        input.setHintTextColor(0x99FFFFFF.toInt()); input.setTextColor(0xFFFFFFFF.toInt())
-        input.textSize = 13f; input.isSingleLine = true
-        input.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-        input.setPadding(dpi(6f), 0, 0, 0)
-        inner.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        field.addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        inner.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
-        fieldRow.addView(field, LinearLayout.LayoutParams(0, dpi(34f), 1f))
-        cancel.text = context.getString(R.string.cancel); cancel.setTextColor(0xFFFFFFFF.toInt()); cancel.textSize = 13f
-        cancel.setPadding(dpi(10f), dpi(6f), dpi(2f), dpi(6f))
-        cancel.setOnClickListener { close() }
-        fieldRow.addView(cancel)
-        column.addView(fieldRow)
+        suggestTitle.text = "Siri Suggestions"; showMore.text = "Show More"
+        showMore.setOnClickListener { moreSuggestions = !moreSuggestions; showMore.text = if (moreSuggestions) "Show Less" else "Show More"; buildSuggestions() }
+        titleRow.orientation = LinearLayout.HORIZONTAL
+        titleRow.addView(suggestTitle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        titleRow.addView(showMore, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        titleRow.setPadding(0, 0, 0, 0)
+        column.addView(titleRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(0.056f)).apply { topMargin = px(0.028f) })
 
-        suggestTitle.text = "Siri Suggestions"; suggestTitle.setTextColor(0xB3FFFFFF.toInt()); suggestTitle.textSize = 11f
-        suggestTitle.typeface = Fonts.medium; suggestTitle.setPadding(dpi(4f), dpi(14f), 0, dpi(6f))
-        column.addView(suggestTitle)
-        val suggestCard = LiquidGlassView(context).apply { cornerRadius = dp(18f) }
-        suggestRow.orientation = LinearLayout.HORIZONTAL
-        suggestRow.setPadding(dpi(4f), dpi(6f), dpi(4f), dpi(2f))
-        suggestCard.addView(suggestRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        column.addView(suggestCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // suggestions panel (corner ~55px, 4 x 120px icons on a 168px pitch, labels 22.5px)
+        suggestCard.cornerRadius = W * 0.073f
+        val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(px(0.008f), px(0.036f), px(0.008f), px(0.012f)) }
+        for (r in listOf(suggestRow, suggestRow2)) r.orientation = LinearLayout.HORIZONTAL
+        rows.addView(suggestRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        rows.addView(suggestRow2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        suggestCard.addView(rows, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        column.addView(suggestCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(0.012f) })
 
         results.layoutManager = LinearLayoutManager(context)
         results.adapter = adapter
         results.overScrollMode = View.OVER_SCROLL_NEVER
-        column.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dpi(8f) })
+        column.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(0.04f) })
+
+        // search field, bottom: pill 94px tall, magnifier at x 44, placeholder at x 100
+        val glass = object : View(context) {
+            override fun onDraw(c: android.graphics.Canvas) = Glyphs.draw(c, Glyphs.G.SEARCH, width / 2f, height / 2f, height * 0.95f, 0xE6FFFFFF.toInt())
+        }
+        field.cornerRadius = W * 0.2f
+        field.glassStyle = LiquidGlassView.STYLE_LIGHT
+        val inner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(0.0373f), 0, px(0.03f), 0) }
+        inner.addView(glass, LinearLayout.LayoutParams(px(0.0427f), px(0.0427f)))
+        input.background = null
+        input.hint = "Search"
+        input.setHintTextColor(0x99FFFFFF.toInt()); input.setTextColor(0xFFFFFFFF.toInt())
+        input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, W * 0.0467f); input.typeface = Fonts.regular; input.isSingleLine = true
+        input.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        input.setPadding(px(0.0213f), 0, 0, 0)
+        inner.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        field.addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        inner.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(px(0.0427f), px(0.0427f)))
+        column.addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(0.1253f)).apply { leftMargin = -px(0.0227f); rightMargin = -px(0.0227f) })
 
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -122,6 +146,15 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         }
     }
 
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalLayoutListener(kbListener) }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(kbListener); super.onDetachedFromWindow() }
+
+    /** While Spotlight is up the window reports the keyboard through its visible frame (it never resizes in fullscreen). */
+    private fun imeResize(on: Boolean) {
+        (context as? android.app.Activity)?.window?.setSoftInputMode(
+            if (on) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+    }
+
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
         backdrop.alpha = c
@@ -130,6 +163,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     }
 
     override fun onWillOpen() {
+        moreSuggestions = false; showMore.text = "Show More"
+        imeResize(true)
         input.setText("")
         buildSuggestions()
         search("")
@@ -141,6 +176,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     }
 
     override fun onWillClose() {
+        imeResize(false)
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
         input.clearFocus()
     }
@@ -150,25 +186,28 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     override fun onBackgroundTap(x: Float, y: Float) { if (input.text.isEmpty()) close() }
 
     private fun buildSuggestions() {
-        suggestRow.removeAllViews()
-        val tileH = (host.profile.screenW * 0.2f).toInt()
-        for (a in AppRepository.suggestedApps(4)) {
+        suggestRow.removeAllViews(); suggestRow2.removeAllViews()
+        // tile 168 x 163px: the 120px icon's top lands 6px into the tile, the 22.5px label ends 31px under the icon
+        val tileH = (W * 0.2173f).toInt()
+        val apps = AppRepository.suggestedApps(if (moreSuggestions) 8 else 4)
+        for ((i, a) in apps.withIndex()) {
             val t = AppTileView(context)
             t.app = a
+            t.iconFraction = 0.737f; t.labelPx = W * 0.03f
             t.setOnClickListener { host.launch(a, t); close() }
-            suggestRow.addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
+            (if (i < 4) suggestRow else suggestRow2).addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
         }
+        suggestRow2.visibility = if (apps.size > 4) View.VISIBLE else View.GONE
     }
 
     private fun search(q: String) {
         val query = q.trim().lowercase(Locale.getDefault())
         val token = ++queryToken
         val rows = ArrayList<Row>()
-        suggestTitle.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
-        (suggestRow.parent as View).visibility = suggestTitle.visibility
+        titleRow.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+        suggestCard.visibility = titleRow.visibility
         if (query.isEmpty()) {
-            val recent = AppRepository.recentApps().take(5)
-            if (recent.isNotEmpty()) { rows.add(Row.Header("Recent")); recent.forEach { rows.add(Row.App(it)) } }
+            AppRepository.recentApps().take(5).forEach { rows.add(Row.App(it)) }
             adapter.set(rows); return
         }
         val apps = AppRepository.visibleApps().filter {
@@ -237,7 +276,16 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
             }
         }
         private fun bindRow(v: View, icon: Bitmap?, title: String, sub: String, click: () -> Unit) {
+            // reference row: 52px icon at x=32, bold 31px title at x=114, ~92px tall
+            v.layoutParams = (v.layoutParams as RecyclerView.LayoutParams).apply { height = px(0.123f) }
+            v.setPadding(px(0.0107f), 0, px(0.0107f), 0)
             val iv = v.findViewById<ImageView>(R.id.row_icon)
+            iv.layoutParams = (iv.layoutParams as LinearLayout.LayoutParams).apply { width = px(0.0693f); height = px(0.0693f) }
+            v.findViewById<TextView>(R.id.row_title).apply {
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, W * 0.0413f); typeface = Fonts.bold
+                (layoutParams as LinearLayout.LayoutParams).marginStart = px(0.0293f)
+            }
+            v.findViewById<TextView>(R.id.row_subtitle).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, W * 0.0293f)
             if (icon != null) { iv.visibility = View.VISIBLE; iv.setImageBitmap(icon) } else { iv.visibility = View.VISIBLE; iv.setImageBitmap(searchIcon()) }
             v.findViewById<TextView>(R.id.row_title).text = title
             v.findViewById<TextView>(R.id.row_subtitle).text = sub

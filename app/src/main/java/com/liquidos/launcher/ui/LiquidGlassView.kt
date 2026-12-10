@@ -56,6 +56,9 @@ open class LiquidGlassView @JvmOverloads constructor(
     var highlight = 0f
         set(v) { field = v; invalidate() }
     var drawRim = true
+    /** Flat full-width frosted band (the home-button iPhone dock): neutral grey wash, no lens or rim, a hairline on its top edge. */
+    var band = false
+        set(v) { field = v; invalidate() }
     /** Optional solid tint mixed on top (e.g. active toggle colour). 0 = none. */
     var accentColor = 0
         set(v) { field = v; invalidate() }
@@ -195,6 +198,12 @@ open class LiquidGlassView @JvmOverloads constructor(
         }
         if (sharpShader == null && blurShader == null) {
             fillPaint.color = 0xFF3A4660.toInt(); canvas.drawPath(path, fillPaint)
+        }
+        if (band) {
+            // measured on the reference dock: ~24% mid-grey over the blur, plus a bright 1px line along the top edge
+            fillPaint.color = 0x3D727272; canvas.drawPath(path, fillPaint)
+            fillPaint.color = 0x66FFFFFF; canvas.drawRect(0f, 0f, width.toFloat(), maxOf(1f, dp(1f)), fillPaint)
+            return
         }
         // 3. tint
         val tint = when (glassStyle) {

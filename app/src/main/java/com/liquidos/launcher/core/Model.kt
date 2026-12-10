@@ -12,7 +12,7 @@ enum class AppCategory(val title: String) {
     RECENT("Recently Added"),
     SOCIAL("Social"),
     UTILITIES("Utilities"),
-    TOOLS("Tools"),
+    TOOLS("Productivity & Finance"),
     ENTERTAINMENT("Entertainment"),
     GAMES("Games")
 }

@@ -23,6 +23,8 @@ class IconGridLayout(context: Context, val isDock: Boolean = false) : ViewGroup(
     var cellW = 100
     var cellH = 120
     var centerRow = false
+    /** Top inset of the icon row inside a cell (room for the badge overhang); widgets line up with the icon tops. */
+    var topInset = 0
     var factory: ((HomeItem) -> View)? = null
     var binder: ((View, HomeItem) -> Unit)? = null
 
@@ -96,7 +98,7 @@ class IconGridLayout(context: Context, val isDock: Boolean = false) : ViewGroup(
             if (cell.item is WidgetItem) {
                 // widgets get an inset so they line up with icon edges
                 val inset = ((cellW - (profile?.iconSize ?: cellW)) / 2)
-                v.layout(x + inset, y + inset / 2, x + cell.sx * cellW - inset, y + cell.sy * cellH - inset / 2)
+                v.layout(x + inset, y + topInset, x + cell.sx * cellW - inset, y + cell.sy * cellH - inset / 2)
             } else v.layout(x, y, x + cell.sx * cellW, y + cell.sy * cellH)
             val old = lastPos[v]
             if (animateNext && old != null && (old[0] != v.left || old[1] != v.top)) {

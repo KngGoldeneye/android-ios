@@ -12,6 +12,9 @@ object Island {
     /** Bounding box of the top display cutout in window pixels, or null when the phone has none. */
     var cutout: RectF? = null
 
+    /** True when the pill is drawn (camera hole present, or the virtual island is switched on); otherwise the classic status bar is used. */
+    val active: Boolean get() = cutout != null || Prefs.virtualIsland
+
     fun rect(w: Float, out: RectF = RectF()): RectF {
         val k = Prefs.islandScale
         var ph = w * 0.0708f * k; var pw = w * 0.246f * k

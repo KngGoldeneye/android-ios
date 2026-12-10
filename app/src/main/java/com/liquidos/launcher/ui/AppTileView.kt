@@ -14,6 +14,8 @@ class AppTileView(context: Context) : View(context) {
     var app: AppInfo? = null
         set(v) { field = v; invalidate() }
     var iconFraction = 0.62f
+    /** Label text size in px; 0 = derived from the icon size. */
+    var labelPx = 0f
     var showLabel = true
     var jiggle = false
         set(v) { field = v; if (!v) rotation = 0f; invalidate() }
@@ -39,7 +41,7 @@ class AppTileView(context: Context) : View(context) {
         if (isPressed) ip.alpha = 170 else ip.alpha = 255
         c.drawBitmap(a.icon, m, ip)
         if (showLabel) {
-            tp.textSize = maxOf(dp(8.5f), s * 0.17f)
+            tp.textSize = if (labelPx > 0f) labelPx else maxOf(dp(8.5f), s * 0.17f)
             c.drawText(TextUtils.ellipsize(a.label, tp, width - dp(2f), TextUtils.TruncateAt.END).toString(), width / 2f, t + s + tp.textSize * 1.25f, tp)
         }
         if (jiggle) {

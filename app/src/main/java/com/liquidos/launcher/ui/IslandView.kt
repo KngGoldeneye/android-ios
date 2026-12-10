@@ -166,6 +166,7 @@ class IslandView(context: Context) : View(context) {
     }
 
     override fun onDraw(c: Canvas) {
+        if (!Island.active) return
         val w = width.toFloat()
         Island.rect(w, base)
         val bh = base.height(); val cx = base.centerX()
@@ -320,7 +321,7 @@ class IslandView(context: Context) : View(context) {
 
     // ------------------------------------------------------------------ touch
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if ((!musicActive && !timerActive) || compact < 0.5f) return false     // idle pill never takes touches
+        if (!Island.active || (!musicActive && !timerActive) || compact < 0.5f) return false     // idle pill never takes touches
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 tmp.set(rect); tmp.inset(-dp(4f), -dp(4f))

@@ -64,6 +64,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private lateinit var statusBar: StatusBarView
     private lateinit var island: View
     private lateinit var volumeHud: com.liquidos.launcher.ui.VolumeHudView
+    private lateinit var ringerHud: com.liquidos.launcher.ui.RingerHudView
     private lateinit var pager: HomePagerView
     private lateinit var indicator: PageIndicatorView
     private lateinit var dockGlass: LiquidGlassView
@@ -89,13 +90,23 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     private val prefListener: (String) -> Unit = { key ->
         when (key) {
-            Prefs.KEY_GRID, "labels" -> { applyProfile(); AppRepository.onGridChanged() }
+            Prefs.KEY_GRID, "labels", "virtual_island", "home_indicator" -> {
+                applyProfile(); AppRepository.onGridChanged(); island.invalidate(); statusBar.invalidate()
+            }
             Prefs.KEY_LOCK -> setShowWhenLocked(Prefs.lockScreenEnabled)
             Prefs.KEY_HIDDEN -> adapter.refreshAll()
             "dark_mode", "auto_appearance" -> applyAppearance()
         }
     }
     private val notifListener: () -> Unit = { adapter.refreshAll() }
+
+    /** Silent / Ring banner when the ringer mode flips (from Control Center, the volume keys or Android's own settings). */
+    private val ringerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            ringerHud.show(am.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -128,6 +139,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
         volumeHud = com.liquidos.launcher.ui.VolumeHudView(this)
         (overlayLayer.parent as FrameLayout).addView(volumeHud, FrameLayout.LayoutParams(10, 10))
+        ringerHud = com.liquidos.launcher.ui.RingerHudView(this)
+        (overlayLayer.parent as FrameLayout).addView(ringerHud, FrameLayout.LayoutParams(10, 10))
         dragLayer = findViewById(R.id.drag_layer)
         jiggleBar = findViewById(R.id.jiggle_bar)
         // Line the Dynamic Island up with the real camera hole
@@ -169,6 +182,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         Prefs.addListener(prefListener)
         LauncherNotificationService.add(notifListener)
 
+        registerReceiver(ringerReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
         })
@@ -177,6 +191,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     override fun onDestroy() {
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
+        try { unregisterReceiver(ringerReceiver) } catch (_: Exception) { }
         AppRepository.remove(controller)
         Prefs.removeListener(prefListener)
         LauncherNotificationService.remove(notifListener)
@@ -255,37 +270,45 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         lp(island) { height = p.statusBarH; gravity = android.view.Gravity.TOP }
         lp(jiggleBar) { height = p.statusBarH; topMargin = 0 }
         // "+" and "Done" take the place of the clock / indicators, centred in the two ears beside the island
+        val classic = !com.liquidos.launcher.ui.Island.active
         val ear = (p.screenW * 0.1875f).toInt()
-        val btn = (p.statusBarH * 0.62f).toInt()
+        val btn = (p.statusBarH * (if (classic) 0.8f else 0.62f)).toInt()
         findViewById<View>(R.id.jiggle_add).let { v ->
             val l = v.layoutParams as FrameLayout.LayoutParams
-            l.width = btn; l.height = btn; l.marginStart = ear - btn / 2; v.layoutParams = l
+            l.width = btn; l.height = btn; l.marginStart = if (classic) p.sidePadding / 2 else ear - btn / 2; v.layoutParams = l
         }
         findViewById<View>(R.id.jiggle_done).let { v ->
             val l = v.layoutParams as FrameLayout.LayoutParams
-            l.width = (btn * 2.3f).toInt(); l.height = btn; l.marginEnd = ear - l.width / 2; v.layoutParams = l
+            l.width = (btn * 2.3f).toInt(); l.height = btn; l.marginEnd = if (classic) p.sidePadding / 2 else ear - l.width / 2; v.layoutParams = l
             (v as? android.view.ViewGroup)?.getChildAt(0)?.let { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, btn * 0.46f) }
+        }
+        lp(ringerHud) {
+            // reference: 394 x 99px pill, centred, 17px below the top edge
+            width = (p.screenW * 0.525f).toInt(); height = (p.screenW * 0.132f).toInt()
+            topMargin = (p.screenW * 0.0227f).toInt(); gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
         }
         lp(volumeHud) {
             width = (p.screenW * 0.115f).toInt(); height = (p.screenW * 0.46f).toInt()
             leftMargin = (p.screenW * 0.035f).toInt(); topMargin = (p.statusBarH * 2.2f).toInt(); gravity = android.view.Gravity.TOP or android.view.Gravity.START
         }
-        lp(findViewById(R.id.pager_container)) { height = p.cellH * p.rows; topMargin = p.gridTop }
+        lp(findViewById(R.id.pager_container)) { height = p.cellH * p.rows; topMargin = p.gridTop - p.iconHeadroom }
         val dockBottom = p.dockBottom
         lp(dockGlass) {
-            height = p.dockH; width = p.screenW - p.dockSideMargin * 2
+            height = p.dockH; width = p.screenW
             bottomMargin = dockBottom; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
         }
         dockGlass.cornerRadius = p.dockCorner
-        dockGlass.setPadding(p.sidePadding / 2, 0, p.sidePadding / 2, 0)
-        // the Search pill / page dots sit fully above the dock, never under it
+        dockGlass.band = true
+        dockGlass.setPadding(p.sidePadding, 0, p.sidePadding, 0)
+        // page dots: centred 28px above the dock band (reference: dots at y=1122 of 1334, band from y=1150)
         val dockTop = p.screenH - dockBottom - p.dockH
-        val indH = maxOf(p.pageDotsH, (p.screenW * 0.075f).toInt())
+        val indH = p.pageDotsH
         lp(findViewById(R.id.indicator_container)) {
-            height = indH; topMargin = dockTop - indH - (p.screenW * 0.012f).toInt()
+            height = indH; topMargin = dockTop - p.pageDotsAboveDock - indH / 2
         }
         indicator.dotSize = p.pageDotSize.toFloat()
         lp(homeIndicator) { height = p.homeIndicatorZone; gravity = android.view.Gravity.BOTTOM }
+        homeIndicator.visibility = if (Prefs.showHomeIndicator) View.VISIBLE else View.INVISIBLE
         homeIndicator.pillWidth = p.homeIndicatorW.toFloat(); homeIndicator.pillHeight = p.homeIndicatorH.toFloat()
         homeIndicator.bottomGap = p.homeIndicatorBottom.toFloat()
         adapter.applyProfile(p)

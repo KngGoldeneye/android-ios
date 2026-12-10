@@ -26,6 +26,7 @@ import com.liquidos.launcher.core.AppCategory
 import com.liquidos.launcher.core.AppInfo
 import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.GlyphDrawable
 import com.liquidos.launcher.ui.Glyphs
 import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.LiquidGlassView
@@ -59,18 +60,20 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val pr = host.profile
-        val side = (pr.screenW * 0.07f).toInt()
-        column.setPadding(side, pr.statusBarH + dpi(6f), side, 0)
+        val W = pr.screenW.toFloat()
+        // reference (750px wide): search pill x 56-694, y 62-155; the first tile row starts at y 197
+        val side = (W * 0.0753f).toInt()
+        column.setPadding(side, (W * 0.0827f).toInt(), side, 0)
 
-        searchField.cornerRadius = dp(16f)
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(10f), 0, dpi(10f), 0) }
-        row.addView(object : View(context) {
-            override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.SEARCH, width / 2f, height / 2f, height * 0.8f, 0xCCFFFFFF.toInt())
-        }, LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
-        input.background = null; input.hint = context.getString(R.string.app_library)
-        input.setHintTextColor(0xB3FFFFFF.toInt()); input.setTextColor(0xFFFFFFFF.toInt()); input.textSize = 13f
+        searchField.cornerRadius = W * 0.2f
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((W * 0.03f).toInt(), 0, (W * 0.03f).toInt(), 0) }
+        input.background = null
+        input.typeface = Fonts.regular
+        input.setHintTextColor(0xE6FFFFFF.toInt()); input.setTextColor(0xFFFFFFFF.toInt())
+        input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, W * 0.0475f)
         input.isSingleLine = true; input.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
-        input.setPadding(dpi(6f), 0, 0, 0)
+        input.setPadding(0, 0, 0, 0)
+        styleField(false)
         input.setOnFocusChangeListener { _, f -> if (f) showList(true) }
         input.setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
         input.addTextChangedListener(object : TextWatcher {
@@ -79,7 +82,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
             override fun afterTextChanged(s: Editable?) = listAdapter.filter(s?.toString().orEmpty())
         })
         row.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        row.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
+        row.addView(com.liquidos.launcher.ui.ClearButtonView(context, input, 0x99FFFFFF.toInt()), LinearLayout.LayoutParams((W * 0.045f).toInt(), (W * 0.045f).toInt()))
         searchField.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val searchRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         searchRow.addView(searchField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
@@ -87,15 +90,15 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         cancel.setPadding(dpi(12f), 0, dpi(2f), 0); cancel.gravity = Gravity.CENTER_VERTICAL; cancel.visibility = View.GONE
         cancel.setOnClickListener { showList(false) }
         searchRow.addView(cancel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-        column.addView(searchRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpi(36f)))
+        column.addView(searchRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (W * 0.124f).toInt()))
 
         pods.layoutManager = GridLayoutManager(context, 2)
         pods.adapter = podAdapter
         pods.overScrollMode = View.OVER_SCROLL_NEVER
         pods.clipToPadding = false
-        pods.setPadding(0, dpi(10f), 0, dpi(24f))
+        pods.setPadding(0, 0, 0, dpi(24f))
         pods.addOnScrollListener(object : RecyclerView.OnScrollListener() { override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = rv.invalidateGlass() })
-        column.addView(pods, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(pods, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = (W * 0.056f).toInt() })
 
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = listAdapter
@@ -106,7 +109,27 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         column.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
+    /** At rest the magnifier and "App Library" sit centred as one group (a span inside the hint); while searching the magnifier moves to the left edge. */
+    private fun styleField(editing: Boolean) {
+        val W = host.profile.screenW.toFloat()
+        val sz = (W * 0.048f).toInt()
+        val icon = GlyphDrawable(Glyphs.G.SEARCH, 0xE6FFFFFF.toInt(), sz).apply { setBounds(0, 0, sz, sz) }
+        if (editing) {
+            input.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            input.hint = context.getString(R.string.app_library)
+            input.setCompoundDrawables(icon, null, null, null)
+            input.compoundDrawablePadding = (W * 0.0147f).toInt()
+        } else {
+            input.gravity = Gravity.CENTER
+            input.setCompoundDrawables(null, null, null, null)
+            val sp = android.text.SpannableString("\uFFFC " + context.getString(R.string.app_library))
+            sp.setSpan(android.text.style.ImageSpan(icon, android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            input.hint = sp
+        }
+    }
+
     private fun showList(on: Boolean) {
+        styleField(on)
         list.visibility = if (on) View.VISIBLE else View.GONE
         pods.visibility = if (on) View.GONE else View.VISIBLE
         cancel.visibility = if (on) View.VISIBLE else View.GONE
@@ -148,7 +171,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
             val out = ArrayList<Pod>()
             out.add(Pod(AppCategory.SUGGESTIONS.title, AppRepository.suggestedApps(4)))
             out.add(Pod(AppCategory.RECENT.title, visible.sortedByDescending { it.installTime }.take(8)))
-            for (cat in listOf(AppCategory.SOCIAL, AppCategory.UTILITIES, AppCategory.TOOLS, AppCategory.ENTERTAINMENT, AppCategory.GAMES)) {
+            for (cat in listOf(AppCategory.UTILITIES, AppCategory.ENTERTAINMENT, AppCategory.SOCIAL, AppCategory.TOOLS, AppCategory.GAMES)) {
                 val apps = visible.filter { it.category == cat }
                 if (apps.isNotEmpty()) out.add(Pod(cat.title, apps))
             }
@@ -158,40 +181,44 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         override fun getItemCount() = data.size
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val v = PodView(parent.context)
-            val w = (parent.width - parent.paddingLeft - parent.paddingRight) / 2
-            v.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (w * 1.16f).toInt().coerceAtLeast(dpi(100f)))
+            // row pitch 344px of 750: a 290px tile plus its label
+            v.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (host.profile.screenW * 0.4587f).toInt())
             return object : RecyclerView.ViewHolder(v) {}
         }
-        override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) { (h.itemView as PodView).pod = data[pos] }
+        override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) { (h.itemView as PodView).apply { rightColumn = pos % 2 == 1; pod = data[pos] } }
     }
 
-    /** One category pod: glass square, 2x2 quadrants, label underneath. */
+    /** One category pod: glass square, 2x2 quadrants, label underneath (all proportions measured on the 750px reference). */
     private inner class PodView(ctx: Context) : View(ctx), com.liquidos.launcher.ui.GlassSampler {
         var pod: Pod? = null
             set(v) { field = v; invalidate() }
+        /** The left tile hugs the left padding and the right tile the right one, leaving a 54px gutter between them. */
+        var rightColumn = false
         private val glass = com.liquidos.launcher.ui.GlassPainter(this)
         private val path = android.graphics.Path()
         private val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFFFFF.toInt(); textAlign = Paint.Align.CENTER; typeface = Fonts.medium }
+        private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xEBFFFFFF.toInt(); textAlign = Paint.Align.CENTER; typeface = Fonts.medium }
         private val m = Matrix()
-        private fun box(): Float = minOf(width * 0.9f, height * 0.82f)
+        private fun box(): Float = minOf(width.toFloat(), host.profile.screenW * 0.388f)
+        private fun boxLeft(): Float = if (rightColumn) width - box() else 0f
 
         override fun onDraw(c: Canvas) {
             val p = pod ?: return
-            val s = box(); val l = (width - s) / 2; val t = dp(2f)
-            path.reset(); path.addRoundRect(l, t, l + s, t + s, s * 0.2f, s * 0.2f, android.graphics.Path.Direction.CW)
+            val s = box(); val l = boxLeft(); val t = 0f
+            val r = s * 0.185f
+            path.reset(); path.addRoundRect(l, t, l + s, t + s, r, r, android.graphics.Path.Direction.CW)
             glass.draw(c, path, s)
-            val pad = s * 0.1f; val gap = s * 0.08f
-            val q = (s - pad * 2 - gap) / 2
+            val pad = s * 0.0687f; val q = s * 0.392f; val gap = s * 0.086f
             val big = if (p.apps.size > 4) 3 else p.apps.size.coerceAtMost(4)
             for (i in 0 until big) drawIcon(c, p.apps[i], l + pad + (i % 2) * (q + gap), t + pad + (i / 2) * (q + gap), q)
             if (p.apps.size > 4) {
+                // fourth slot: a 2x2 cluster of 44px minis (0.386 of a slot) with an 11px gap, centred in the slot
                 val qx = l + pad + q + gap; val qy = t + pad + q + gap
-                val mq = (q - gap * 0.5f) / 2
-                for (i in 0 until minOf(4, p.apps.size - 3)) drawIcon(c, p.apps[3 + i], qx + (i % 2) * (mq + gap * 0.5f), qy + (i / 2) * (mq + gap * 0.5f), mq)
+                val mq = q * 0.386f; val mg = q * 0.096f; val off = (q - (mq * 2 + mg)) / 2f
+                for (i in 0 until minOf(4, p.apps.size - 3)) drawIcon(c, p.apps[3 + i], qx + off + (i % 2) * (mq + mg), qy + off + (i / 2) * (mq + mg), mq)
             }
-            tp.textSize = maxOf(dp(9f), s * 0.085f)
-            c.drawText(p.title, width / 2f, t + s + tp.textSize * 1.3f, tp)
+            tp.textSize = host.profile.screenW * 0.0313f
+            c.drawText(p.title, l + s / 2f, t + s + host.profile.screenW * 0.044f, tp)
         }
 
         private fun drawIcon(c: Canvas, a: AppInfo, x: Float, y: Float, size: Float) {
@@ -202,7 +229,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (e.actionMasked == MotionEvent.ACTION_UP) {
                 val p = pod ?: return true
-                val s = box(); val l = (width - s) / 2; val t = dp(2f)
+                val s = box(); val l = boxLeft(); val t = 0f
                 val col = if (e.x < l + s / 2) 0 else 1; val row = if (e.y < t + s / 2) 0 else 1
                 val idx = row * 2 + col
                 Haptics.tick(this)

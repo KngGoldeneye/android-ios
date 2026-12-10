@@ -27,47 +27,56 @@ class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
 
     private fun w(f: Float) = (screenW * f).roundToInt()
 
-    // Reference ratios (pt / 393)
-    /** 36pt, or taller when the camera hole needs it, so the clock/indicators flank the island on any phone. */
-    val statusBarH = maxOf(w(0.0917f), if (com.liquidos.launcher.ui.Island.cutout != null) com.liquidos.launcher.ui.Island.rect(screenW.toFloat()).bottom.toInt() + w(0.016f) else 0)
-    val sidePadding = w(0.068f)               // 27pt grid inset
-    val dockSideMargin = w(0.033f)            // 13pt
-    val dockBottomMargin = w(0.034f)          // dock floats above the home indicator
-    val dockCorner = w(0.098f).toFloat()      // 38pt, iOS 26/27 rounder dock
+    // Reference ratios: measured on a 750x1334 iPhone capture (a 4.7" home-button iPhone), i.e. px / 750.
+    // 480x854 is exactly that screen scaled by 0.64, so every value below lands on the same pixel as the reference.
+    /** 40px (20pt) classic status bar; with a camera hole (or the virtual island) it grows so the clock/indicators flank the pill. */
+    val statusBarH = if (com.liquidos.launcher.ui.Island.active)
+        maxOf(w(0.0917f), com.liquidos.launcher.ui.Island.rect(screenW.toFloat()).bottom.toInt() + w(0.016f))
+    else w(0.0533f)
+    val sidePadding = w(0.04f)                // 30px grid inset
+    /** The dock is a full-width frosted band on a home-button iPhone: no side margin, no corner, flush with the bottom edge. */
+    val dockSideMargin = 0
+    val dockBottomMargin = 0
+    val dockCorner = 0f
     val homeIndicatorW = w(0.341f)            // 134pt
     val homeIndicatorH = maxOf(3, w(0.0127f)) // 5pt
     val homeIndicatorBottom = w(0.0204f)      // 8pt
     val homeIndicatorZone = w(0.075f)
-    /** Gap between the dock's bottom edge and the screen edge (shared by the grid maths and the dock itself). */
-    val dockBottom = (homeIndicatorZone * 0.55f).roundToInt()
-    val pageDotSize = maxOf(4, w(0.0178f))    // 7pt
-    val pageDotsH = w(0.052f)
+    /** Gap between the dock band's bottom edge and the screen edge. */
+    val dockBottom = 0
+    val pageDotSize = maxOf(4, w(0.02f))      // 15px
+    val pageDotsH = w(0.0653f)
+    /** Page dots are centred 28px above the dock band. */
+    val pageDotsAboveDock = w(0.0373f)
     val widgetCorner = w(0.056f).toFloat()    // 22pt
-    val labelSize = maxOf(11f, screenW * 0.029f).coerceAtMost(8f * density * 1.15f) // ≈ 8sp
+    /** 23px label, baseline 32px under the icon (measured on the reference home screen). */
+    val labelSize = screenW * 0.0307f
+    val labelBaseline = w(0.0427f)
     val labelGap = w(0.012f)
 
-    val iconSize: Int = if (cols >= 4) w(0.155f) else w(0.19f)   // 61pt of 393 for 4 columns
-    val dockIconSize: Int = w(0.155f)
-    val dockH: Int = (dockIconSize + w(0.09f))
+    val iconSize: Int = if (cols >= 4) w(0.16f) else w(0.2f)   // 120px of 750 for 4 columns
+    val dockIconSize: Int = w(0.16f)
+    val dockH: Int = w(0.2453f)               // 184px band, icons centred in it
     val cellW: Int = (screenW - sidePadding * 2) / cols
-    val gridTop: Int = statusBarH + w(0.03f)
-    val gridBottom: Int = screenH - dockBottom - dockH - pageDotsH - w(0.02f)
-    /** Taller phones get more rows instead of a big empty gap above the dock. */
+    val gridTop: Int = maxOf(w(0.0893f), statusBarH + w(0.03f))   // first icon row starts 67px from the top
+    val cellH: Int = w(0.2293f)               // 172px row pitch
+    val gridBottom: Int = screenH - dockBottom - dockH - pageDotsH - w(0.01f)
+    /** 6 rows on a 16:9 screen (like the reference); taller phones get more, shorter ones fewer. */
     val rows: Int = autoRows(screenW, screenH, cols, statusBarH).coerceAtLeast(rowsHint.coerceAtMost(4))
-    val cellH: Int = min((gridBottom - gridTop) / rows, (iconSize * 2.2f).roundToInt())
     val iconCorner = iconSize * 0.225f
+    /** Room above each icon for the notification badge, which overhangs the icon's top edge by 17px of 750. */
+    val iconHeadroom: Int = (iconSize * 0.14f).roundToInt()
 
     val folderPanelCorner = w(0.1f).toFloat()
     val glassCorner = w(0.06f).toFloat()
 
     companion object {
-        /** Number of icon rows that fit the screen (4 on a 480x854, 5-6 on tall 20:9 phones). */
+        /** Number of icon rows that fit between the first row and the page dots (6 on 480x854 and 750x1334). */
         fun autoRows(screenW: Int, screenH: Int, cols: Int, statusBarH: Int): Int {
             fun w(f: Float) = (screenW * f).roundToInt()
-            val icon = if (cols >= 4) w(0.155f) else w(0.19f)
-            val dockH = w(0.155f) + w(0.09f)
-            val avail = screenH - (statusBarH + w(0.03f)) - (w(0.075f) * 0.55f).roundToInt() - dockH - w(0.052f) - w(0.02f)
-            return (avail / (icon * 2.05f)).roundToInt().coerceIn(4, 6)
+            val top = maxOf(w(0.0893f), statusBarH + w(0.03f))
+            val bottom = screenH - w(0.2453f) - w(0.0653f) - w(0.01f)
+            return ((bottom - top) / w(0.2293f).toFloat() + 0.05f).toInt().coerceIn(4, 7)
         }
     }
 }
