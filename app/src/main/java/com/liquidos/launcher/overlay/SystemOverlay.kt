@@ -167,13 +167,18 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!dismissing) {
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y; vt?.recycle(); vt = VelocityTracker.obtain() }
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = e.x; downY = e.y; vt?.recycle(); vt = VelocityTracker.obtain()
+                longPressed = false; postDelayed(longPressRun, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && (abs(e.x - downX) > slop || abs(e.y - downY) > slop)) removeCallbacks(longPressRun)
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) removeCallbacks(longPressRun)
             vt?.addMovement(e)
             if (e.actionMasked == MotionEvent.ACTION_MOVE && dismissDirection != Dismiss.NONE) {
                 val d = delta(e)
                 if (d > slop && canStartDismiss(downX, downY)) { dismissing = true; startProgress = progress }
             }
-            if (e.actionMasked == MotionEvent.ACTION_UP && !dismissing) onBackgroundTap(e.x, e.y)
+            if (e.actionMasked == MotionEvent.ACTION_UP && !dismissing && !longPressed) onBackgroundTap(e.x, e.y)
             if (!dismissing) return true
         }
         vt?.addMovement(e)
@@ -197,4 +202,8 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
 
     /** Tap on empty overlay area. */
     open fun onBackgroundTap(x: Float, y: Float) {}
+    /** Press-and-hold on empty background (not on a child that handles touches). */
+    open fun onBackgroundLongPress(x: Float, y: Float) {}
+    private var longPressed = false
+    private val longPressRun = Runnable { longPressed = true; onBackgroundLongPress(downX, downY) }
 }

@@ -59,6 +59,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
     }
     private val clock = GlassClockView(context)
+    private val editor = com.liquidos.launcher.ui.LockEditorView(context).apply { visibility = View.GONE }
     private val focusPill = com.liquidos.launcher.ui.FocusPillView(context)
     private val widgets = LockWidgetRow(context)
     private val list = RecyclerView(context)
@@ -86,6 +87,9 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         listOf(status, padlock, clock, depthView, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
         content.addView(focusPill, LayoutParams(0, 0))
+        addView(editor, LayoutParams(0, 0))
+        editor.onChange = { clock.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
+        editor.onDone = { closeEditor() }
         addView(faceId, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         torch.circle = true; camera.circle = true
         list.layoutManager = LinearLayoutManager(context)
@@ -158,7 +162,28 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         faceId.requestLayout()
     }
 
-    override fun onBackPressed(): Boolean { if (!locked) close(); return true }
+    override fun onBackPressed(): Boolean { if (editor.visibility == View.VISIBLE) { closeEditor(); return true }; if (!locked) close(); return true }
+
+    /** Long-press the Lock Screen to edit the clock's font, height and colour (only when unlocked, like iOS asks for Face ID first). */
+    override fun onBackgroundLongPress(x: Float, y: Float) {
+        if (locked) { host.requestUnlock { ok -> if (ok) { locked = false; openEditor() } }; return }
+        openEditor()
+    }
+
+    private fun openEditor() {
+        if (editor.visibility == View.VISIBLE) return
+        Haptics.confirm(this)
+        val h = editor.desiredHeight(); val m = (10 * resources.displayMetrics.density).toInt()
+        (editor.layoutParams as LayoutParams).apply { width = this@LockScreenOverlay.width - 2 * m; height = h; leftMargin = m; topMargin = this@LockScreenOverlay.height - h - m; gravity = Gravity.TOP or Gravity.START }
+        editor.visibility = View.VISIBLE; editor.alpha = 0f; editor.translationY = h * 0.3f
+        editor.requestLayout()
+        editor.animate().alpha(1f).translationY(0f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 280).start()
+        list.visibility = View.INVISIBLE
+    }
+
+    private fun closeEditor() {
+        editor.animate().alpha(0f).translationY(editor.height * 0.3f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 200).withEndAction { editor.visibility = View.GONE; list.visibility = View.VISIBLE }.start()
+    }
 
     /** Called when the screen turns off. */
     fun lock() {
@@ -197,6 +222,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     override fun onClosed() {
+        editor.visibility = View.GONE; list.visibility = View.VISIBLE
         com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(notifListener)
         SystemStateMonitor.remove(stateListener)
