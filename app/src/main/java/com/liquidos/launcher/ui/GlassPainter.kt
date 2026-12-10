@@ -51,8 +51,8 @@ class GlassPainter(private val view: View) {
         c.drawPath(path, fill)
         if (rimH != height) {
             rimH = height
-            rim.shader = LinearGradient(0f, 0f, 0f, height, 0x4DFFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP)
-            rim.strokeWidth = maxOf(1f, view.dp(0.75f))
+            rim.shader = LinearGradient(0f, 0f, 0f, height, 0xA6FFFFFF.toInt(), 0x4DFFFFFF, Shader.TileMode.CLAMP)
+            rim.strokeWidth = maxOf(1f, view.dp(1f))
         }
         c.drawPath(path, rim)
     }

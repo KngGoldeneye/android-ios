@@ -70,6 +70,7 @@ open class LiquidGlassView @JvmOverloads constructor(
     private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val contrastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var sharpShader: BitmapShader? = null
     private var blurShader: BitmapShader? = null
@@ -93,8 +94,13 @@ open class LiquidGlassView @JvmOverloads constructor(
             circle = a.getBoolean(R.styleable.LiquidGlassView_lgCircle, false)
             a.recycle()
         }
-        rimPaint.strokeWidth = maxOf(1f, dp(0.75f))
-        edgePaint.strokeWidth = dp(2.5f)
+        rimPaint.strokeWidth = maxOf(1f, dp(1f))
+        edgePaint.strokeWidth = dp(4f)
+        outerPaint.strokeWidth = maxOf(1f, dp(0.8f)); outerPaint.color = 0x2E000000
+        // real Liquid Glass keeps the wallpaper's colours vivid behind the material
+        val sat = android.graphics.ColorMatrix().apply { setSaturation(1.35f) }
+        val satFilter = android.graphics.ColorMatrixColorFilter(sat)
+        sharpPaint.colorFilter = satFilter; blurPaint.colorFilter = satFilter
         contrastPaint.strokeWidth = maxOf(1f, dp(1f))
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -165,10 +171,13 @@ open class LiquidGlassView @JvmOverloads constructor(
             }
         }
         // two-tone specular rim: bright top-left, faint through the middle, a second catch-light bottom-right
-        rimPaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0x73FFFFFF, 0x1AFFFFFF, 0x08FFFFFF, 0x59FFFFFF),
-            floatArrayOf(0f, 0.28f, 0.62f, 1f), Shader.TileMode.CLAMP)
-        edgePaint.shader = LinearGradient(0f, 0f, 0f, h, 0x1FFFFFFF, 0x05FFFFFF, Shader.TileMode.CLAMP)
-        lensPaint.shader = RadialGradient(w * 0.18f, -h * 0.1f, maxOf(w, h) * 0.85f, 0x52FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        // rim stays visible all the way round (as on the device), brightest top-left and bottom-right
+        rimPaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0xB3FFFFFF.toInt(), 0x59FFFFFF, 0x4DFFFFFF, 0x99FFFFFF.toInt()),
+            floatArrayOf(0f, 0.3f, 0.65f, 1f), Shader.TileMode.CLAMP)
+        // soft bright band just inside the edge: the lens-like thickness of the glass
+        edgePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0x47FFFFFF, 0x1FFFFFFF, 0x14FFFFFF, 0x33FFFFFF),
+            floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
+        lensPaint.shader = RadialGradient(w * 0.2f, -h * 0.05f, maxOf(w, h) * 0.8f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         shadePaint.shader = LinearGradient(0f, h * 0.55f, 0f, h, 0x00000000, 0x14000000, Shader.TileMode.CLAMP)
         invalidateOutline()
     }
@@ -196,7 +205,7 @@ open class LiquidGlassView @JvmOverloads constructor(
             m.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
             m.postTranslate(ox, oy); if (sx != 1f) m.postScale(1f / sx, 1f / sx)
             sh.setLocalMatrix(m)
-            blurPaint.alpha = (255 * (0.62f + 0.38f * level)).toInt().coerceIn(0, 255)
+            blurPaint.alpha = (255 * (0.50f + 0.40f * level)).toInt().coerceIn(0, 255)
             canvas.drawPath(path, blurPaint)
         }
         if (sharpShader == null && blurShader == null) {
@@ -218,10 +227,13 @@ open class LiquidGlassView @JvmOverloads constructor(
         canvas.drawPath(path, lensPaint)
         canvas.drawPath(path, shadePaint)
         canvas.drawPath(edgePath, edgePaint)
-        // 5. specular rim
+        // 5. thin dark outer hairline, then the specular rim
+        if (drawRim && !circleless()) canvas.drawPath(path, outerPaint)
         if (drawRim) canvas.drawPath(rimPath, rimPaint)
         if (A11y.increaseContrast) drawContrastEdge(canvas)
     }
+
+    private fun circleless() = false
 
     /** Reduce Transparency: an opaque system material instead of the wallpaper showing through. */
     private fun drawSolid(canvas: Canvas) {
