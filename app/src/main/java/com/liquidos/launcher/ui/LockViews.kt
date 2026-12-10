@@ -117,8 +117,12 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
-        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.2f, dp(1.1f)); rim.strokeJoin = Paint.Join.ROUND
-        rim.shader = android.graphics.LinearGradient(0f, top - base, 0f, 0f, 0xE6FFFFFF.toInt(), 0x40FFFFFF, Shader.TileMode.CLAMP)
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
+        rim.shader = android.graphics.LinearGradient(0f, top - base, 0f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt(), 0xE0FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        // soft outer glow, then the crisp bright rim on top
+        rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
+        c.drawPath(g.path, rim)
+        rim.clearShadowLayer()
         c.drawPath(g.path, rim)
         c.restore()
     }

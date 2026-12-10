@@ -341,9 +341,9 @@
   #lock .date { top: 50px; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 500; line-height: 28px; text-shadow: 0 1px 3px rgba(0,0,0,.2); }
   /* very tall Liquid Glass clock: ~64% of the width wide, ~68% of the width tall (font-size and scaleY are fitted in JS) */
   #lock .time { top: 84px; left: 0; right: 0; text-align: center; font-weight: 600; letter-spacing: -.02em; line-height: 1; white-space: nowrap;
-                transform: scaleY(2.9); transform-origin: 50% 0; color: transparent;
-                background: linear-gradient(180deg, rgba(255,252,245,.97) 0%, rgba(255,250,240,.78) 45%, rgba(255,248,236,.6) 100%); -webkit-background-clip: text; background-clip: text;
-                filter: drop-shadow(0 6px 14px rgba(0,0,0,.1)); }
+                transform: scaleY(2.9); transform-origin: 50% 0; color: transparent; -webkit-text-stroke: .8px rgba(255,255,255,.95);
+                background: linear-gradient(180deg, rgba(255,253,248,.92) 0%, rgba(255,251,244,.8) 14%, rgba(255,248,236,.46) 34%, rgba(255,250,240,.72) 48%, rgba(255,246,232,.34) 70%, rgba(255,244,228,.42) 100%); -webkit-background-clip: text; background-clip: text;
+                filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 5px rgba(255,248,232,.28)) drop-shadow(0 6px 14px rgba(0,0,0,.1)); }
   /* the stock Lock Screen has no widget strip or hint text */
   #lock .lw, #lock .hint { display: none; }
   #lock .lbtn { bottom: 56px; width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
