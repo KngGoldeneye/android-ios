@@ -344,6 +344,8 @@
                 transform: scaleY(2.9); transform-origin: 50% 0; color: transparent; -webkit-text-stroke: .8px rgba(255,255,255,.95);
                 background: linear-gradient(180deg, rgba(255,253,248,.92) 0%, rgba(255,251,244,.8) 14%, rgba(255,248,236,.46) 34%, rgba(255,250,240,.72) 48%, rgba(255,246,232,.34) 70%, rgba(255,244,228,.42) 100%); -webkit-background-clip: text; background-clip: text;
                 filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 5px rgba(255,248,232,.28)) drop-shadow(0 6px 14px rgba(0,0,0,.1)); }
+  #lock .time.tall { background: none; color: inherit; line-height: 0; font-size: 0; -webkit-text-stroke: 0; filter: drop-shadow(0 0 5px rgba(255,248,232,.3)) drop-shadow(0 6px 14px rgba(0,0,0,.12)); }
+  #lock .time.tall svg { margin: 0 auto; }
   /* the stock Lock Screen has no widget strip or hint text */
   #lock .lw, #lock .hint { display: none; }
   #lock .lbtn { bottom: 56px; width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
@@ -655,16 +657,39 @@ function buildHome(){
 
 function clockCfg(){ try { return S; } catch(e) { return { clockWeight:2, clockTall:true }; } }
 const CLOCK_W = () => clockCfg().clockTall ? [600,700,800,900,900] : [200,300,400,500,700];
-function fitClock(){ const t=document.getElementById('ltime'); t.style.fontSize='100px'; t.style.fontWeight=CLOCK_W()[clockCfg().clockWeight];
+// Tall clock numerals: uniform-stroke geometric digits (normalised paths, shared with the Android GlassClockView)
+const TALL_DIGITS = {"0": "M0,.107 A.5,.107 0 0 1 1,.107 L1,.893 A.5,.107 0 0 1 0,.893 Z", "1": "M0,.13 L1,0 L1,1", "2": "M0,.107 A.5,.107 0 0 1 1,.107 C1,.42 0,.58 0,1 L1,1", "3": "M0,.107 A.5,.107 0 0 1 1,.107 L1,.36 C1,.46 .75,.5 .35,.5 C.75,.5 1,.54 1,.64 L1,.893 A.5,.107 0 0 1 0,.893", "4": "M.75,1 L.75,0 L0,.68 L1,.68", "5": "M1,0 L.05,0 L.02,.46 C.25,.41 1,.36 1,.66 L1,.893 A.5,.107 0 0 1 0,.893", "6": "M1,.107 A.5,.107 0 0 0 0,.107 L0,.893 A.5,.107 0 0 0 1,.893 L1,.42 A.5,.107 0 0 0 0,.42", "7": "M0,0 L1,0 L.35,1", "8": "M0,.107 A.5,.107 0 0 1 1,.107 L1,.393 A.5,.107 0 0 1 0,.393 Z M0,.607 A.5,.107 0 0 1 1,.607 L1,.893 A.5,.107 0 0 1 0,.893 Z", "9": "M0,.893 A.5,.107 0 0 0 1,.893 L1,.107 A.5,.107 0 0 0 0,.107 L0,.58 A.5,.107 0 0 0 1,.58"};
+function tallPath(d, x, y, sx, sy){ const t = d.match(/[MLCAZ]|-?[\d.]+/g); let o = [], i = 0, cmd = '';
+  const n = () => parseFloat(t[i++]);
+  while (i < t.length) { if (/[MLCAZ]/.test(t[i])) cmd = t[i++]; if (cmd === 'Z') { o.push('Z'); continue; }
+    if (cmd === 'A') { const rx = n(), ry = n(), rot = n(), la = n(), sw = n(), px = n(), py = n(); o.push(`A${rx*sx},${ry*sy} ${rot} ${la} ${sw} ${x+px*sx},${y+py*sy}`); }
+    else { const k = cmd === 'C' ? 3 : 1, pts = []; for (let j = 0; j < k; j++) pts.push(`${x+n()*sx},${y+n()*sy}`); o.push(cmd + pts.join(' ')); } }
+  return o.join(' '); }
+function tallClockSVG(text){ const W = 480, sw = .062*W, ch = .70*W, cw = .21*W, c1 = .12*W, cc = .07*W, gap = .028*W;
+  const cells = [...text].map(c => ({ c, w: c === ':' ? cc : c === '1' ? c1 : cw }));
+  let total = cells.reduce((a, c) => a + c.w, 0) + gap*(cells.length-1); const k = Math.min(1, .78*W/total); total *= k;
+  let x = (W-total)/2, paths = '', dots = '', rimP = '', rimD = '';
+  cells.forEach(cell => { const w = cell.w*k;
+    if (cell.c === ':') { [.33, .72].forEach(f => { const cx = x+w/2, cy = f*ch, r = sw*.58; dots += `<circle cx="${cx}" cy="${cy}" r="${r}"/>`; rimD += `<circle cx="${cx}" cy="${cy}" r="${r+1.6}" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="${r-1.6}" fill="#000"/>`; }); }
+    else if (TALL_DIGITS[cell.c]) { const d = tallPath(TALL_DIGITS[cell.c], x+sw/2, sw/2, w-sw, ch-sw); paths += `<path d="${d}"/>`; }
+    x += w + gap*k; });
+  return `<svg width="${W}" height="${ch}" viewBox="0 0 ${W} ${ch}" style="overflow:visible;display:block"><defs>
+   <linearGradient id="clg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${ch}"><stop offset="0" stop-color="#fffdf8" stop-opacity=".98"/><stop offset=".18" stop-color="#fff9ec" stop-opacity=".9"/><stop offset=".4" stop-color="#fff6e6" stop-opacity=".7"/><stop offset=".55" stop-color="#fffaf0" stop-opacity=".86"/><stop offset="1" stop-color="#fff4e2" stop-opacity=".66"/></linearGradient>
+   <linearGradient id="clr" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${ch}"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+   <mask id="clm" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><g fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6"><g stroke="#fff" stroke-width="${sw+3.2}">${paths}</g><g stroke="#000" stroke-width="${sw-3.2}">${paths}</g></g>${rimD}</mask></defs>
+   <g fill="none" stroke="url(#clg)" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="url(#clg)">${dots}</g>
+   <rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#clr)" mask="url(#clm)"/></svg>`; }
+function fitClock(){ const t=document.getElementById('ltime'), tall=clockCfg().clockTall, txt=hm(new Date());
+  if (tall) { t.classList.add('tall'); t.style.fontSize=''; t.style.transform='none'; t.innerHTML=tallClockSVG(txt); return; }
+  t.classList.remove('tall'); t.textContent=txt; t.style.fontSize='100px'; t.style.fontWeight=CLOCK_W()[clockCfg().clockWeight];
   const probe=document.createElement('span'); probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:'+CLOCK_W()[clockCfg().clockWeight]+' 100px Inter UI,sans-serif;letter-spacing:-.02em'; probe.textContent=t.textContent; document.body.appendChild(probe);
   const pw=probe.getBoundingClientRect().width/ (document.getElementById('phone').getBoundingClientRect().width/480 || 1) || 1; probe.remove();
-  const tall=clockCfg().clockTall, fs=100*480*(tall?0.545:0.88)/pw; t.style.fontSize=fs+'px';
-  t.style.transform='scaleY('+(tall ? (0.68*480)/(0.727*fs) : 1.12)+')'; }
+  const fs=100*480*0.88/pw; t.style.fontSize=fs+'px'; t.style.transform='scaleY(1.12)'; }
 // lock screen stack positions follow the clock height and the camera cut-out, so any aspect ratio works
-function layoutLock(){ const t=document.getElementById('ltime'), fs=parseFloat(t.style.fontSize)||200, k=parseFloat((t.style.transform.match(/scaleY\(([\d.]+)\)/)||[0,1])[1]),
-    dTop=DEV.it+DEV.ih+6, capTop=dTop+42, tTop=capTop-0.138*fs*k, lwTop=Math.round(capTop+0.727*fs*k+20);
+function layoutLock(){ const t=document.getElementById('ltime'), tall=t.classList.contains('tall'), fs=parseFloat(t.style.fontSize)||200, k=tall?1:parseFloat((t.style.transform.match(/scaleY\(([\d.]+)\)/)||[0,1])[1]),
+    dTop=DEV.it+DEV.ih+6, capTop=dTop+42, tTop=tall?capTop:capTop-0.138*fs*k, lwTop=Math.round(tall?capTop+.70*480+20:capTop+0.727*fs*k+20);
   document.getElementById('ldate').style.top=dTop+'px'; t.style.top=tTop+'px'; document.querySelector('#lock .lw').style.top=lwTop+'px'; document.getElementById('lnotifs').style.top=lwTop+'px'; }
-function tick(){ const d=new Date(); clock.textContent=hm(d); ltime.textContent=hm(d);
+function tick(){ const d=new Date(); clock.textContent=hm(d);
   ldate.textContent=`${days[d.getDay()].slice(0,3)} ${months[d.getMonth()].slice(0,3)} ${d.getDate()}`;
   fitClock(); layoutLock();
   ldow.textContent=days[d.getDay()].slice(0,3).toUpperCase(); lday.textContent=d.getDate(); }

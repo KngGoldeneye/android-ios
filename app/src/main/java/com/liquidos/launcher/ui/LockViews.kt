@@ -21,6 +21,55 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
+ * Tall uniform-stroke lock-screen numerals: each digit is a centre-line in a normalised 0..1 box (SVG path data,
+ * shared with the browser preview). The box is scaled to the cell, then stroked with one constant width, so
+ * every stem and bowl has the same weight like the real iOS clock.
+ */
+object TallDigits {
+    private val paths = mapOf(
+        '0' to "M0,.107 A.5,.107 0 0 1 1,.107 L1,.893 A.5,.107 0 0 1 0,.893 Z",
+        '1' to "M0,.13 L1,0 L1,1",
+        '2' to "M0,.107 A.5,.107 0 0 1 1,.107 C1,.42 0,.58 0,1 L1,1",
+        '3' to "M0,.107 A.5,.107 0 0 1 1,.107 L1,.36 C1,.46 .75,.5 .35,.5 C.75,.5 1,.54 1,.64 L1,.893 A.5,.107 0 0 1 0,.893",
+        '4' to "M.75,1 L.75,0 L0,.68 L1,.68",
+        '5' to "M1,0 L.05,0 L.02,.46 C.25,.41 1,.36 1,.66 L1,.893 A.5,.107 0 0 1 0,.893",
+        '6' to "M1,.107 A.5,.107 0 0 0 0,.107 L0,.893 A.5,.107 0 0 0 1,.893 L1,.42 A.5,.107 0 0 0 0,.42",
+        '7' to "M0,0 L1,0 L.35,1",
+        '8' to "M0,.107 A.5,.107 0 0 1 1,.107 L1,.393 A.5,.107 0 0 1 0,.393 Z M0,.607 A.5,.107 0 0 1 1,.607 L1,.893 A.5,.107 0 0 1 0,.893 Z",
+        '9' to "M0,.893 A.5,.107 0 0 0 1,.893 L1,.107 A.5,.107 0 0 0 0,.107 L0,.58 A.5,.107 0 0 0 1,.58"
+    )
+    private val ry = 0.107f
+
+    class Result(val outline: Path, val capH: Float)
+
+    fun build(text: String, w: Float): Result {
+        val sw = w * 0.062f; val ch = w * 0.70f
+        val cw = w * 0.21f; val c1 = w * 0.12f; val cc = w * 0.07f; val gap = w * 0.028f
+        val cells = text.map { it to (if (it == ':') cc else if (it == '1') c1 else cw) }
+        var total = cells.sumOf { it.second.toDouble() }.toFloat() + gap * (cells.size - 1)
+        val k = minOf(1f, 0.78f * w / total); total *= k
+        var x = -total / 2f
+        val centre = Path(); val dots = Path()
+        val m = android.graphics.Matrix()
+        for ((c, cellW) in cells) {
+            val cwK = cellW * k
+            if (c == ':') {
+                for (f in floatArrayOf(0.33f, 0.72f)) dots.addCircle(x + cwK / 2f, f * ch, sw * 0.58f, Path.Direction.CW)
+            } else paths[c]?.let { d ->
+                val p = androidx.core.graphics.PathParser.createPathFromPathData(d)
+                m.reset(); m.setScale(cwK - sw, ch - sw); m.postTranslate(x + sw / 2f, sw / 2f)
+                p.transform(m); centre.addPath(p)
+            }
+            x += cwK + gap * k
+        }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER; strokeMiter = 1.6f }
+        val out = Path(); stroke.getFillPath(centre, out); out.addPath(dots)
+        out.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
+        return Result(out, ch)
+    }
+}
+
+/**
  * iOS 27 lock-screen date + clock: a small date line above huge, very tall Liquid Glass numerals (about 64% of the
  * width wide and 68% of the width tall, like the real Lock Screen). The glyph outlines are squeezed horizontally,
  * then widened again by a horizontal union so the stems keep the weight of a tall condensed face.
@@ -66,6 +115,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         val tall = Prefs.clockTall
         val key = "$text|${w.toInt()}|$tall|${Prefs.clockWeight}"
         geo?.let { if (it.key == key) return it }
+        if (tall) return TallDigits.build(text, w).let { Geo(key, it.outline, it.capH) }.also { geo = it }
         measure.typeface = clockFont(); measure.textSize = 100f; measure.letterSpacing = 0f
         val raw = Path(); measure.getTextPath(text, 0, text.length, 0f, 0f, raw)
         val ink = RectF(); raw.computeBounds(ink, true)
