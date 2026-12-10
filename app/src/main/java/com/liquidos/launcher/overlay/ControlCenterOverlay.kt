@@ -77,6 +77,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private class Ctl(val id: String, val title: String, val glyph: Glyphs.G, val sx: Int, val sy: Int, val view: View)
 
     private val backdrop = WallpaperView(context).apply { blurred = true; dim = 0.28f }
+    private val tint = View(context)
     private val pager = HomePagerView(context)
     private val content = Page(context)
     private val page2 = FrameLayout(context).apply { clipChildren = false }
@@ -156,12 +157,14 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         pager.addView(content); pager.addView(page2)
+        addView(tint, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(dots, LayoutParams(0, 0))
         addView(editLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scrim.setOnClickListener { hidePanel() }
+        editLayer.setOnTouchListener { _, e -> dragTouch(e) }
         pager.listener = object : HomePagerView.Listener {
             override fun onPageScrolled(position: Float) { dots.pos = position }
             override fun onPageSelected(page: Int) {}
@@ -370,6 +373,85 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         }
     }
 
+    /** Wallpaper-matched wash: the wallpaper's accent fades from the top of the Control Center into the blur. */
+    private fun applyTint() {
+        val a = com.liquidos.launcher.core.GlassEngine.accent
+        val top = (a and 0x00FFFFFF) or (0x66 shl 24)
+        val mid = (a and 0x00FFFFFF) or (0x26 shl 24)
+        tint.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, mid, 0))
+    }
+
+    // ---- drag to reorder (edit mode)
+    private var dragCtl: Ctl? = null
+    private var dragStarted = false
+    private var downX = 0f; private var downY = 0f
+    private var offX = 0f; private var offY = 0f
+
+    private fun ctlAt(x: Float, y: Float, skip: Ctl? = null): Ctl? = ctls.firstOrNull { c ->
+        c !== skip && c.view.visibility == View.VISIBLE &&
+            x >= c.view.left && x <= c.view.right && y >= c.view.top && y <= c.view.bottom
+    }
+
+    private fun dragTouch(e: MotionEvent): Boolean {
+        if (!editing) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val c = ctlAt(e.x, e.y) ?: return false
+                dragCtl = c; dragStarted = false; downX = e.x; downY = e.y
+                val lp = c.view.layoutParams as LayoutParams
+                offX = e.x - lp.leftMargin; offY = e.y - lp.topMargin
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val c = dragCtl ?: return false
+                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if (!dragStarted) {
+                    if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) < slop) return true
+                    dragStarted = true
+                    Haptics.tick(this)
+                    c.view.animate().scaleX(1.06f).scaleY(1.06f).setDuration(120).start()
+                    c.view.translationZ = 20f; c.view.bringToFront()
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                val lp = c.view.layoutParams as LayoutParams
+                c.view.translationX = e.x - offX - lp.leftMargin
+                c.view.translationY = e.y - offY - lp.topMargin
+                val target = ctlAt(e.x, e.y, c)
+                if (target != null) {
+                    val ti = enabled.indexOf(target.id); val di = enabled.indexOf(c.id)
+                    if (ti >= 0 && di >= 0 && ti != di) {
+                        val before = HashMap<View, Pair<Int, Int>>()
+                        for (o in ctls) { val l = o.view.layoutParams as LayoutParams; before[o.view] = Pair(l.leftMargin, l.topMargin) }
+                        enabled.removeAt(di); enabled.add(ti, c.id)
+                        relayout()
+                        for (o in ctls) {
+                            val l = o.view.layoutParams as LayoutParams
+                            val (ox, oy) = before[o.view] ?: continue
+                            if (o === c) {
+                                c.view.translationX = e.x - offX - l.leftMargin; c.view.translationY = e.y - offY - l.topMargin
+                            } else if (o.view.visibility == View.VISIBLE && (ox != l.leftMargin || oy != l.topMargin)) {
+                                o.view.translationX = (ox - l.leftMargin).toFloat(); o.view.translationY = (oy - l.topMargin).toFloat()
+                                o.view.animate().translationX(0f).translationY(0f).setDuration(220).start()
+                            }
+                        }
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val c = dragCtl ?: return false
+                dragCtl = null
+                if (dragStarted) {
+                    saveEnabled()
+                    c.view.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(200)
+                        .withEndAction { c.view.translationZ = 0f }.start()
+                }
+                return true
+            }
+        }
+        return false
+    }
+
     private fun removeControl(id: String) { enabled.remove(id); saveEnabled(); relayout() }
 
     private fun showGallery() {
@@ -441,7 +523,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     override fun applyProgress(p: Float) {
         val c = p.coerceIn(0f, 1f)
-        backdrop.alpha = c
+        backdrop.alpha = c; tint.alpha = c
         pager.alpha = c; dots.alpha = c
         pager.translationY = -(1f - p) * height * 0.1f
         val s = 0.92f + 0.08f * c
@@ -454,7 +536,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         LauncherNotificationService.add(mediaListener)
         LiveActivities.add(liveListener)
         SystemStateMonitor.refreshRadios()
-        loadEnabled(); relayout()
+        loadEnabled(); relayout(); applyTint()
         pager.snapToPage(0, animate = false)
         refresh()
         updateMedia()

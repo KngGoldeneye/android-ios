@@ -494,8 +494,9 @@ class IosSettingsActivity : Activity() {
         section("Weight") {
             weights.forEachIndexed { i, n -> row(n, accessory = checkAccessory { Prefs.clockWeight == i }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockWeight = i; all.forEach { v -> v.invalidate() } }) }
         }
-        section("Shape") {
+        section("Shape", "Depth effect: on the built-in wallpapers the clock passes behind the glass ribbon.") {
             switchRow("Tall Numerals", null, 0, Prefs.clockTall) { Prefs.clockTall = it }
+            switchRow("Depth Effect", null, 0, Prefs.depthEffect) { Prefs.depthEffect = it }
         }
         section("Colour", "Glass is translucent white. Wallpaper tints the clock from the dominant colour of your wallpaper.") {
             row("Glass", accessory = checkAccessory { Prefs.clockColor == Prefs.CLOCK_GLASS }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockColor = Prefs.CLOCK_GLASS; all.forEach { v -> v.invalidate() } })

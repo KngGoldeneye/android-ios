@@ -35,7 +35,8 @@ enum class WidgetType(val spanX: Int, val spanY: Int, val title: String, val sub
     CLOCK(2, 2, "Clock", "Analog clock"),
     WEATHER(2, 2, "Weather", "Current conditions"),
     BATTERY(2, 2, "Batteries", "Battery ring"),
-    CALENDAR(2, 2, "Calendar", "Today and up next")
+    CALENDAR(2, 2, "Calendar", "Today and up next"),
+    STACK(2, 2, "Smart Stack", "Weather, Calendar, Batteries and Clock — swipe up or down")
 }
 
 sealed class HomeItem {

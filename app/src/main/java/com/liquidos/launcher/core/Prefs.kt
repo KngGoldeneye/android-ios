@@ -118,6 +118,11 @@ object Prefs {
         get() = sp.getString("cc_controls", null)
         set(v) = sp.edit().putString("cc_controls", v).apply()
 
+    /** Lock-screen clock slides behind the foreground ribbon of the built-in wallpapers. */
+    var depthEffect: Boolean
+        get() = sp.getBoolean("depth_effect", true)
+        set(v) = sp.edit().putBoolean("depth_effect", v).apply()
+
     var showLabels: Boolean
         get() = sp.getBoolean("labels", true)
         set(v) = sp.edit().putBoolean("labels", v).apply()

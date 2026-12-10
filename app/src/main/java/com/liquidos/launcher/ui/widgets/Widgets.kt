@@ -70,13 +70,14 @@ object CalendarRepository {
 }
 
 object WidgetFactory {
-    fun create(ctx: Context, item: WidgetItem, actions: WidgetActions): BaseWidget = when (item.type) {
-        WidgetType.CLOCK -> ClockWidget(ctx)
-        WidgetType.WEATHER -> WeatherWidget(ctx)
-        WidgetType.BATTERY -> BatteryWidget(ctx)
-        WidgetType.CALENDAR -> CalendarWidget(ctx)
-        WidgetType.DASHBOARD -> DashboardWidget(ctx)
-    }.also { it.actions = actions }
+    fun create(ctx: Context, item: WidgetItem, actions: WidgetActions): android.view.View = when (item.type) {
+        WidgetType.CLOCK -> ClockWidget(ctx).also { it.actions = actions }
+        WidgetType.WEATHER -> WeatherWidget(ctx).also { it.actions = actions }
+        WidgetType.BATTERY -> BatteryWidget(ctx).also { it.actions = actions }
+        WidgetType.CALENDAR -> CalendarWidget(ctx).also { it.actions = actions }
+        WidgetType.DASHBOARD -> DashboardWidget(ctx).also { it.actions = actions }
+        WidgetType.STACK -> StackWidget(ctx).also { it.actions = actions }
+    }
 }
 
 interface WidgetActions {
