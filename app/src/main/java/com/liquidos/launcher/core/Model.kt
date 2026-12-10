@@ -61,6 +61,8 @@ class WidgetItem(
 ) : HomeItem() {
     override val spanX: Int get() = type.spanX
     override val spanY: Int get() = type.spanY
+    /** User choices from "Edit Widget" (key → value); a missing key means the option's default. */
+    val options: MutableMap<String, String> = HashMap()
 }
 
 /** Pages + dock. Pure data; AppRepository owns the instance and persists it. */
@@ -112,7 +114,7 @@ class HomeModel(
             when (i) {
                 is AppItem -> { put("t", "a"); put("k", i.key) }
                 is FolderItem -> { put("t", "f"); put("id", i.id); put("n", i.name); put("apps", JSONArray(i.apps)) }
-                is WidgetItem -> { put("t", "w"); put("id", i.id); put("w", i.type.name) }
+                is WidgetItem -> { put("t", "w"); put("id", i.id); put("w", i.type.name); if (i.options.isNotEmpty()) put("o", JSONObject(i.options as Map<*, *>)) }
             }
         }
         val o = JSONObject()
@@ -130,7 +132,11 @@ class HomeModel(
                     val arr = j.getJSONArray("apps")
                     FolderItem(j.getString("id"), j.optString("n", "Folder"), MutableList(arr.length()) { arr.getString(it) })
                 }
-                "w" -> runCatching { WidgetItem(WidgetType.valueOf(j.getString("w")), j.getString("id")) }.getOrNull()
+                "w" -> runCatching {
+                    WidgetItem(WidgetType.valueOf(j.getString("w")), j.getString("id")).also { w ->
+                        j.optJSONObject("o")?.let { o -> o.keys().forEach { k -> w.options[k] = o.optString(k) } }
+                    }
+                }.getOrNull()
                 else -> null
             }
             val pagesArr = o.getJSONArray("pages")
