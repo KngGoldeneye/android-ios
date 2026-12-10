@@ -79,7 +79,7 @@
   /* Home */
   #home { position: absolute; inset: var(--sb) 0 0 0; transition: transform var(--d-smooth) var(--e-smooth), filter .3s, opacity .3s; }
   body.apped #home { transform: scale(.9); opacity: 0; }
-  #pages { display: flex; width: 1920px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
+  #pages { display: flex; width: 2400px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
   .page { width: 480px; padding: 14px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 0; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
@@ -171,6 +171,22 @@
 #wx.loc-off > * { display: none; }
   #wx.loc-off::after { content: "Location Off\A Turn on in Settings"; white-space: pre; display: block; font-size: 22px; font-weight: 600; margin-top: 40px; line-height: 1.6; }
   body.locked #home { visibility: hidden; }
+#camw { background: #000; }
+  .cam-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: none; }
+  #camw.live .cam-view { display: block; } #camw.live .cam-idle { display: none; }
+  #camw.mirror .cam-view { transform: scaleX(-1); }
+  .cam-idle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+              background: radial-gradient(circle at 50% 45%, #2c2c30, #0b0b0d); }
+  .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; border-radius: inherit; }
+  .cam-flash.go { animation: camflash .35s ease-out; } @keyframes camflash { 0% { opacity: .9; } 100% { opacity: 0; } }
+  .cam-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
+             background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+  #camw:not(.live) .cam-bar { display: none; }
+  .cam-last { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; border: 1.5px solid rgba(255,255,255,.8); background: #222; }
+  .cam-last:not([src]) { visibility: hidden; }
+  .cam-shutter { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 4px solid #000; box-shadow: 0 0 0 3px #fff; cursor: pointer; transition: transform .12s; }
+  .cam-shutter:active { transform: scale(.9); }
+  .cam-flip { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
   .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
@@ -405,8 +421,8 @@
   </div>
 
   <div id="home">
-    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div><div class="page" id="p3"></div></div>
-    <div id="dots"><span class="pill glass" onclick="show('spot',true)"><span class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</span><span class="dts"><i class="on"></i><i></i><i></i><i></i></span></span></div>
+    <div id="pages"><div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div><div class="page" id="p3"></div><div class="page" id="p4"></div></div>
+    <div id="dots"><span class="pill glass" onclick="show('spot',true)"><span class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</span><span class="dts"><i class="on"></i><i></i><i></i><i></i><i></i></span></span></div>
     <div id="dock" class="glass"></div>
     <div id="addw" class="glass"><svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
     <div id="done" class="glass" onclick="setJiggle(false)">Done</div>
@@ -630,6 +646,17 @@ document.getElementById('p3').innerHTML =
        <span><a class="mail-btn" data-mail-act="import">Import</a><a class="mail-btn" href="mailto:">Compose</a></span></div>
      <div class="mail-list"></div></div>`;
 document.getElementById('dock').innerHTML = '<span class="apps-slot" data-apps="phone,browser,messages,music" hidden></span>';
+document.getElementById('p4').innerHTML =
+  `<div class="widget wide glass" id="camw" style="grid-row:span 3;padding:0;overflow:hidden">
+     <video class="cam-view" playsinline muted></video>
+     <div class="cam-idle"><div class="wt">Camera</div><div class="sub">Tap to start the live viewfinder</div></div>
+     <div class="cam-flash"></div>
+     <div class="cam-bar">
+       <img class="cam-last" alt="">
+       <button class="cam-shutter" title="Take photo"></button>
+       <button class="cam-flip" title="Switch camera"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14.5 9v2h-2M9.5 17v-2h2"/></svg></button>
+     </div></div>` +
+  '<span class="apps-slot" data-apps="camera,photos" hidden></span>';
 
 const ALL = Object.keys(G);
 const vis = k => !S.hidden.includes(k);
@@ -1007,11 +1034,42 @@ mailw.addEventListener('click', e => {
 window.addEventListener('storage', e => { if (e.key === 'previewMail') { mails = loadJ('previewMail', []); renderMail(); } });
 renderMail();
 
+// Camera: a live viewfinder from the device camera (asks permission on first tap). The shutter saves a frame
+// into the Photos widget's slideshow. The camera turns off when you leave page 5, hide the tab or lock the screen.
+const camw = document.getElementById('camw'), camVideo = camw.querySelector('.cam-view');
+let camStream = null, camFacing = 'user';
+async function camStart(){
+  if (camStream) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camw.querySelector('.cam-idle .sub').textContent = 'This browser has no camera access'; return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 1280 } }, audio: false });
+    camVideo.srcObject = camStream; await camVideo.play();
+    camw.classList.add('live'); camw.classList.toggle('mirror', camFacing === 'user');
+  } catch (e) { camStream = null; camw.querySelector('.cam-idle .sub').textContent = e.name === 'NotAllowedError' ? 'Camera permission denied' : 'No camera found'; }
+}
+function camStop(){ if (!camStream) return; camStream.getTracks().forEach(t => t.stop()); camStream = null; camVideo.srcObject = null; camw.classList.remove('live'); }
+camw.querySelector('.cam-idle').addEventListener('click', camStart);
+camw.querySelector('.cam-flip').addEventListener('click', e => { e.stopPropagation(); camFacing = camFacing === 'user' ? 'environment' : 'user'; camStop(); camStart(); });
+camw.querySelector('.cam-shutter').addEventListener('click', e => {
+  e.stopPropagation(); if (!camStream || !camVideo.videoWidth) return;
+  const cv = document.createElement('canvas'); cv.width = camVideo.videoWidth; cv.height = camVideo.videoHeight;
+  const g = cv.getContext('2d'); if (camFacing === 'user') { g.translate(cv.width, 0); g.scale(-1, 1); } g.drawImage(camVideo, 0, 0);
+  const fl = camw.querySelector('.cam-flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  cv.toBlob(b => {
+    const url = URL.createObjectURL(b); camw.querySelector('.cam-last').src = url;
+    photos.unshift({ url, date: Date.now() }); phw.classList.add('has');           // straight into the Photos widget
+    clearInterval(phTimer); showPhoto(0); if (photos.length > 1) phTimer = setInterval(() => showPhoto(pi + 1), 6000);
+  }, 'image/jpeg', 0.9);
+});
+camw.addEventListener('pointerdown', e => e.stopPropagation());
+document.addEventListener('visibilitychange', () => { if (document.hidden) camStop(); });
+setInterval(() => { if (camStream && (page !== NPAGES - 1 || document.body.classList.contains('locked'))) camStop(); }, 500);
+
 function everySecond(){ tick(); faces(); setTimeout(everySecond, 1000 - Date.now()%1000); }
 everySecond();
 
 const home = document.getElementById('home'), pages = document.getElementById('pages');
-let page = 0; const NPAGES = 4;
+let page = 0; const NPAGES = 5;
 let swT;
 function swipeUI(){ document.body.classList.add('swiping'); clearTimeout(swT); swT=setTimeout(()=>document.body.classList.remove('swiping'), 1100); }
 function setPage(p){ page=Math.max(0,Math.min(NPAGES-1,p)); pages.style.transform=`translateX(${-480*page}px)`;
