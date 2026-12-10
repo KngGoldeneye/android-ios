@@ -47,6 +47,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk ios27-mini-launcher-${{ github.ref_name }}.apk
-          gh release create "${{ github.ref_name }}" ios27-mini-launcher-${{ github.ref_name }}.apk \
-            --title "iOS 27 Mini Launcher ${{ github.ref_name }}" \
-            --notes "Release APK built from ${{ github.sha }}." --verify-tag
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" ios27-mini-launcher-${{ github.ref_name }}.apk --clobber
+          else
+            gh release create "${{ github.ref_name }}" ios27-mini-launcher-${{ github.ref_name }}.apk \
+              --title "iOS 27 Mini Launcher ${{ github.ref_name }}" \
+              --notes "Release APK built from ${{ github.sha }}." --verify-tag
+          fi
