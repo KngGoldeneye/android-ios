@@ -161,6 +161,10 @@ object Prefs {
     var lockSound: Boolean
         get() = sp.getBoolean("snd_lock", true)
         set(v) = sp.edit().putBoolean("snd_lock", v).apply()
+    /** Use the launcher's own iOS-style keyboard in Spotlight and text prompts instead of Android's. */
+    var iosKeyboard: Boolean
+        get() = sp.getBoolean("ios_keyboard", true)
+        set(v) = sp.edit().putBoolean("ios_keyboard", v).apply()
     var keyClicks: Boolean
         get() = sp.getBoolean("snd_keys", true)
         set(v) = sp.edit().putBoolean("snd_keys", v).apply()

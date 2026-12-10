@@ -30,6 +30,7 @@ import com.liquidos.launcher.core.LauncherNotificationService
 import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.WeatherRepository
 import com.liquidos.launcher.overlay.ActionSheetOverlay
+import com.liquidos.launcher.overlay.AlertOverlay
 import com.liquidos.launcher.overlay.AppLibraryOverlay
 import com.liquidos.launcher.overlay.AppSwitcherOverlay
 import com.liquidos.launcher.overlay.ControlCenterOverlay
@@ -92,6 +93,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private val folder by lazy { addOverlay(FolderOverlay(this, this)) }
     private val appLibrary by lazy { addOverlay(AppLibraryOverlay(this, this) { folder }) }
     private val switcher by lazy { addOverlay(AppSwitcherOverlay(this, this)) }
+    private val alert by lazy { addOverlay(AlertOverlay(this, this)) }
     private val sheet by lazy { addOverlay(ActionSheetOverlay(this, this)) }
 
     private val prefListener: (String) -> Unit = { key ->
@@ -123,12 +125,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         }
         setShowWhenLocked(Prefs.lockScreenEnabled)
         setContentView(R.layout.activity_main)
-        com.liquidos.launcher.core.Prompter.impl = { title, message, initial, done ->
-            // temporary system dialog until the in-launcher alert with the iOS keyboard replaces it
-            val input = android.widget.EditText(this).apply { setText(initial); setSelection(initial.length); setTextColor(0xFF000000.toInt()) }
-            android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(input)
-                .setPositiveButton("Done") { _, _ -> done(input.text.toString()) }.setNegativeButton("Cancel", null).show()
-        }
+        com.liquidos.launcher.core.Prompter.impl = { title, message, initial, done -> alert.showText(title, message, initial, done) }
         hideSystemUi()
 
         root = findViewById(R.id.root)

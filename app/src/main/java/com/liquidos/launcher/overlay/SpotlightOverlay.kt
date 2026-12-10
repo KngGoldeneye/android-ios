@@ -52,6 +52,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private val suggestTitle = TextView(context)
     private val suggestRow = LinearLayout(context)
     private val results = RecyclerView(context)
+    private val keyboard = com.liquidos.launcher.ui.IosKeyboardView(context)
     private val adapter = ResultAdapter()
     private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
@@ -108,6 +109,15 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         results.adapter = adapter
         results.overScrollMode = View.OVER_SCROLL_NEVER
         column.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dpi(8f) })
+        // in-launcher keyboard: edge to edge under the results (the column has side padding, so pull it out with negative margins)
+        keyboard.onText = { t -> val s = input.selectionStart.coerceAtLeast(0); input.text.insert(s, t) }
+        keyboard.onBackspace = {
+            val s = input.selectionStart; val e = input.selectionEnd
+            if (e > s) input.text.delete(s, e) else if (s > 0) input.text.delete(s - 1, s)
+        }
+        keyboard.onReturn = { input.onEditorAction(EditorInfo.IME_ACTION_SEARCH) }
+        column.addView(keyboard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, keyboard.desiredHeight(host.profile.screenW)).apply { leftMargin = -pad; rightMargin = -pad })
+        input.showSoftInputOnFocus = false
 
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -130,6 +140,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     }
 
     override fun onWillOpen() {
+        keyboard.visibility = if (com.liquidos.launcher.core.Prefs.iosKeyboard) View.VISIBLE else View.GONE
+        input.showSoftInputOnFocus = !com.liquidos.launcher.core.Prefs.iosKeyboard
         input.setText("")
         buildSuggestions()
         search("")
@@ -137,7 +149,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
 
     override fun onOpened() {
         input.requestFocus()
-        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        if (!com.liquidos.launcher.core.Prefs.iosKeyboard)
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
     }
 
     override fun onWillClose() {

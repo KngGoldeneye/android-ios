@@ -663,6 +663,7 @@ class IosSettingsActivity : Activity() {
             }
             switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
             switchRow("Lock Sound", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockSound) { Prefs.lockSound = it; if (it) com.liquidos.launcher.core.Sounds.lock() }
+            switchRow("iOS Keyboard", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.iosKeyboard) { Prefs.iosKeyboard = it }
             switchRow("Keyboard Clicks", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.keyClicks) { Prefs.keyClicks = it; if (it) com.liquidos.launcher.core.Sounds.keyClick() }
             row("More Sound Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
         }
