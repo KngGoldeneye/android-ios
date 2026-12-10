@@ -32,6 +32,7 @@ import com.liquidos.launcher.ui.ControlGalleryView
 import com.liquidos.launcher.ui.HomePagerView
 import com.liquidos.launcher.ui.NowPlayingPanelView
 import com.liquidos.launcher.ui.PageDotsView
+import com.liquidos.launcher.ui.DetailPanelView
 import com.liquidos.launcher.core.ScreenRecordRequestActivity
 import com.liquidos.launcher.core.ScreenRecordService
 import com.liquidos.launcher.core.Stopwatch
@@ -264,6 +265,31 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         focusPanel.onChanged = { dnd.invalidate() }
         timer.setOnClickListener { Haptics.tick(it); showTimerPanel() }   // tap opens the timer panel, like the preview
         timer.setOnLongClickListener { Haptics.heavy(it); showTimerPanel(); true }
+        darkMode.setOnLongClickListener { Haptics.heavy(it); showDetail(darkMode, "Appearance",
+            DetailPanelView.Row("Light", checked = { !Prefs.autoAppearance && !Prefs.darkMode }) { Prefs.autoAppearance = false; Prefs.darkMode = false },
+            DetailPanelView.Row("Dark", checked = { !Prefs.autoAppearance && Prefs.darkMode }) { Prefs.autoAppearance = false; Prefs.darkMode = true },
+            DetailPanelView.Row("Automatic", checked = { Prefs.autoAppearance }) { Prefs.autoAppearance = true }); true }
+        haptics.setOnLongClickListener { Haptics.heavy(it); showDetail(haptics, "Haptics",
+            DetailPanelView.Row("Haptic Feedback", checked = { Prefs.hapticsEnabled }) { Prefs.hapticsEnabled = !Prefs.hapticsEnabled },
+            DetailPanelView.Row("Keyboard Clicks", checked = { Prefs.keyClicks }) { Prefs.keyClicks = !Prefs.keyClicks },
+            DetailPanelView.Row("Lock Sound", checked = { Prefs.lockSound }) { Prefs.lockSound = !Prefs.lockSound }); true }
+        lowPower.setOnLongClickListener { Haptics.heavy(it); showDetail(lowPower, "Battery",
+            DetailPanelView.Row("Charge", value = { SystemStateMonitor.batteryLevel.toString() + "%" + if (SystemStateMonitor.charging) " ⚡" else "" }) {},
+            DetailPanelView.Row("Low Power Mode", value = { if (SystemStateMonitor.powerSave) "On" else "Off" }) { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }); true }
+        alarm.setOnLongClickListener { Haptics.heavy(it); showDetail(alarm, "Alarm",
+            DetailPanelView.Row("Next Alarm", value = { nextAlarmText() }) {},
+            DetailPanelView.Row("Open Clock", value = { "›" }) { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) },
+            DetailPanelView.Row("New Alarm", value = { "›" }) { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SET_ALARM)) }); true }
+        hotspot.setOnLongClickListener { Haptics.heavy(it); showDetail(hotspot, "Personal Hotspot",
+            DetailPanelView.Row("Tethering Settings", value = { "›" }) { host.startIntentSafely(Intent("android.settings.TETHER_SETTINGS")) }); true }
+        screenRecord.setOnLongClickListener { Haptics.heavy(it); showDetail(screenRecord, "Screen Recording",
+            DetailPanelView.Row(if (ScreenRecordService.recording) "Stop Recording" else "Start Recording") { screenRecord.performClick() },
+            DetailPanelView.Row("Open Photos", value = { "›" }) { close(); host.startIntentSafely(Intent(Intent.ACTION_VIEW).setType("video/*")) }); true }
+        magnifier.setOnLongClickListener { Haptics.heavy(it); showDetail(magnifier, "Accessibility",
+            DetailPanelView.Row("Reduce Transparency", checked = { Prefs.reduceTransparency }) { Prefs.reduceTransparency = !Prefs.reduceTransparency },
+            DetailPanelView.Row("Reduce Motion", checked = { Prefs.reduceMotion }) { Prefs.reduceMotion = !Prefs.reduceMotion },
+            DetailPanelView.Row("Increase Contrast", checked = { Prefs.increaseContrast }) { Prefs.increaseContrast = !Prefs.increaseContrast },
+            DetailPanelView.Row("Android Accessibility", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }); true }
         timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
         calculator.setOnClickListener { openApp(R.drawable.ic_ios_calculator, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)) }
         camera.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
@@ -517,6 +543,14 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private fun showConnPanel() { updateRadioRows(); showPanel(connectivity, connPanel, (width * 0.8f).toInt(), (width * 0.66f).toInt()) }
     private fun showNpPanel() { updateMedia(); showPanel(nowPlaying, npPanel, (width * 0.84f).toInt(), (width * 1.05f).toInt()) }
     private fun showFocusPanel() { showPanel(dnd, focusPanel, (width * 0.82f).toInt(), (width * 0.2f * (com.liquidos.launcher.core.FocusManager.list.size + 1)).toInt()) }
+    /** Generic long-press panel for tiles without a dedicated one. */
+    private fun showDetail(src: View, title: String, vararg rows: DetailPanelView.Row) {
+        val d = DetailPanelView(context)
+        d.title = title; d.rows = rows.toList()
+        d.onAction = { d.invalidate(); refresh() }
+        showPanel(src, d, (width * 0.78f).toInt(), (width * 0.2f * (rows.size + 1.2f)).toInt())
+    }
+
     private fun showTimerPanel() { showPanel(timer, timerPanel, (width * 0.78f).toInt(), (width * 0.86f).toInt()) }
     private fun showSliderPanel(src: GlassSlider, set: (Float, Boolean) -> Unit) {
         val big = GlassSlider(context, src.glyph, src.accent)
@@ -629,6 +663,11 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     }
 
     override fun onBackgroundTap(x: Float, y: Float) { close() }
+
+    private fun nextAlarmText(): String {
+        val a = (context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock ?: return "None"
+        return android.text.format.DateFormat.format(if (android.text.format.DateFormat.is24HourFormat(context)) "EEE H:mm" else "EEE h:mm a", a.triggerTime).toString()
+    }
 
     private fun refresh() {
         val s = SystemStateMonitor

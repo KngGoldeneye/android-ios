@@ -268,3 +268,52 @@ class PageDotsView(context: Context) : View(context) {
         }
     }
 }
+
+/**
+ * Long-press detail panel for a Control Center tile: a title row plus tappable rows, each with a value or a check.
+ * Rows re-read their text/state on every draw, so the panel stays live after a tap.
+ */
+class DetailPanelView(context: Context) : LiquidGlassView(context) {
+    class Row(val label: String, val value: () -> String = { "" }, val checked: (() -> Boolean)? = null, val tap: () -> Unit)
+    var title = ""
+    var rows: List<Row> = emptyList()
+    var onAction: (() -> Unit)? = null
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private var down = -1
+
+    init { glassStyle = STYLE_DARK }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { cornerRadius = w * 0.09f; super.onSizeChanged(w, h, oldw, oldh) }
+    private fun rowH() = height / (rows.size + 1.2f)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat(); val rh = rowH()
+        tp.typeface = Fonts.bold; tp.color = 0xFFFFFFFF.toInt(); tp.textSize = rh * 0.3f; tp.textAlign = Paint.Align.LEFT
+        canvas.drawText(title, w * 0.07f, rh * 0.7f, tp)
+        rows.forEachIndexed { i, r ->
+            val top = rh * (i + 1.2f)
+            if (down == i) { p.color = 0x22FFFFFF; canvas.drawRect(0f, top, w, top + rh, p) }
+            p.color = 0x22FFFFFF; canvas.drawRect(w * 0.07f, top, w * 0.93f, top + 1f, p)
+            tp.typeface = Fonts.medium; tp.color = 0xFFFFFFFF.toInt(); tp.textSize = rh * 0.27f; tp.textAlign = Paint.Align.LEFT
+            canvas.drawText(r.label, w * 0.07f, top + rh * 0.6f, tp)
+            val chk = r.checked?.invoke()
+            if (chk == true) Glyphs.draw(canvas, Glyphs.G.CHECK, w * 0.89f, top + rh / 2, rh * 0.4f, 0xFF0A84FF.toInt())
+            else if (chk == null) {
+                tp.typeface = Fonts.regular; tp.color = 0x99FFFFFF.toInt(); tp.textSize = rh * 0.23f; tp.textAlign = Paint.Align.RIGHT
+                canvas.drawText(r.value(), w * 0.93f, top + rh * 0.6f, tp)
+            }
+        }
+    }
+
+    private fun hit(e: MotionEvent): Int { val i = ((e.y - rowH() * 1.2f) / rowH()).toInt(); return if (e.y >= rowH() * 1.2f && i in rows.indices) i else -1 }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { down = hit(e); invalidate() }
+            MotionEvent.ACTION_UP -> { val d = down; down = -1; if (d >= 0 && hit(e) == d) { Haptics.tick(this); rows[d].tap(); onAction?.invoke() }; invalidate() }
+            MotionEvent.ACTION_CANCEL -> { down = -1; invalidate() }
+        }
+        return true
+    }
+}
