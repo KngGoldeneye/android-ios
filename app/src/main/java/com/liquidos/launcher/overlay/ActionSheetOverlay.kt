@@ -43,6 +43,20 @@ class ActionSheetOverlay(context: Context, host: OverlayHost) : SystemOverlay(co
         column.addView(cancel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = m })
     }
 
+    /** iOS-style Share sheet: every app that accepts text, as a scrolling list of actions. */
+    fun share(text: String, title: String = "Share") {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+        val pm = context.packageManager
+        val acts = pm.queryIntentActivities(send, 0).filter { it.activityInfo.packageName != context.packageName }
+            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+            .map { ri ->
+                Action(ri.loadLabel(pm).toString()) {
+                    host.startIntentSafely(android.content.Intent(send).setClassName(ri.activityInfo.packageName, ri.activityInfo.name))
+                }
+            }
+        if (acts.isEmpty()) show(title, listOf(Action("No apps can share this") {})) else show(title, acts)
+    }
+
     fun show(title: String?, actions: List<Action>) {
         groupList.removeAllViews()
         if (!title.isNullOrEmpty()) {

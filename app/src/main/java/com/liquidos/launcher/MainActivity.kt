@@ -131,6 +131,17 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         hideSystemUi()
 
         root = findViewById(R.id.root)
+        run {   // Silent Mode HUD + privacy dot, above everything
+            val pr = DeviceProfile(this, Prefs.gridCols)
+            val hh = (pr.screenW * 0.085f).toInt()
+            val hud = com.liquidos.launcher.ui.SilentHudView(this)
+            root.addView(hud, android.widget.FrameLayout.LayoutParams(hud.desiredWidth(hh), hh, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = pr.statusBarH + (pr.screenW * 0.02f).toInt() })
+            hud.elevation = 90f * resources.displayMetrics.density
+            val dot = com.liquidos.launcher.ui.PrivacyDotView(this)
+            val ds = (pr.screenW * 0.02f).toInt().coerceAtLeast(6)
+            root.addView(dot, android.widget.FrameLayout.LayoutParams(ds, ds, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = (pr.statusBarH * 0.2f).toInt(); rightMargin = (pr.screenW * 0.015f).toInt() })
+            dot.elevation = 91f * resources.displayMetrics.density
+        }
         homeContent = findViewById(R.id.home_content)
         statusBar = findViewById(R.id.status_bar)
         dockGlass = findViewById(R.id.dock)

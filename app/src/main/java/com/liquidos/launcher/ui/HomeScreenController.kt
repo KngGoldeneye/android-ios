@@ -99,6 +99,7 @@ class HomeScreenController(
                 sheet().show("Remove “${app.label}”?", listOfNotNull(
                     if (!app.isSystem) ActionSheetOverlay.Action("Delete App", true) { AppRepository.uninstall(pager.context, app) } else null,
                     ActionSheetOverlay.Action("Remove from Home Screen") { removeItem(item) },
+                    ActionSheetOverlay.Action("Share App") { sheet().share("https://play.google.com/store/apps/details?id=${app.packageName}", app.label) },
                     ActionSheetOverlay.Action("App Info") { AppRepository.openAppInfo(pager.context, app) }
                 ))
             }
