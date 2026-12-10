@@ -38,6 +38,8 @@ class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
     val homeIndicatorH = maxOf(3, w(0.0127f)) // 5pt
     val homeIndicatorBottom = w(0.0204f)      // 8pt
     val homeIndicatorZone = w(0.075f)
+    /** Gap between the dock's bottom edge and the screen edge (shared by the grid maths and the dock itself). */
+    val dockBottom = (homeIndicatorZone * 0.55f).roundToInt()
     val pageDotSize = maxOf(4, w(0.0178f))    // 7pt
     val pageDotsH = w(0.052f)
     val widgetCorner = w(0.056f).toFloat()    // 22pt
@@ -49,7 +51,7 @@ class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
     val dockH: Int = (dockIconSize + w(0.09f))
     val cellW: Int = (screenW - sidePadding * 2) / cols
     val gridTop: Int = statusBarH + w(0.03f)
-    val gridBottom: Int = screenH - homeIndicatorZone - dockBottomMargin - dockH - pageDotsH
+    val gridBottom: Int = screenH - dockBottom - dockH - pageDotsH - w(0.02f)
     /** Taller phones get more rows instead of a big empty gap above the dock. */
     val rows: Int = autoRows(screenW, screenH, cols, statusBarH).coerceAtLeast(rowsHint.coerceAtMost(4))
     val cellH: Int = min((gridBottom - gridTop) / rows, (iconSize * 2.2f).roundToInt())
@@ -64,7 +66,7 @@ class DeviceProfile(ctx: Context, val cols: Int, rowsHint: Int = 4) {
             fun w(f: Float) = (screenW * f).roundToInt()
             val icon = if (cols >= 4) w(0.155f) else w(0.19f)
             val dockH = w(0.155f) + w(0.09f)
-            val avail = screenH - (statusBarH + w(0.03f)) - w(0.075f) - w(0.034f) - dockH - w(0.052f)
+            val avail = screenH - (statusBarH + w(0.03f)) - (w(0.075f) * 0.55f).roundToInt() - dockH - w(0.052f) - w(0.02f)
             return (avail / (icon * 2.05f)).roundToInt().coerceIn(4, 6)
         }
     }
