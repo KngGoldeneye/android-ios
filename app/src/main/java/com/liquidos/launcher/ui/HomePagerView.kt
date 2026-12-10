@@ -123,7 +123,12 @@ class HomePagerView(context: Context) : ViewGroup(context) {
                 lastX = e.x
                 val max = (childCount - 1) * width
                 var nx = scrollX + dx
-                if (nx < 0 || nx > max) nx = scrollX + dx * 0.35f // rubber band
+                if (nx < 0 || nx > max) {
+                    // iOS rubber band: resistance grows with the distance already pulled past the edge
+                    val over = if (scrollX < 0) -scrollX else if (scrollX > max) scrollX - max else 0
+                    val k = 1f / (1f + over * 0.55f / width)
+                    nx = scrollX + dx * k * k
+                }
                 scrollTo(nx.roundToInt(), 0)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

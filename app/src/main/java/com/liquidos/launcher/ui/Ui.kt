@@ -48,6 +48,30 @@ object Fonts {
     }
 }
 
+/**
+ * Inter stands in for SF Pro, so text is tracked by size the way SF is set (tight at body size, looser when small).
+ * Uses Inter's own dynamic-metrics curve; [sizeSp] is the text size in sp. Result is in em (Paint/TextView.letterSpacing).
+ */
+object Typo {
+    fun tracking(sizeSp: Float): Float = (-0.0223 + 0.185 * Math.exp(-0.1745 * sizeSp)).toFloat()
+}
+
+/** Apply size-dependent tracking to a TextView (call after setting textSize). */
+fun android.widget.TextView.tracked(): android.widget.TextView {
+    letterSpacing = Typo.tracking(textSize / resources.displayMetrics.scaledDensity); return this
+}
+
+/** Light/Dark appearance, cached so every glass panel can ask on each draw without recomputing the clock. */
+object Appearance {
+    private var stamp = 0L
+    private var cached = false
+    fun dark(): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - stamp > 1000L) { stamp = now; cached = Prefs.isDarkNow() }
+        return cached
+    }
+}
+
 /** Which stream the volume HUD / Control Center slider drives: media while something plays, otherwise the ringer. */
 object VolumeControl {
     fun stream(am: android.media.AudioManager): Int =
