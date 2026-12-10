@@ -9,6 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
@@ -158,9 +159,11 @@ open class LiquidGlassView @JvmOverloads constructor(
                 rect.set(e, e, w - e, h - e); edgePath.addRoundRect(rect, maxOf(0f, r - e), maxOf(0f, r - e), Path.Direction.CW)
             }
         }
-        rimPaint.shader = LinearGradient(0f, 0f, w * 0.6f, h, 0x4DFFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP)
+        // two-tone specular rim: bright top-left, faint through the middle, a second catch-light bottom-right
+        rimPaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0x73FFFFFF, 0x1AFFFFFF, 0x08FFFFFF, 0x59FFFFFF),
+            floatArrayOf(0f, 0.28f, 0.62f, 1f), Shader.TileMode.CLAMP)
         edgePaint.shader = LinearGradient(0f, 0f, 0f, h, 0x1FFFFFFF, 0x05FFFFFF, Shader.TileMode.CLAMP)
-        lensPaint.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        lensPaint.shader = RadialGradient(w * 0.18f, -h * 0.1f, maxOf(w, h) * 0.85f, 0x52FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         shadePaint.shader = LinearGradient(0f, h * 0.55f, 0f, h, 0x00000000, 0x14000000, Shader.TileMode.CLAMP)
         invalidateOutline()
     }
@@ -197,7 +200,8 @@ open class LiquidGlassView @JvmOverloads constructor(
         val tint = when (glassStyle) {
             STYLE_DARK -> Color.argb((255 * (0.16f + 0.34f * level)).toInt(), 18, 18, 22)
             STYLE_CHROME -> Color.argb((255 * (0.30f + 0.40f * level)).toInt(), 250, 250, 252)
-            else -> Color.argb((255 * (0.06f + 0.30f * level + 0.25f * highlight)).toInt(), 255, 255, 255)
+            else -> if (Appearance.dark()) Color.argb((255 * (0.10f + 0.30f * level + 0.25f * highlight)).toInt(), 52, 52, 60)
+                    else Color.argb((255 * (0.06f + 0.30f * level + 0.25f * highlight)).toInt(), 255, 255, 255)
         }
         fillPaint.color = tint
         canvas.drawPath(path, fillPaint)
