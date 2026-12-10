@@ -1751,7 +1751,7 @@ setInterval(() => { if (S.alarm && Date.now() >= S.alarm.at) { S.alarm = null; s
   ccSync();
 })();
 // wallpaper accent (hue of the wallpaper at S 0.72 / V 0.92, like GlassEngine.accent)
-function ccAccent(){ const hue = [262, 197, 335][S.wall] , c = (n, k = (n + hue / 60) % 6) => .92 - .92 * .72 * Math.max(0, Math.min(k, 4 - k, 1));
+function ccAccent(){ const hue = [262, 197, 335, 38][S.wall] , c = (n, k = (n + hue / 60) % 6) => .92 - .92 * .72 * Math.max(0, Math.min(k, 4 - k, 1));
   const rgb = hue == null ? [10, 132, 255] : [c(5), c(3), c(1)].map(v => Math.round(v * 255)); ccEl.style.setProperty('--accrgb', rgb.join(',')); }
 ccAccent();
 // drag to reorder (edit mode)
