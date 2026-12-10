@@ -19,6 +19,10 @@ import kotlin.math.roundToInt
  * Smart Stack: several widgets stacked in one 2x2 slot. Swipe up / down to move through them (a spring settles on
  * the nearest one, with iOS-style resistance past the first and last); page dots sit on the right edge. Taps go to
  * the widget on top. Horizontal swipes still page the home screen.
+ *
+ * Smart rotation: unless you have swiped it in the last half hour, the stack moves by itself to the widget that
+ * suits the time of day (Weather in the morning, Calendar through the day, Batteries in the evening, Clock at night).
+ * The dots only show while the stack moves, then fade out.
  */
 class StackWidget(context: Context) : FrameLayout(context) {
     private val widgets: List<BaseWidget> = listOf(WeatherWidget(context), CalendarWidget(context), BatteryWidget(context), ClockWidget(context))
@@ -31,6 +35,10 @@ class StackWidget(context: Context) : FrameLayout(context) {
     private var dragging = false
     private var vt: VelocityTracker? = null
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var dotA = 0f
+    private var lastUser = 0L
+    private val hideDots = Runnable { fadeDots(0f) }
+    private val smart = object : Runnable { override fun run() { autoRotate(); postDelayed(this, 10 * 60_000L) } }
     private val spring = SpringAnimation(this, object : FloatPropertyCompat<StackWidget>("stackPos") {
         override fun getValue(o: StackWidget) = o.pos
         override fun setValue(o: StackWidget, v: Float) { o.pos = v; o.layoutStack() }
@@ -44,6 +52,39 @@ class StackWidget(context: Context) : FrameLayout(context) {
         widgets.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
         setWillNotDraw(false)
     }
+
+    private fun fadeDots(to: Float) {
+        android.animation.ValueAnimator.ofFloat(dotA, to).apply {
+            duration = if (to > dotA) 120 else 350
+            addUpdateListener { dotA = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    private fun showDots() { removeCallbacks(hideDots); if (dotA < 1f) fadeDots(1f); postDelayed(hideDots, 1400) }
+
+    /** Index of the widget that suits the current hour: 0 Weather, 1 Calendar, 2 Batteries, 3 Clock. */
+    private fun smartIndex(): Int {
+        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return when (hr) { in 5..9 -> 0; in 10..16 -> 1; in 17..21 -> 2; else -> 3 }
+    }
+
+    private fun autoRotate() {
+        if (dragging || System.currentTimeMillis() - lastUser < 30 * 60_000L) return
+        val t = smartIndex()
+        if (abs(pos - t) < 0.01f) return
+        showDots()
+        spring.animateToFinalPosition(t.toFloat())
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // settle on the right widget without animating the first time it appears
+        if (lastUser == 0L) { pos = smartIndex().toFloat(); layoutStack() }
+        removeCallbacks(smart); postDelayed(smart, 10 * 60_000L)
+    }
+
+    override fun onDetachedFromWindow() { removeCallbacks(smart); removeCallbacks(hideDots); super.onDetachedFromWindow() }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); layoutStack() }
 
@@ -65,7 +106,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
         val x = width - r * 3f
         val y0 = height / 2f - gap * (widgets.size - 1) / 2f
         for (i in widgets.indices) {
-            dot.color = 0xFFFFFFFF.toInt(); dot.alpha = (90 + 165 * (1f - minOf(1f, abs(pos - i)))).toInt()
+            dot.color = 0xFFFFFFFF.toInt(); dot.alpha = ((90 + 165 * (1f - minOf(1f, abs(pos - i)))) * dotA).toInt()
             c.drawCircle(x, y0 + i * gap, r, dot)
         }
     }
@@ -76,7 +117,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
             MotionEvent.ACTION_MOVE -> {
                 vt?.addMovement(e)
                 if (!dragging && abs(e.y - downY) > slop && abs(e.y - downY) > abs(e.x - downX) * 1.3f) {
-                    dragging = true; parent?.requestDisallowInterceptTouchEvent(true); return true
+                    dragging = true; lastUser = System.currentTimeMillis(); showDots(); parent?.requestDisallowInterceptTouchEvent(true); return true
                 }
             }
         }
@@ -95,7 +136,7 @@ class StackWidget(context: Context) : FrameLayout(context) {
                 layoutStack()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                dragging = false
+                dragging = false; lastUser = System.currentTimeMillis(); showDots()
                 vt?.computeCurrentVelocity(1000)
                 val v = -(vt?.yVelocity ?: 0f) / maxOf(1, height)       // pages per second
                 val target = (pos + v * 0.18f).roundToInt().coerceIn(0, widgets.size - 1)

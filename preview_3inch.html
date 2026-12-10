@@ -1,4 +1,13 @@
 <!DOCTYPE html>
+<!--
+  Rough browser mock-up of the launcher at 480x854. The Android app (app/src/main/java/com/liquidos/launcher) is the
+  source of truth; this page is NOT kept feature-for-feature in sync. Known differences from the app:
+   - No Smart Stack widget, Lock Screen depth effect, or wallpaper-accent tint of Control Center tiles
+   - Control Center controls can be removed/added but not drag-reordered
+   - Music: the browser can't see other apps, so it plays audio files you pick (Control Center only, not Home)
+   - Island timer/music come from this page's own state, not system notifications
+  When you change behaviour in the app, update or delete the matching part here.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
