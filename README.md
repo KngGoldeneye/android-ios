@@ -175,7 +175,8 @@ app/src/main/
 ## Browser preview
 
 `preview_3inch.html` is a rough 480×854 mock-up that runs in any browser. The Android app is the source of truth and
-the page is **not** kept feature-for-feature in sync. It currently lacks the Smart Stack widget, the Lock Screen depth
-effect, the wallpaper tint on Control Center tiles and drag-to-reorder of controls; its music player plays audio files
-you pick (Control Center only), because a web page can't see what other apps are playing. See the comment at the top of
+the page is **not** kept feature-for-feature in sync. It now has the Smart Stack and Batteries widgets, the Lock Screen
+depth effect, the wallpaper tint and drag-to-reorder in Control Center, and all of the app's controls (Stopwatch, Alarm,
+Screen Recording and the rest). Things that differ on purpose: the browser can't see other apps, so music plays audio
+files you pick (Control Center only), and the Home pages are fixed rather than editable. See the comment at the top of
 the file for the current list.
