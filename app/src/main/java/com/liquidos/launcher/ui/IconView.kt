@@ -44,7 +44,7 @@ class IconView(context: Context) : View(context) {
     var callback: Callback? = null
     var iconSize = 96
     var labelSizePx = 24f
-        set(v) { field = v; labelPaint.textSize = v }
+        set(v) { field = v; labelPaint.textSize = v; labelPaint.letterSpacing = Typo.tracking(v / resources.displayMetrics.scaledDensity) }
     var showLabel = true
     var badgeCount = 0
         set(v) { if (field != v) { field = v; invalidate() } }

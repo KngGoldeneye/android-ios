@@ -44,6 +44,7 @@ import com.liquidos.launcher.ui.PinPadView
 import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.dpi
+import com.liquidos.launcher.ui.tracked
 import java.util.Locale
 
 /**
@@ -51,6 +52,10 @@ import java.util.Locale
  * lock screen, PIN-protected Digital-Detox app hider, permissions and quick links into Android.
  */
 class IosSettingsActivity : Activity() {
+
+    private object GrpTag
+    private object HdrTag
+    private object SepTag
 
     private lateinit var pages: FrameLayout
     private lateinit var titleView: TextView
@@ -159,8 +164,94 @@ class IosSettingsActivity : Activity() {
     }
 
     private fun refreshTop() {
-        titleView.text = if (stack.size > 1) stack.last().first else ""
+        titleView.text = stack.lastOrNull()?.first ?: ""
         backView.text = if (stack.size > 1) "‹ " + stack[stack.size - 2].first else ""
+        updateNav((stack.lastOrNull()?.second as? ScrollView)?.scrollY ?: 0)
+    }
+
+    /**
+     * Large-title behaviour: on pages that show a big title, the nav title fades in once it scrolls away;
+     * the hairline under the bar appears as soon as content slides beneath it.
+     */
+    private fun updateNav(y: Int) {
+        val big = stack.lastOrNull()?.second?.tag == true
+        titleView.alpha = if (big) ((y - dpi(24f)) / dpi(24f).toFloat()).coerceIn(0f, 1f) else 1f
+        findViewById<View>(R.id.settings_sep).alpha = (y / dpi(12f).toFloat()).coerceIn(0f, 1f)
+    }
+
+    /** Settings search: hides rows whose title doesn't match (and the section chrome while searching). */
+    private fun filterRows(col: LinearLayout, q: String) {
+        val s = q.trim().lowercase(Locale.getDefault())
+        for (i in 0 until col.childCount) {
+            val ch = col.getChildAt(i)
+            when (ch.tag) {
+                HdrTag -> ch.visibility = if (s.isEmpty()) View.VISIBLE else View.GONE
+                GrpTag -> {
+                    val g = ch as LinearLayout
+                    var any = false
+                    for (j in 0 until g.childCount) {
+                        val r = g.getChildAt(j); val t = r.tag
+                        if (t === SepTag) r.visibility = if (s.isEmpty()) View.VISIBLE else View.GONE
+                        else if (t is String) {
+                            val on = s.isEmpty() || t.lowercase(Locale.getDefault()).contains(s)
+                            r.visibility = if (on) View.VISIBLE else View.GONE
+                            if (on) any = true
+                        }
+                    }
+                    ch.visibility = if (any || s.isEmpty()) View.VISIBLE else View.GONE
+                }
+            }
+        }
+    }
+
+    private fun addSearchField(col: LinearLayout) {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(0x1F767680); cornerRadius = dp(12f) }
+            setPadding(dpi(10f), 0, dpi(10f), 0)
+        }
+        bar.addView(object : View(this) {
+            override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.SEARCH, width / 2f, height / 2f, height * 0.9f, 0xFF8A8A8E.toInt())
+        }, LinearLayout.LayoutParams(dpi(15f), dpi(15f)))
+        val input = android.widget.EditText(this).apply {
+            background = null; hint = "Search"; setHintTextColor(0xFF8A8A8E.toInt()); setTextColor(0xFF000000.toInt()); textSize = 17f
+            isSingleLine = true; setPadding(dpi(8f), 0, 0, 0); typeface = Fonts.regular; tracked()
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) = filterRows(col, s?.toString().orEmpty())
+            })
+        }
+        bar.addView(input, LinearLayout.LayoutParams(0, -1, 1f))
+        col.addView(bar, LinearLayout.LayoutParams(-1, dpi(38f)).apply { bottomMargin = dpi(2f) })
+    }
+
+    /** iOS account card at the top of Settings (avatar, name, summary); opens Android's accounts screen. */
+    private fun LinearLayout.accountCard() {
+        section {
+            val r = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(16f), dpi(12f), dpi(16f), dpi(12f))
+                setBackgroundResource(android.R.drawable.list_selector_background); setOnClickListener { open(Intent(Settings.ACTION_SYNC_SETTINGS)) }
+                tag = Build.MODEL
+            }
+            r.addView(object : View(context) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(c: Canvas) {
+                    p.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), 0xFFB6BAC4.toInt(), 0xFF8A8F9C.toInt(), android.graphics.Shader.TileMode.CLAMP)
+                    c.drawCircle(width / 2f, height / 2f, width / 2f, p)
+                    Glyphs.draw(c, Glyphs.G.PERSON, width / 2f, height / 2f, width * 0.56f, 0xFFFFFFFF.toInt())
+                }
+            }, LinearLayout.LayoutParams(dpi(56f), dpi(56f)).apply { rightMargin = dpi(14f) })
+            val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(context).apply { text = Build.MODEL; textSize = 20f; setTextColor(0xFF000000.toInt()); typeface = Fonts.medium; tracked() })
+            col.addView(TextView(context).apply { text = "Account, Backup & Purchases"; textSize = 13f; setTextColor(0xFF6D6D72.toInt()); tracked() })
+            r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(object : View(context) {
+                override fun onDraw(c: Canvas) = Glyphs.draw(c, Glyphs.G.CHEVRON_RIGHT, width / 2f, height / 2f, height.toFloat(), 0xFFC4C4C7.toInt())
+            }, LinearLayout.LayoutParams(dpi(16f), dpi(16f)))
+            addView(r, LinearLayout.LayoutParams(-1, -2))
+        }
     }
 
     // ------------------------------------------------------------------ building blocks
@@ -168,8 +259,10 @@ class IosSettingsActivity : Activity() {
         val sv = ScrollView(this)
         sv.isFillViewport = true
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(60f)) }
+        sv.tag = largeTitle != null
+        sv.setOnScrollChangeListener { _, _, y, _, _ -> if (stack.lastOrNull()?.second === sv) updateNav(y) }
         if (largeTitle != null) col.addView(TextView(this).apply {
-            text = largeTitle; textSize = 34f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(4f), dpi(2f), 0, dpi(10f)); letterSpacing = -0.01f
+            text = largeTitle; textSize = 34f; typeface = Fonts.bold; setTextColor(0xFF000000.toInt()); setPadding(dpi(4f), dpi(2f), 0, dpi(10f)); tracked()
         })
         col.build()
         sv.addView(col)
@@ -179,23 +272,24 @@ class IosSettingsActivity : Activity() {
 
     private fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
         if (header != null) addView(TextView(context).apply {
-            text = header.uppercase(Locale.getDefault()); textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(18f), 0, dpi(6f))
+            text = header.uppercase(Locale.getDefault()); textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(18f), 0, dpi(6f)); tag = HdrTag; tracked()
         })
         val group = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(22f) }
             clipToOutline = true
+            tag = GrpTag
         }
         group.rows()
         // separators between rows
         val n = group.childCount
         for (i in n - 1 downTo 1) group.addView(View(context).apply {
-            setBackgroundColor(0xFFC6C6C8.toInt())
+            setBackgroundColor(0xFFC6C6C8.toInt()); tag = SepTag
             layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dpi(0.4f))).apply { leftMargin = dpi(62f) }
         }, i)
         addView(group, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (header == null) dpi(20f) else 0 })
         if (footer != null) addView(TextView(context).apply {
-            text = footer; textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(6f), dpi(18f), 0)
+            text = footer; textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(6f), dpi(18f), 0); tag = HdrTag; tracked()
         })
     }
 
@@ -224,11 +318,12 @@ class IosSettingsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dpi(54f); setPadding(dpi(16f), dpi(6f), dpi(16f), dpi(6f))
             if (onClick != null) { setBackgroundResource(android.R.drawable.list_selector_background); setOnClickListener { onClick() } }
+            tag = title
         }
         if (glyph != null || bitmap != null) r.addView(iconView(glyph, color, bitmap), LinearLayout.LayoutParams(dpi(32f), dpi(32f)).apply { rightMargin = dpi(14f) })
-        val t = TextView(context).apply { text = title; textSize = 17f; setTextColor(titleColor); maxLines = 2 }
+        val t = TextView(context).apply { text = title; textSize = 17f; setTextColor(titleColor); maxLines = 2; tracked() }
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        val v = TextView(context).apply { text = value ?: ""; textSize = 17f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1 }
+        val v = TextView(context).apply { text = value ?: ""; textSize = 17f; setTextColor(0xFF8A8A8E.toInt()); maxLines = 1; tracked() }
         r.addView(v)
         if (accessory != null) r.addView(accessory)
         else if (chevron && onClick != null) r.addView(object : View(context) {
@@ -252,6 +347,8 @@ class IosSettingsActivity : Activity() {
 
     // ------------------------------------------------------------------ pages
     private fun buildMain(): View = scrollPage("Settings") {
+        addSearchField(this)
+        accountCard()
         section {
             row("Appearance", Glyphs.G.HALF, 0xFF1C1C1E.toInt(), value = if (Prefs.autoAppearance) "Automatic" else if (Prefs.darkMode) "Dark" else "Light",
                 onClick = { push("Appearance", buildAppearance()) })

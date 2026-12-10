@@ -124,11 +124,12 @@ class HomePagerView(context: Context) : ViewGroup(context) {
                 val dx = lastX - e.x
                 lastX = e.x
                 val max = (childCount - 1) * width
-                rawScroll += dx
-                val nx = when {
-                    rawScroll < 0f -> -Springs.rubber(-rawScroll, width.toFloat())
-                    rawScroll > max -> max + Springs.rubber(rawScroll - max, width.toFloat())
-                    else -> rawScroll
+                var nx = scrollX + dx
+                if (nx < 0 || nx > max) {
+                    // iOS rubber band: resistance grows with the distance already pulled past the edge
+                    val over = if (scrollX < 0) -scrollX else if (scrollX > max) scrollX - max else 0
+                    val k = 1f / (1f + over * 0.55f / width)
+                    nx = scrollX + dx * k * k
                 }
                 scrollTo(nx.roundToInt(), 0)
             }

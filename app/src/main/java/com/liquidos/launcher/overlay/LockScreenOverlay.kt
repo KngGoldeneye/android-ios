@@ -31,6 +31,8 @@ import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.LockWidgetRow
 import com.liquidos.launcher.ui.StatusBarView
 import com.liquidos.launcher.ui.WallpaperView
+import com.liquidos.launcher.ui.dp
+import com.liquidos.launcher.ui.dpi
 import com.liquidos.launcher.ui.invalidateGlass
 
 /**
@@ -246,26 +248,22 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     // ------------------------------------------------------------------ notification cards
-    private inner class NotifAdapter : RecyclerView.Adapter<NotifAdapter.VH>() {
+    private inner class NotifAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        /** The cards currently shown (at most [COLLAPSED] until the user taps "Show more"). */
         var items: List<LauncherNotificationService.Item> = emptyList()
-
         private var all: List<LauncherNotificationService.Item> = emptyList()
-        private val expanded = HashSet<String>()
-        /** Collapsed groups: key of the shown (newest) item -> how many more of that app are hidden. */
-        private val hidden = HashMap<String, Int>()
+        private var expanded = false
+        private val COLLAPSED = 3
 
-        /** iOS-style grouping: one card per app with "N more", tap to fan the group out. */
-        fun submit(list: List<LauncherNotificationService.Item>) { all = list; regroup() }
-
-        private fun regroup() {
-            hidden.clear()
-            val out = ArrayList<LauncherNotificationService.Item>()
-            for ((pkg, group) in all.groupBy { it.pkg }.entries.sortedByDescending { e -> e.value.maxOf { it.time } }) {
-                if (group.size == 1 || pkg in expanded) out.addAll(group)
-                else { out.add(group[0]); hidden[group[0].key] = group.size - 1 }
-            }
-            items = out; notifyDataSetChanged()
+        fun submit(list: List<LauncherNotificationService.Item>) {
+            all = list
+            if (list.size <= COLLAPSED) expanded = false
+            refresh()
         }
+        private fun refresh() { items = if (expanded || all.size <= COLLAPSED) all else all.take(COLLAPSED); notifyDataSetChanged() }
+        private fun hasFooter() = !expanded && all.size > COLLAPSED
+
+        inner class FooterVH(v: View) : RecyclerView.ViewHolder(v) { val label: TextView = v.findViewWithTag("label") }
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val icon: ImageView = v.findViewById(R.id.notif_icon)
@@ -275,12 +273,30 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             val text: TextView = v.findViewById(R.id.notif_text)
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-            VH(LayoutInflater.from(parent.context).inflate(R.layout.item_notification, parent, false))
+        override fun getItemViewType(position: Int) = if (hasFooter() && position == items.size) 1 else 0
 
-        override fun getItemCount() = items.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            if (viewType == 1) {
+                val ctx = parent.context
+                val glass = LiquidGlassView(ctx).apply { cornerRadius = ctx.dp(16f); glassStyle = LiquidGlassView.STYLE_DARK }
+                glass.addView(TextView(ctx).apply {
+                    tag = "label"; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); textSize = 11f; typeface = Fonts.medium
+                }, android.widget.FrameLayout.LayoutParams(-1, -1))
+                glass.layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(32f)).apply { topMargin = ctx.dpi(4f); leftMargin = ctx.dpi(8f); rightMargin = ctx.dpi(8f) }
+                return FooterVH(glass)
+            }
+            return VH(LayoutInflater.from(parent.context).inflate(R.layout.item_notification, parent, false))
+        }
 
-        override fun onBindViewHolder(h: VH, pos: Int) {
+        override fun getItemCount() = items.size + if (hasFooter()) 1 else 0
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, pos: Int) {
+            if (holder is FooterVH) {
+                holder.label.text = "Show ${all.size - items.size} more"
+                holder.itemView.setOnClickListener { expanded = true; refresh() }
+                return
+            }
+            val h = holder as VH
             val it = items[pos]
             val app = AppRepository.apps.values.firstOrNull { a -> a.packageName == it.pkg }
             h.icon.setImageBitmap(app?.icon)

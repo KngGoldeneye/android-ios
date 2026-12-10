@@ -83,8 +83,7 @@ class StatusBarView @JvmOverloads constructor(
         var x = (earR - total / 2f).coerceAtLeast(isl.right + gap)
         // cellular / airplane
         if (s.airplaneOn) {
-            p.color = fg; p.textSize = bh * 1.1f; p.textAlign = Paint.Align.LEFT; p.typeface = Fonts.regular
-            c.drawText("✈", x, cy + bh * 0.4f, p)
+            Glyphs.draw(c, Glyphs.G.AIRPLANE, x + cellW / 2f, cy, bh * 1.25f, fg)
         } else {
             for (i in 0..3) {
                 val bhh = maxH * (0.34f + 0.22f * i)
