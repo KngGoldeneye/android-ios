@@ -20,6 +20,9 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
     var active = false
         set(v) { field = v; invalidate() }
     var label: String? = null
+    /** Small text under the glyph (the stopwatch tile shows the elapsed time). */
+    var caption: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
     /** iOS 27 style: a rounded-square tile with the glyph on an inner disc that fills when active. */
     var innerDisc = false
     /** Glyph size as a fraction of the button (lock-screen buttons use a bigger glyph). */
@@ -57,7 +60,14 @@ class CcButton(context: Context, val glyph: Glyphs.G, val onColor: Int = 0xFFFFF
             if (circle) path.addOval(0f, 0f, w, h, Path.Direction.CW) else path.addRoundRect(RectF(0f, 0f, w, h), cornerRadius, cornerRadius, Path.Direction.CW)
             canvas.drawPath(path, p)
         }
-        Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * glyphScale, if (active) glyphOnColor else 0xFFFFFFFF.toInt())
+        val fg = if (active) glyphOnColor else 0xFFFFFFFF.toInt()
+        val cap = caption
+        if (cap != null) {
+            Glyphs.draw(canvas, glyph, w / 2, h * 0.4f, minOf(w, h) * glyphScale * 0.8f, fg)
+            p.color = fg; p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER
+            p.typeface = com.liquidos.launcher.ui.Fonts.medium; p.textSize = minOf(w, h) * 0.2f
+            canvas.drawText(cap, w / 2, h * 0.8f, p)
+        } else Glyphs.draw(canvas, glyph, w / 2, h / 2, minOf(w, h) * glyphScale, fg)
     }
 }
 
