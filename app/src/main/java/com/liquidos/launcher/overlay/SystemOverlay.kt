@@ -39,7 +39,7 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
 
     open val dismissDirection = Dismiss.UP
     open val dismissDistance: Float get() = height * 0.5f
-    open val stiffness = com.liquidos.launcher.ui.Springs.OVERLAY_STIFFNESS
+    open val stiffness: Float get() = com.liquidos.launcher.ui.Springs.OVERLAY.k
     /** Overlays that sit "above" others (Control Center over Lock Screen). */
     open val zLevel = 1
 
@@ -51,6 +51,7 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
             visibility = if (v <= 0.001f && !targetOpen) View.GONE else View.VISIBLE
         }
 
+    private var typoDone = false
     var targetOpen = false; private set
     val isOpen: Boolean get() = targetOpen
 
@@ -84,8 +85,8 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
         val was = targetOpen
         targetOpen = true
         visibility = View.VISIBLE
-        if (!was) { onWillOpen(); host.onOverlayOpened(this) }
-        spring.setSpring(SpringForce(1f).setDampingRatio(com.liquidos.launcher.ui.Springs.OVERLAY_DAMPING).setStiffness(stiffness))
+        if (!was) { if (!typoDone) { typoDone = true; com.liquidos.launcher.ui.Typo.applyTree(this) }; onWillOpen(); host.onOverlayOpened(this) }
+        spring.setSpring(SpringForce(1f).setDampingRatio(com.liquidos.launcher.ui.Springs.OVERLAY.d).setStiffness(stiffness))
         spring.setStartVelocity(velocity)
         spring.start()
         postDelayed({ if (targetOpen) onOpened() }, 220)

@@ -70,6 +70,7 @@ open class LiquidGlassView @JvmOverloads constructor(
     private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val contrastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var sharpShader: BitmapShader? = null
     private var blurShader: BitmapShader? = null
     private var boundSharp: Bitmap? = null
@@ -94,6 +95,7 @@ open class LiquidGlassView @JvmOverloads constructor(
         }
         rimPaint.strokeWidth = maxOf(1f, dp(0.75f))
         edgePaint.strokeWidth = dp(2.5f)
+        contrastPaint.strokeWidth = maxOf(1f, dp(1f))
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 if (circle) outline.setOval(0, 0, view.width, view.height)
@@ -173,6 +175,7 @@ open class LiquidGlassView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width == 0 || height == 0) return
+        if (A11y.reduceTransparency) { drawSolid(canvas); return }
         getLocationOnScreen(loc)
         val level = GlassEngine.level
         val ox = -loc[0].toFloat(); val oy = -loc[1].toFloat()
@@ -206,7 +209,8 @@ open class LiquidGlassView @JvmOverloads constructor(
             else -> if (Appearance.dark()) Color.argb((255 * (0.10f + 0.30f * level + 0.25f * highlight)).toInt(), 52, 52, 60)
                     else Color.argb((255 * (0.06f + 0.30f * level + 0.25f * highlight)).toInt(), 255, 255, 255)
         }
-        fillPaint.color = (tint and 0xFFFFFF) or ((Color.alpha(tint) * tintScale).toInt().coerceIn(0, 255) shl 24)
+        val boost = if (A11y.increaseContrast) 1.6f else 1f
+        fillPaint.color = (tint and 0xFFFFFF) or ((Color.alpha(tint) * tintScale * boost).toInt().coerceIn(0, 255) shl 24)
         canvas.drawPath(path, fillPaint)
         if (accentColor != 0) { fillPaint.color = accentColor; canvas.drawPath(path, fillPaint) }
         if (dim > 0f) { fillPaint.color = Color.argb((255 * dim).toInt().coerceIn(0, 255), 0, 0, 0); canvas.drawPath(path, fillPaint) }
@@ -216,6 +220,23 @@ open class LiquidGlassView @JvmOverloads constructor(
         canvas.drawPath(edgePath, edgePaint)
         // 5. specular rim
         if (drawRim) canvas.drawPath(rimPath, rimPaint)
+        if (A11y.increaseContrast) drawContrastEdge(canvas)
+    }
+
+    /** Reduce Transparency: an opaque system material instead of the wallpaper showing through. */
+    private fun drawSolid(canvas: Canvas) {
+        fillPaint.color = A11y.solid(glassStyle)
+        canvas.drawPath(path, fillPaint)
+        if (accentColor != 0) { fillPaint.color = (accentColor and 0xFFFFFF) or (minOf(Color.alpha(accentColor) * 2, 255) shl 24); canvas.drawPath(path, fillPaint) }
+        if (dim > 0f) { fillPaint.color = Color.argb((255 * dim).toInt().coerceIn(0, 255), 0, 0, 0); canvas.drawPath(path, fillPaint) }
+        if (drawRim) { contrastPaint.color = if (Appearance.dark()) 0x33FFFFFF else 0x1F000000; canvas.drawPath(rimPath, contrastPaint) }
+        if (A11y.increaseContrast) drawContrastEdge(canvas)
+    }
+
+    /** Increase Contrast: a definite 1dp edge that separates panels from whatever is behind them. */
+    private fun drawContrastEdge(canvas: Canvas) {
+        contrastPaint.color = if (Appearance.dark()) 0xA6FFFFFF.toInt() else 0x8C000000.toInt()
+        canvas.drawPath(rimPath, contrastPaint)
     }
 
     private fun getGlobalScaleX(): Float {

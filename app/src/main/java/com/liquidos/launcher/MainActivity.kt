@@ -48,6 +48,7 @@ import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.PageIndicatorView
 import com.liquidos.launcher.ui.StatusBarView
 import com.liquidos.launcher.ui.invalidateGlass
+import com.liquidos.launcher.ui.spring
 import com.liquidos.launcher.ui.widgets.CalendarRepository
 import com.liquidos.launcher.ui.widgets.WidgetActions
 import java.util.Calendar
@@ -75,6 +76,11 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private lateinit var controller: HomeScreenController
     private lateinit var adapter: HomePagerAdapter
 
+    private lateinit var zoomView: com.liquidos.launcher.ui.AppZoomView
+    /** Where the last app was launched from, so returning to Home can shrink back into the same icon. */
+    private var zoomBackRect: RectF? = null
+    private var zoomBackIcon: android.graphics.Bitmap? = null
+    private var zoomBackAt = 0L
     private val openOverlays = LinkedHashSet<SystemOverlay>()
     private var lastDay = -1
 
@@ -92,7 +98,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             Prefs.KEY_GRID, "labels" -> { applyProfile(); AppRepository.onGridChanged() }
             Prefs.KEY_LOCK -> setShowWhenLocked(Prefs.lockScreenEnabled)
             Prefs.KEY_HIDDEN -> adapter.refreshAll()
-            "dark_mode", "auto_appearance" -> applyAppearance()
+            "dark_mode", "auto_appearance", "home_dim", "home_blur", "parallax", "a11y_motion" -> applyAppearance()
         }
     }
     private val notifListener: () -> Unit = { adapter.refreshAll() }
@@ -116,6 +122,12 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         }
         setShowWhenLocked(Prefs.lockScreenEnabled)
         setContentView(R.layout.activity_main)
+        com.liquidos.launcher.core.Prompter.impl = { title, message, initial, done ->
+            // temporary system dialog until the in-launcher alert with the iOS keyboard replaces it
+            val input = android.widget.EditText(this).apply { setText(initial); setSelection(initial.length); setTextColor(0xFF000000.toInt()) }
+            android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(input)
+                .setPositiveButton("Done") { _, _ -> done(input.text.toString()) }.setNegativeButton("Cancel", null).show()
+        }
         hideSystemUi()
 
         root = findViewById(R.id.root)
@@ -126,6 +138,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         overlayLayer = findViewById(R.id.overlay_layer)
         island = com.liquidos.launcher.ui.IslandView(this).also { iv -> iv.suppressWhen = { openOverlays.any { it is LockScreenOverlay && it.locked } } }
         (overlayLayer.parent as FrameLayout).addView(island, FrameLayout.LayoutParams(-1, 10))
+        zoomView = com.liquidos.launcher.ui.AppZoomView(this)
+        (overlayLayer.parent as FrameLayout).addView(zoomView, FrameLayout.LayoutParams(-1, -1))
         volumeHud = com.liquidos.launcher.ui.VolumeHudView(this)
         (overlayLayer.parent as FrameLayout).addView(volumeHud, FrameLayout.LayoutParams(10, 10))
         dragLayer = findViewById(R.id.drag_layer)
@@ -183,13 +197,32 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         super.onDestroy()
     }
 
+    override fun onPause() {
+        super.onPause()
+        zoomView.hideNow()      // the app's window now covers us; nothing of the launch zoom should linger
+    }
+
+    /** Returning from an app we zoomed open: shrink the full-screen colour back into its icon while Home eases in. */
+    private fun playZoomBack() {
+        val r = zoomBackRect ?: return
+        val fresh = android.os.SystemClock.uptimeMillis() - zoomBackAt < 15 * 60_000L
+        zoomBackRect = null
+        if (!fresh || Prefs.reduceMotion || openOverlays.any { it is LockScreenOverlay && it.locked }) return
+        zoomView.close(r, zoomBackIcon)
+        homeContent.scaleX = 0.95f; homeContent.scaleY = 0.95f
+        homeContent.spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, 1f, com.liquidos.launcher.ui.Springs.APP_CLOSE)
+        homeContent.spring(androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 1f, com.liquidos.launcher.ui.Springs.APP_CLOSE)
+    }
+
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        playZoomBack()
         applyAppearance()
         WeatherRepository.refresh(this)
         val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         if (day != lastDay) { lastDay = day; AppRepository.refreshDynamicIcons() }
+        AppRepository.refreshIconStyleIfNeeded()
         if (Prefs.lockScreenEnabled && isKeyguardLocked() && !lockScreen.isOpen) lockScreen.lock()
         root.invalidateGlass()
     }
@@ -295,7 +328,11 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
 
     @Suppress("DEPRECATION")
     private fun applyAppearance() {
-        findViewById<com.liquidos.launcher.ui.WallpaperView>(R.id.wallpaper)?.dim = if (Prefs.isDarkNow()) 0.32f else 0f
+        findViewById<com.liquidos.launcher.ui.WallpaperView>(R.id.wallpaper)?.let { w ->
+            w.parallax = true
+            w.blurred = Prefs.homeBlur
+            w.dim = maxOf(if (Prefs.isDarkNow()) 0.32f else 0f, Prefs.homeDim)
+        }
     }
 
     private fun hideSystemUi() {
@@ -375,6 +412,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     }
 
     private fun onScreenOff() {
+        com.liquidos.launcher.core.Sounds.lock()
+        zoomBackRect = null
         openOverlays.toList().forEach { if (it !is LockScreenOverlay) it.closeImmediately() }
         controller.exitJiggle()
         pager.snapToPage(0, animate = false)
@@ -386,7 +425,14 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         // Remember what the launcher looked like when this app was opened, for its App Switcher card.
         // Skipped when launching from the switcher itself (it would only capture the switcher).
         if (openOverlays.none { it is AppSwitcherOverlay }) com.liquidos.launcher.core.SwitcherSnapshots.capture(root, app.key)
-        AppRepository.launch(this, app, from)
+        if (from != null && from.width > 0 && !Prefs.reduceMotion) {
+            // our own zoom: the icon grows to full screen, the app starts underneath, and on return it shrinks back
+            val l = IntArray(2); from.getLocationOnScreen(l)
+            val r = RectF(l[0].toFloat(), l[1].toFloat(), (l[0] + from.width).toFloat(), (l[1] + from.height).toFloat())
+            zoomBackRect = r; zoomBackIcon = app.icon; zoomBackAt = android.os.SystemClock.uptimeMillis()
+            zoomView.open(r, app.icon)
+            root.postDelayed({ AppRepository.launch(this, app, from, systemAnimation = false) }, 90)
+        } else AppRepository.launch(this, app, from)
     }
 
     override fun startIntentSafely(intent: Intent) {
@@ -473,6 +519,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun openBattery() = startIntentSafely(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
     override fun requestWeatherPermission() = requestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     override fun requestCalendarPermission() = requestPermission(Manifest.permission.READ_CALENDAR)
+    override fun requestPhotosPermission() = requestPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
 
     @Suppress("unused")
     private fun openAndroidSettings() = startIntentSafely(Intent(Settings.ACTION_SETTINGS))

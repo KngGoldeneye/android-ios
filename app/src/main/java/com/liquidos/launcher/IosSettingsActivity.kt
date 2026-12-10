@@ -61,8 +61,8 @@ class IosSettingsActivity : Activity() {
     private lateinit var titleView: TextView
     private lateinit var backView: TextView
     private val stack = ArrayList<Pair<String, View>>()
-    private val main = Handler(Looper.getMainLooper())
-    private val io = com.liquidos.launcher.core.Background.serial()
+    internal val main = Handler(Looper.getMainLooper())
+    internal val io = com.liquidos.launcher.core.Background.serial()
     private var pinUnlocked = false
     private var islandView: View? = null
 
@@ -140,7 +140,7 @@ class IosSettingsActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ navigation
-    private fun push(title: String, page: View, animate: Boolean = true) {
+    internal fun push(title: String, page: View, animate: Boolean = true) {
         val prev = stack.lastOrNull()?.second
         stack.add(title to page)
         pages.addView(page, FrameLayout.LayoutParams(-1, -1))
@@ -152,7 +152,7 @@ class IosSettingsActivity : Activity() {
         refreshTop()
     }
 
-    private fun pop() {
+    internal fun pop() {
         if (stack.size <= 1) { goHome(); return }
         val (_, page) = stack.removeAt(stack.lastIndex)
         val prev = stack.last().second
@@ -259,7 +259,7 @@ class IosSettingsActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ building blocks
-    private fun scrollPage(largeTitle: String? = null, build: LinearLayout.() -> Unit): View {
+    internal fun scrollPage(largeTitle: String? = null, build: LinearLayout.() -> Unit): View {
         val sv = ScrollView(this)
         sv.isFillViewport = true
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(4f), dpi(16f), dpi(60f)) }
@@ -274,7 +274,7 @@ class IosSettingsActivity : Activity() {
         return sv
     }
 
-    private fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
+    internal fun LinearLayout.section(header: String? = null, footer: String? = null, rows: LinearLayout.() -> Unit) {
         if (header != null) addView(TextView(context).apply {
             text = header.uppercase(Locale.getDefault()); textSize = 12f; setTextColor(0xFF6D6D72.toInt()); setPadding(dpi(18f), dpi(18f), 0, dpi(6f)); tag = HdrTag; tracked()
         })
@@ -315,7 +315,7 @@ class IosSettingsActivity : Activity() {
         }
     }
 
-    private fun LinearLayout.row(title: String, glyph: Glyphs.G? = null, color: Int = 0xFF8E8E93.toInt(), value: String? = null,
+    internal fun LinearLayout.row(title: String, glyph: Glyphs.G? = null, color: Int = 0xFF8E8E93.toInt(), value: String? = null,
                                  chevron: Boolean = true, titleColor: Int = 0xFF000000.toInt(), bitmap: Bitmap? = null,
                                  accessory: View? = null, onClick: (() -> Unit)? = null): TextView {
         val r = LinearLayout(context).apply {
@@ -337,12 +337,12 @@ class IosSettingsActivity : Activity() {
         return v
     }
 
-    private fun LinearLayout.switchRow(title: String, glyph: Glyphs.G?, color: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    internal fun LinearLayout.switchRow(title: String, glyph: Glyphs.G?, color: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
         val sw = IosSwitch(context).apply { setCheckedImmediate(checked); this.onChange = onChange }
         row(title, glyph, color, chevron = false, accessory = sw)
     }
 
-    private fun open(intent: Intent) {
+    internal fun open(intent: Intent) {
         try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (e: ActivityNotFoundException) { Toast.makeText(this, "Not available on this device", Toast.LENGTH_SHORT).show() }
     }
@@ -398,7 +398,7 @@ class IosSettingsActivity : Activity() {
             row("Display & Brightness", Glyphs.G.DISPLAY, 0xFF007AFF.toInt(), onClick = { push("Display & Brightness", buildDisplay()) })
             row("Sounds & Haptics", Glyphs.G.HAPTICS, 0xFFFF2D55.toInt(), onClick = { push("Sounds & Haptics", buildSounds()) })
             row("Battery", Glyphs.G.BATTERY, 0xFF34C759.toInt(), value = "${sm.batteryLevel}%", onClick = { push("Battery", buildBattery()) })
-            row("Accessibility", Glyphs.G.ACCESSIBILITY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            row("Accessibility", Glyphs.G.ACCESSIBILITY, 0xFF007AFF.toInt(), onClick = { push("Accessibility", buildAccessibility()) })
             row("Privacy & Security", Glyphs.G.PRIVACY, 0xFF007AFF.toInt(), onClick = { open(Intent(Settings.ACTION_PRIVACY_SETTINGS)) })
             row("Storage", Glyphs.G.STORAGE, 0xFF8E8E93.toInt(), onClick = { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) })
             row("Apps", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), onClick = { open(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) })
@@ -414,13 +414,13 @@ class IosSettingsActivity : Activity() {
     private fun versionName() = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
 
     /** Light / Dark phone previews, Automatic switch and the Liquid Glass row, like iOS Settings → Appearance. */
-    private fun checkAccessory(selected: () -> Boolean): View = object : View(this) {
+    internal fun checkAccessory(selected: () -> Boolean): View = object : View(this) {
         init { minimumWidth = dpi(22f); minimumHeight = dpi(22f) }
         override fun onDraw(c: Canvas) { if (selected()) Glyphs.draw(c, Glyphs.G.CHECK, width / 2f, height / 2f, height * 0.8f, 0xFF007AFF.toInt()) }
     }
 
     /** A row of round colour swatches; the one equal to [current] gets a ring. [onPick] gets the colour. */
-    private fun swatchRow(colors: IntArray, current: () -> Int, onPick: (Int) -> Unit): View {
+    internal fun swatchRow(colors: IntArray, current: () -> Int, onPick: (Int) -> Unit): View {
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(dpi(10f), dpi(14f), dpi(10f), dpi(14f)) }
         val views = ArrayList<View>()
         for (col in colors) {
@@ -660,6 +660,8 @@ class IosSettingsActivity : Activity() {
                 catch (_: SecurityException) { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }
             }
             switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            switchRow("Lock Sound", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockSound) { Prefs.lockSound = it; if (it) com.liquidos.launcher.core.Sounds.lock() }
+            switchRow("Keyboard Clicks", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.keyClicks) { Prefs.keyClicks = it; if (it) com.liquidos.launcher.core.Sounds.keyClick() }
             row("More Sound Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
         }
     }
@@ -689,6 +691,7 @@ class IosSettingsActivity : Activity() {
             })
             switchRow("Also Set as Android Wallpaper", null, 0, Prefs.alsoSetSystemWallpaper) { Prefs.alsoSetSystemWallpaper = it }
         }
+        wallpaperBehaviour(this)
         val grid = LinearLayout(this@IosSettingsActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val thumbW = (resources.displayMetrics.widthPixels - dpi(28f)) / 4 - dpi(8f)
         val thumbH = (thumbW * GlassEngine.screenH / GlassEngine.screenW.toFloat()).toInt()

@@ -173,6 +173,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     override fun onWillOpen() {
+        wallpaper.parallax = true
+        wallpaper.dim = com.liquidos.launcher.core.Prefs.lockDim
         if (width > 0) onSizeChanged(width, height, width, height)   // clock style / size may have changed in Settings
         LauncherNotificationService.add(notifListener)
         SystemStateMonitor.add(stateListener)

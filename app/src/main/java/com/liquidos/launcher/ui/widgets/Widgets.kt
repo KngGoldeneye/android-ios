@@ -77,6 +77,15 @@ object WidgetFactory {
         WidgetType.CALENDAR -> CalendarWidget(ctx).also { it.actions = actions; it.options = item.options }
         WidgetType.DASHBOARD -> DashboardWidget(ctx).also { it.actions = actions }
         WidgetType.STACK -> StackWidget(ctx).also { it.actions = actions; it.options = item.options }
+        WidgetType.NOTES -> NotesWidget(ctx, item, false).also { it.actions = actions }
+        WidgetType.NOTES_WIDE -> NotesWidget(ctx, item, true).also { it.actions = actions }
+        WidgetType.REMINDERS -> RemindersWidget(ctx, item, false).also { it.actions = actions }
+        WidgetType.REMINDERS_WIDE -> RemindersWidget(ctx, item, true).also { it.actions = actions }
+        WidgetType.PHOTOS, WidgetType.PHOTOS_WIDE, WidgetType.PHOTOS_LARGE -> PhotosWidget(ctx, item).also { it.actions = actions }
+        WidgetType.ACTIVITY -> ActivityWidget(ctx, item).also { it.actions = actions }
+        WidgetType.STOCKS -> StocksWidget(ctx, item, false).also { it.actions = actions }
+        WidgetType.STOCKS_WIDE -> StocksWidget(ctx, item, true).also { it.actions = actions }
+        WidgetType.CALENDAR_MONTH -> CalendarMonthWidget(ctx, item).also { it.actions = actions; it.options = item.options }
     }
 }
 
@@ -87,6 +96,7 @@ interface WidgetActions {
     fun openBattery()
     fun requestWeatherPermission()
     fun requestCalendarPermission()
+    fun requestPhotosPermission()
 }
 
 /** Base: a LiquidGlassView with live data subscriptions while attached. */
@@ -134,6 +144,16 @@ abstract class BaseWidget(ctx: Context) : LiquidGlassView(ctx), SystemStateMonit
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         cornerRadius = min(w, h) * 0.135f
         super.onSizeChanged(w, h, oldw, oldh)
+    }
+
+    override fun onDraw(c: Canvas) {
+        // Home Screen icon style carries over to widgets: Clear = clearer glass, Dark = a darker body
+        when (com.liquidos.launcher.core.IconStyle.resolve(com.liquidos.launcher.core.Prefs.iconStyle)) {
+            com.liquidos.launcher.core.IconStyle.CLEAR -> { if (tintScale != 0.35f) tintScale = 0.35f }
+            com.liquidos.launcher.core.IconStyle.DARK -> { if (tintScale != 1f) tintScale = 1f; if (glassStyle != STYLE_DARK) glassStyle = STYLE_DARK }
+            else -> { if (tintScale != 1f) tintScale = 1f; if (glassStyle != STYLE_LIGHT) glassStyle = STYLE_LIGHT }
+        }
+        super.onDraw(c)
     }
 
     protected fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, tf: android.graphics.Typeface, color: Int = Color.WHITE,

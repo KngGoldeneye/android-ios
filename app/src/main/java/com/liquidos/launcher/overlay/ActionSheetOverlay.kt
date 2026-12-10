@@ -22,13 +22,21 @@ class ActionSheetOverlay(context: Context, host: OverlayHost) : SystemOverlay(co
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val group = LiquidGlassView(context).apply { glassStyle = LiquidGlassView.STYLE_CHROME; cornerRadius = dp(16f) }
     private val groupList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    /** Long lists (the widget gallery) scroll inside the sheet instead of running off the screen. */
+    private val scroll = object : android.widget.ScrollView(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            val cap = (this@ActionSheetOverlay.height * 0.62f).toInt().coerceAtLeast(dpi(220f))
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST))
+        }
+    }.apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
     private val cancel = LiquidGlassView(context).apply { glassStyle = LiquidGlassView.STYLE_CHROME; cornerRadius = dp(16f) }
 
     init {
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val m = dpi(8f)
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(m, 0, m, m) })
-        group.addView(groupList)
+        scroll.addView(groupList)
+        group.addView(scroll)
         column.addView(group)
         val cancelLabel = row("Cancel", false, bold = true) { close() }
         cancel.addView(cancelLabel)
@@ -71,6 +79,8 @@ class ActionSheetOverlay(context: Context, host: OverlayHost) : SystemOverlay(co
         scrim.alpha = c
         column.translationY = (1f - p) * (column.height + dpi(16f)).coerceAtLeast(dpi(200f))
     }
+
+    override fun canStartDismiss(x: Float, y: Float) = !(scroll.canScrollVertically(1) || scroll.canScrollVertically(-1))
 
     override fun onBackgroundTap(x: Float, y: Float) = close()
 }

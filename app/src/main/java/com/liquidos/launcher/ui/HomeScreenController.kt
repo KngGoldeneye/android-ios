@@ -120,7 +120,7 @@ class HomeScreenController(
         // iOS: long-press a widget for its menu
         val t = host.item.type
         sheet().show(t.title, listOfNotNull(
-            if (WidgetConfig.schema(t).isNotEmpty()) ActionSheetOverlay.Action("Edit Widget") { showWidgetEdit(host.item) } else null,
+            if (WidgetConfig.schema(t).isNotEmpty() || WidgetConfig.textOption(t).isNotEmpty()) ActionSheetOverlay.Action("Edit Widget") { showWidgetEdit(host.item) } else null,
             ActionSheetOverlay.Action("Edit Home Screen") { enterJiggle() },
             ActionSheetOverlay.Action("Remove Widget", true) { removeItem(host.item) }
         ))
@@ -130,14 +130,28 @@ class HomeScreenController(
     /** Each row shows an option and its current value; tapping it steps to the next value and re-opens the sheet. */
     fun showWidgetEdit(item: WidgetItem) {
         val schema = WidgetConfig.schema(item.type)
-        if (schema.isEmpty()) return
-        sheet().show("Edit “${item.type.title}”", schema.map { o ->
+        val texts = WidgetConfig.textOption(item.type)
+        if (schema.isEmpty() && texts.isEmpty()) return
+        val actions = schema.map { o ->
             ActionSheetOverlay.Action("${o.title}: ${o.label(item.options[o.key])}") {
                 WidgetConfig.cycle(item, o)
                 AppRepository.commit()
                 showWidgetEdit(item)
             }
-        })
+        } + texts.map { t ->
+            ActionSheetOverlay.Action(t.label) {
+                if (t.key == "items") {
+                    // Reminders: drop the ticked ones
+                    val keep = item.options["items"].orEmpty().split('\n').filter { it.startsWith("o|") }
+                    if (keep.isEmpty()) item.options.remove("items") else item.options["items"] = keep.joinToString("\n")
+                    AppRepository.commit()
+                } else com.liquidos.launcher.core.Prompter.text(t.title, t.hint, item.options[t.key].orEmpty()) { v ->
+                    if (v.isBlank()) item.options.remove(t.key) else item.options[t.key] = v.trim()
+                    AppRepository.commit()
+                }
+            }
+        }
+        sheet().show("Edit “${item.type.title}”", actions)
     }
     override fun onWidgetRemove(host: WidgetHostView) {
         sheet().show("Remove “${host.item.type.title}” widget?", listOf(

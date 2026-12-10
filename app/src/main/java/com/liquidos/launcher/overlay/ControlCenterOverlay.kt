@@ -167,7 +167,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         override fun setValue(o: ControlCenterOverlay, v: Float) { o.panelProgress = v; o.applyPanel(v) }
     }).apply {
         setMinimumVisibleChange(0.002f)
-        setSpring(SpringForce().setStiffness(Springs.MORPH_STIFFNESS).setDampingRatio(Springs.MORPH_DAMPING))
+        setSpring(Springs.force(Springs.MORPH))
         addEndListener { _, _, value, _ -> if (!panelOpen && value <= 0.01f) finishPanel() }
     }
 
@@ -526,6 +526,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         scrim.visibility = View.VISIBLE; holder.visibility = View.VISIBLE
         src.alpha = 0f
         panelProgress = 0f; applyPanel(0f)
+        panelSpring.spring = Springs.force(Springs.MORPH)
         panelSpring.animateToFinalPosition(1f)
     }
 

@@ -89,7 +89,7 @@ object Prefs {
     /** Home-screen icon look (Settings → Appearance → Icon Style): 0 Default, 1 Dark, 2 Clear, 3 Tinted. */
     var iconStyle: Int
         get() = sp.getInt("icon_style", 0)
-        set(v) = sp.edit().putInt("icon_style", v.coerceIn(0, 3)).apply()
+        set(v) = sp.edit().putInt("icon_style", v.coerceIn(0, 4)).apply()
     var iconTint: Int
         get() = sp.getInt("icon_tint", 0xFF0A84FF.toInt())
         set(v) = sp.edit().putInt("icon_tint", v).apply()
@@ -142,6 +142,66 @@ object Prefs {
     var weatherCache: String?
         get() = sp.getString("weather", null)
         set(v) = sp.edit().putString("weather", v).apply()
+
+    // ---------- Accessibility (Settings → Accessibility → Display & Motion) ----------
+    /** Solid system materials instead of the blurred wallpaper behind glass panels. */
+    var reduceTransparency: Boolean
+        get() = sp.getBoolean("a11y_transparency", false)
+        set(v) = sp.edit().putBoolean("a11y_transparency", v).apply()
+    /** Springs settle without bounce, parallax is off and transitions are shorter cross-fades. */
+    var reduceMotion: Boolean
+        get() = sp.getBoolean("a11y_motion", false)
+        set(v) = sp.edit().putBoolean("a11y_motion", v).apply()
+    /** Stronger glass edges, opaque-ish tint and darker secondary text. */
+    var increaseContrast: Boolean
+        get() = sp.getBoolean("a11y_contrast", false)
+        set(v) = sp.edit().putBoolean("a11y_contrast", v).apply()
+
+    // ---------- Sounds ----------
+    var lockSound: Boolean
+        get() = sp.getBoolean("snd_lock", true)
+        set(v) = sp.edit().putBoolean("snd_lock", v).apply()
+    var keyClicks: Boolean
+        get() = sp.getBoolean("snd_keys", true)
+        set(v) = sp.edit().putBoolean("snd_keys", v).apply()
+
+    // ---------- Wallpaper behaviour ----------
+    /** Wallpaper shifts a few pixels as the phone tilts (off with Reduce Motion). */
+    var parallax: Boolean
+        get() = sp.getBoolean("parallax", true)
+        set(v) = sp.edit().putBoolean("parallax", v).apply()
+    /** Extra darkening of the Home Screen / Lock Screen wallpaper, 0..0.6. */
+    var homeDim: Float
+        get() = sp.getFloat("home_dim", 0f)
+        set(v) = sp.edit().putFloat("home_dim", v.coerceIn(0f, 0.6f)).apply()
+    var lockDim: Float
+        get() = sp.getFloat("lock_dim", 0f)
+        set(v) = sp.edit().putFloat("lock_dim", v.coerceIn(0f, 0.6f)).apply()
+    /** Blur the Home Screen wallpaper (Settings → Wallpaper → Blur). */
+    var homeBlur: Boolean
+        get() = sp.getBoolean("home_blur", false)
+        set(v) = sp.edit().putBoolean("home_blur", v).apply()
+
+    // ---------- StandBy ----------
+    var standBy: Boolean
+        get() = sp.getBoolean("standby", true)
+        set(v) = sp.edit().putBoolean("standby", v).apply()
+    /** StandBy turns red and dim in a dark room (Dark Mode / after 19:00 as the proxy for "dark"). */
+    var standByNight: Boolean
+        get() = sp.getBoolean("standby_night", true)
+        set(v) = sp.edit().putBoolean("standby_night", v).apply()
+    /** 0 Digital, 1 Analog, 2 Large numerals with date. */
+    var standByStyle: Int
+        get() = sp.getInt("standby_style", 0)
+        set(v) = sp.edit().putInt("standby_style", v.coerceIn(0, 2)).apply()
+
+    /** Free-form JSON blobs for features with several records (Focus modes, Notes / Reminders widgets, stock symbols). */
+    fun getString(key: String, def: String?): String? = sp.getString(key, def)
+    fun putString(key: String, v: String?) = sp.edit().putString(key, v).apply()
+    fun getInt(key: String, def: Int): Int = sp.getInt(key, def)
+    fun putInt(key: String, v: Int) = sp.edit().putInt(key, v).apply()
+    fun getBool(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
+    fun putBool(key: String, v: Boolean) = sp.edit().putBoolean(key, v).apply()
 
     // ---------- Digital-detox PIN ----------
     val hasPin: Boolean get() = sp.getString("pin", null) != null
