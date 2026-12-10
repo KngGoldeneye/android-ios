@@ -43,6 +43,9 @@ open class LiquidGlassView @JvmOverloads constructor(
 
     var cornerRadius: Float = dp(22f)
         set(v) { field = v; rebuild(); invalidate() }
+    /** Scales the white/dark body tint (1 = normal, lower = clearer glass, e.g. the dock). */
+    var tintScale = 1f
+        set(v) { field = v; invalidate() }
     var glassStyle: Int = STYLE_LIGHT
         set(v) { field = v; invalidate() }
     var squircle = false
@@ -203,7 +206,7 @@ open class LiquidGlassView @JvmOverloads constructor(
             else -> if (Appearance.dark()) Color.argb((255 * (0.10f + 0.30f * level + 0.25f * highlight)).toInt(), 52, 52, 60)
                     else Color.argb((255 * (0.06f + 0.30f * level + 0.25f * highlight)).toInt(), 255, 255, 255)
         }
-        fillPaint.color = tint
+        fillPaint.color = (tint and 0xFFFFFF) or ((Color.alpha(tint) * tintScale).toInt().coerceIn(0, 255) shl 24)
         canvas.drawPath(path, fillPaint)
         if (accentColor != 0) { fillPaint.color = accentColor; canvas.drawPath(path, fillPaint) }
         if (dim > 0f) { fillPaint.color = Color.argb((255 * dim).toInt().coerceIn(0, 255), 0, 0, 0); canvas.drawPath(path, fillPaint) }

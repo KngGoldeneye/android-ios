@@ -277,6 +277,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             bottomMargin = dockBottom; gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
         }
         dockGlass.cornerRadius = p.dockCorner
+        dockGlass.tintScale = 0.6f   // clearer, lighter dock like iOS 26
         dockGlass.setPadding(p.sidePadding / 2, 0, p.sidePadding / 2, 0)
         // the Search pill / page dots sit fully above the dock, never under it
         val dockTop = p.screenH - dockBottom - p.dockH
