@@ -40,6 +40,8 @@ object GlassEngine {
     /** Dominant hue of the wallpaper, as a vivid colour (Control Center / widget tint) and a light pastel (lock clock). */
     @Volatile var accent: Int = 0xFF0A84FF.toInt(); private set
     @Volatile var accentLight: Int = 0xFFBFDFFF.toInt(); private set
+    /** Wallpaper pixels of the depth ribbon (top 45% of the screen), drawn over the Lock Screen clock; null if none. */
+    @Volatile var depth: Bitmap? = null; private set
 
     const val BLUR_SCALE = 0.25f
 
@@ -76,13 +78,22 @@ object GlassEngine {
             val blur = BlurUtil.blur(app, BlurUtil.downscale(src, BLUR_SCALE), 14f)
             val lum = computeLuminance(blur)
             val hue = computeHue(blur)
+            val dm = if (id >= 0) WallpaperFactory.depthMask(id, w, h) else null
+            val dp = dm?.let { m ->
+                val out = Bitmap.createBitmap(m.width, m.height, Bitmap.Config.ARGB_8888)
+                val c = Canvas(out)
+                c.drawBitmap(src, 0f, 0f, null)
+                c.drawBitmap(m, 0f, 0f, Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
+                m.recycle(); out
+            }
             main.post {
                 val oldW = wallpaper; val oldB = blurred
-                wallpaper = src; blurred = blur; luminance = lum
+                val oldD = depth
+                wallpaper = src; blurred = blur; luminance = lum; depth = dp
                 hue?.let { accent = android.graphics.Color.HSVToColor(floatArrayOf(it, 0.72f, 0.92f)); accentLight = android.graphics.Color.HSVToColor(floatArrayOf(it, 0.28f, 1f)) }
                 notifyListeners()
                 // recycle after views re-bound shaders
-                main.postDelayed({ if (oldW !== wallpaper) oldW?.recycle(); if (oldB !== blurred) oldB?.recycle() }, 500)
+                main.postDelayed({ if (oldW !== wallpaper) oldW?.recycle(); if (oldB !== blurred) oldB?.recycle(); if (oldD !== depth) oldD?.recycle() }, 500)
             }
         }
     }

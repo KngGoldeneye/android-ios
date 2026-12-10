@@ -50,6 +50,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private val wallpaper = WallpaperView(context)
     private val content = android.widget.FrameLayout(context)
+    private val depthView = com.liquidos.launcher.ui.DepthOverlayView(context)
     private val status = StatusBarView(context).apply { showClock = false }
     private val padlock = object : View(context) {
         var open = false
@@ -82,7 +83,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
         addView(wallpaper, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        listOf(status, padlock, clock, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
+        listOf(status, padlock, clock, depthView, widgets, list, emptyHint, torch, camera, hint, indicator).forEach { content.addView(it, LayoutParams(0, 0)) }
         addView(faceId, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         torch.circle = true; camera.circle = true
         list.layoutManager = LinearLayoutManager(context)
@@ -125,6 +126,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         val clockTop = pr.statusBarH + dp(2f)
         val clockH = clock.desiredHeight(w)
         lp(clock, 0, clockTop, w, clockH)
+        lp(depthView, 0, 0, w, (h * 0.45f).toInt())
         // BELOW CLOCK: compact single-row glass widget strip
         val wTop = clockTop + clockH + dp(12f)
         val wH = dp(44f)
