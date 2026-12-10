@@ -139,8 +139,9 @@ object IosIconPackManager {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         if (rep != null) {
+            // Real artwork: already shaped (transparent corners), so draw it untouched, no mask, gloss or overdrawn face.
             drawRes(ctx, c, rep.res, size)
-            drawLiveFace(c, rep.res, size)
+            return square
         } else {
             val d = try { info.getIcon(0) } catch (t: Throwable) { null }
             drawForeign(ctx, c, d, size)
@@ -152,8 +153,7 @@ object IosIconPackManager {
         val square = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(square)
         drawRes(ctx, c, res, size)
-        drawLiveFace(c, res, size)
-        return mask(square, size)
+        return square
     }
 
     private fun drawRes(ctx: Context, c: Canvas, res: Int, size: Int) {
@@ -200,7 +200,7 @@ object IosIconPackManager {
 
     /** Hour/minute hands and orange second hand for the current time. */
     fun isClock(ctx: Context, cn: android.content.ComponentName) =
-        replacementFor(ctx, cn.packageName, cn.className)?.res == R.drawable.ic_ios_clock
+        false && replacementFor(ctx, cn.packageName, cn.className)?.res == R.drawable.ic_ios_clock  // the artwork already has its own hands
 
     fun drawClockHands(c: Canvas, size: Int) {
         val now = Calendar.getInstance()
