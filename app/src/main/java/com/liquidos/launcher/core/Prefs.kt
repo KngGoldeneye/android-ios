@@ -118,6 +118,11 @@ object Prefs {
         get() = sp.getString("cc_controls", null)
         set(v) = sp.edit().putString("cc_controls", v).apply()
 
+    /** Clock strength from the Font & Color slider: 0.35 (faint) … 1 (full). */
+    var clockOpacity: Float
+        get() = sp.getFloat("clock_opacity", 1f)
+        set(v) = sp.edit().putFloat("clock_opacity", v.coerceIn(0.35f, 1f)).apply()
+
     /** Lock Screen dims after a few idle seconds (an Always-On look) and wakes with a transition on touch / screen-on. */
     var lockAod: Boolean
         get() = sp.getBoolean("lock_aod", true)

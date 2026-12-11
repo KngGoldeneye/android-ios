@@ -57,6 +57,14 @@ object LockScreens {
         cache.remove(s.wallpaper); save(); fire()
     }
 
+    /** Steps [s]'s wallpaper forwards (+1) or backwards (-1) through Same as Home and every built-in one (the edit-mode swipe). */
+    fun stepWallpaper(s: Screen, dir: Int) {
+        val n = WallpaperFactory.specs.size
+        val slots = n + 1                              // -1 (Same as Home) … n-1
+        s.wallpaper = ((s.wallpaper + 1 + dir + slots) % slots) - 1
+        save(); fire()
+    }
+
     /** Cycles the linked Focus of [s]: none, then each Focus in turn. */
     fun cycleFocus(s: Screen) {
         val ids = listOf<String?>(null) + FocusManager.list.map { it.id }
@@ -65,6 +73,8 @@ object LockScreens {
         if (next != null) list.filter { it !== s && it.focusId == next }.forEach { it.focusId = null }
         s.focusId = next; save(); followFocus(); fire()
     }
+
+    fun get(id: String): Screen? = list.firstOrNull { it.id == id }
 
     fun wallpaperName(s: Screen): String =
         if (s.wallpaper < 0) "Same as Home" else WallpaperFactory.specs.getOrNull(s.wallpaper)?.name ?: "Wallpaper"

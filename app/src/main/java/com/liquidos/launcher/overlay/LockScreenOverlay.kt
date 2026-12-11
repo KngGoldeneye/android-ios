@@ -65,6 +65,13 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     private val clock = GlassClockView(context)
     private val activity = com.liquidos.launcher.ui.LockActivityView(context)
     private val editor = com.liquidos.launcher.ui.LockEditorView(context).apply { visibility = View.GONE }
+    /** iOS flow: long-press → chooser (carousel) → Customize (Cancel/Done + outlines) → tap the clock for Font & Color. */
+    private val chooserBackdrop = WallpaperView(context).apply { blurred = true; dim = 0.5f; visibility = View.GONE }
+    private val chooser = com.liquidos.launcher.ui.LockChooserView(context).apply { visibility = View.GONE }
+    private val chrome = com.liquidos.launcher.ui.LockEditChrome(context).apply { visibility = View.GONE }
+    private enum class Mode { NORMAL, CHOOSER, EDIT }
+    private var mode = Mode.NORMAL
+    private var snapshot: Map<String, Any?> = emptyMap()
     private val focusPill = com.liquidos.launcher.ui.FocusPillView(context)
     private val widgets = LockWidgetRow(context)
     private val list = RecyclerView(context)
@@ -103,10 +110,22 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         content.addView(focusPill, LayoutParams(0, 0))
         content.addView(activity, LayoutParams(0, 0))
         activity.onHeightChanged = { if (width > 0) onSizeChanged(width, height, width, height) }
+        addView(chooserBackdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(chooser, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(chrome, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(editor, LayoutParams(0, 0))
-        editor.onChange = { clock.invalidate(); widgets.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
+        chooser.onChoose = { id -> LockScreens.select(id); hideChooser() }
+        chooser.onCustomize = { id -> LockScreens.select(id); hideChooser(); enterEdit() }
+        chooser.onAdd = { val sc = LockScreens.create(); chooser.show(sc.id); hideChooser(); enterEdit() }
+        chooser.onDelete = { id -> LockScreens.delete(id); chooser.show(LockScreens.activeId) }
+        chooser.onFocus = { id -> LockScreens.get(id)?.let { LockScreens.cycleFocus(it) }; chooser.invalidate() }
+        chrome.onCancel = { cancelEdit() }
+        chrome.onDone = { finishEdit() }
+        chrome.onClock = { openEditor() }
+        chrome.onDate = { Prefs.putInt("lock_date_style", (Prefs.getInt("lock_date_style", 0) + 1) % 3); clock.invalidate() }
+        chrome.onSwipe = { dir -> LockScreens.stepWallpaper(LockScreens.active, dir) }
+        editor.onChange = { applyDim(dimAmt); clock.invalidate(); widgets.invalidate(); if (width > 0) { onSizeChanged(width, height, width, height); if (mode == Mode.EDIT) setEditUi(true) } }
         editor.onDone = { closeEditor() }
-        editor.onScreensChanged = { applyScreen(animatedDir = 0) }
         addView(faceId, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         torch.circle = true; camera.circle = true
         list.layoutManager = LinearLayoutManager(context)
@@ -193,29 +212,88 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private fun margin0(w: Int) = (12 * resources.displayMetrics.density).toInt()
 
-    override fun onBackPressed(): Boolean { if (editor.visibility == View.VISIBLE) { closeEditor(); return true }; if (!locked) close(); return true }
-
-    /** Long-press the Lock Screen to edit the clock's font, height and colour (only when unlocked, like iOS asks for Face ID first). */
-    override fun onBackgroundLongPress(x: Float, y: Float) {
-        if (locked) { host.requestUnlock { ok -> if (ok) { locked = false; openEditor() } }; return }
-        openEditor()
+    override fun onBackPressed(): Boolean {
+        if (editor.visibility == View.VISIBLE) { closeEditor(); return true }
+        when (mode) { Mode.EDIT -> { cancelEdit(); return true }; Mode.CHOOSER -> { hideChooser(); return true }; else -> {} }
+        if (!locked) close(); return true
     }
+
+    /** Long-press the Lock Screen to open the chooser (only when unlocked, like iOS asks for Face ID first). */
+    override fun onBackgroundLongPress(x: Float, y: Float) {
+        if (mode != Mode.NORMAL) return
+        if (locked) { host.requestUnlock { ok -> if (ok) { locked = false; showChooser() } }; return }
+        showChooser()
+    }
+
+    // ---- chooser
+    private fun showChooser() {
+        if (mode != Mode.NORMAL) return
+        mode = Mode.CHOOSER
+        Haptics.rigid(this); removeCallbacks(dimRun)
+        chooser.show(LockScreens.activeId)
+        for (v in listOf<View>(chooserBackdrop, chooser)) { v.visibility = View.VISIBLE; v.alpha = 0f; v.animate().alpha(1f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 240).start() }
+        content.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(240).start()
+    }
+
+    private fun hideChooser() {
+        if (mode != Mode.CHOOSER) return
+        mode = Mode.NORMAL
+        for (v in listOf<View>(chooserBackdrop, chooser)) v.animate().alpha(0f).setDuration(200).withEndAction { if (mode != Mode.CHOOSER) v.visibility = View.GONE }.start()
+        content.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240).start()
+        scheduleDim()
+    }
+
+    // ---- edit mode (Customize)
+    private fun enterEdit() {
+        mode = Mode.EDIT
+        snapshot = mapOf("w" to Prefs.clockWeight, "t" to Prefs.clockTall, "c" to Prefs.clockColor, "o" to Prefs.clockOpacity, "d" to Prefs.getInt("lock_date_style", 0),
+            "f" to Prefs.getBool("clock_focus", false), "wp" to LockScreens.active.wallpaper)
+        setEditUi(true)
+    }
+
+    private val savedVis = HashMap<View, Int>()
+
+    private fun setEditUi(on: Boolean) {
+        val hide = listOf<View>(list, summary, emptyHint, hint, activity, focusPill, widgets)
+        if (on) { if (savedVis.isEmpty()) hide.forEach { savedVis[it] = it.visibility }; hide.forEach { it.visibility = View.INVISIBLE } }
+        else { savedVis.forEach { (v, vis) -> v.visibility = vis }; savedVis.clear() }
+        chrome.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) {
+            chrome.bringToFront()
+            val cl = clock
+            chrome.dateBox.set(cl.left + cl.dateRect().left, cl.top + cl.dateRect().top, cl.left + cl.dateRect().right, cl.top + cl.dateRect().bottom)
+            chrome.clockBox.set(cl.left + cl.digitsRect().left, cl.top + cl.digitsRect().top, cl.left + cl.digitsRect().right, cl.top + cl.digitsRect().bottom)
+            chrome.invalidate()
+        } else { clock.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
+    }
+
+    private fun cancelEdit() {
+        if (mode != Mode.EDIT) return
+        if (editor.visibility == View.VISIBLE) editor.visibility = View.GONE
+        val sn = snapshot
+        Prefs.clockWeight = sn["w"] as Int; Prefs.clockTall = sn["t"] as Boolean; Prefs.clockColor = sn["c"] as Int; Prefs.clockOpacity = sn["o"] as Float
+        Prefs.putInt("lock_date_style", sn["d"] as Int); Prefs.putBool("clock_focus", sn["f"] as Boolean)
+        LockScreens.active.wallpaper = sn["wp"] as Int; LockScreens.save(); applyScreen(animatedDir = 0)
+        endEdit()
+    }
+
+    private fun finishEdit() { if (editor.visibility == View.VISIBLE) closeEditor(); endEdit() }
+
+    private fun endEdit() { mode = Mode.NORMAL; setEditUi(false); applyDim(dimAmt); scheduleDim() }
 
     private fun openEditor() {
         if (editor.visibility == View.VISIBLE) return
         Haptics.confirm(this)
-        val h = editor.desiredHeight(); val m = (10 * resources.displayMetrics.density).toInt()
-        (editor.layoutParams as LayoutParams).apply { width = this@LockScreenOverlay.width - 2 * m; height = h; leftMargin = m; topMargin = this@LockScreenOverlay.height - h - m; gravity = Gravity.TOP or Gravity.START }
+        val h = editor.desiredHeight()
+        (editor.layoutParams as LayoutParams).apply { width = this@LockScreenOverlay.width; height = h; leftMargin = 0; topMargin = this@LockScreenOverlay.height - h; gravity = Gravity.TOP or Gravity.START }
         editor.visibility = View.VISIBLE; editor.alpha = 0f; editor.translationY = h * 0.3f
         editor.requestLayout()
         removeCallbacks(dimRun)
         editor.animate().alpha(1f).translationY(0f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 280).start()
-        list.visibility = View.INVISIBLE
     }
 
     private fun closeEditor() {
-        scheduleDim()
-        editor.animate().alpha(0f).translationY(editor.height * 0.3f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 200).withEndAction { editor.visibility = View.GONE; list.visibility = View.VISIBLE }.start()
+        editor.animate().alpha(0f).translationY(editor.height * 0.3f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 200).withEndAction { editor.visibility = View.GONE }.start()
     }
 
     /** Called when the screen turns off. */
@@ -237,7 +315,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private fun scheduleDim() {
         removeCallbacks(dimRun)
-        if (locked && Prefs.lockAod && editor.visibility != View.VISIBLE) postDelayed(dimRun, 9000)
+        if (locked && Prefs.lockAod && editor.visibility != View.VISIBLE && mode == Mode.NORMAL) postDelayed(dimRun, 9000)
     }
 
     /** Always-On style dim: notifications, buttons and indicators fade out, the clock stays at half strength, the wallpaper darkens and the panel brightness drops. */
@@ -255,7 +333,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         dimAmt = a
         val rest = 1f - a
         for (v in listOf(list, summary, emptyHint, torch, camera, hint, indicator, widgets, activity, focusPill, status)) v.alpha = rest
-        clock.alpha = 1f - 0.45f * a
+        clock.alpha = (1f - 0.45f * a) * Prefs.clockOpacity
         wallpaper.dim = maxOf(Prefs.lockDim, 0.6f * a)
         host.setWindowBrightness(if (a > 0.95f) 0.02f else -1f)
     }
@@ -273,7 +351,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
         if (swallow) return true
         val handled = super.dispatchTouchEvent(ev)
-        if (ev.actionMasked == MotionEvent.ACTION_UP && !swipeOnList && editor.visibility != View.VISIBLE && LockScreens.list.size > 1) {
+        if (ev.actionMasked == MotionEvent.ACTION_UP && !swipeOnList && editor.visibility != View.VISIBLE && mode == Mode.NORMAL && LockScreens.list.size > 1) {
             val dx = ev.x - swipeX; val dy = ev.y - swipeY
             if (abs(dx) > width * 0.28f && abs(dx) > abs(dy) * 2f) stepScreen(if (dx < 0) 1 else -1)
         }
@@ -347,6 +425,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         removeCallbacks(dimRun); dimAnim?.cancel(); applyDim(0f); content.animate().cancel(); content.translationX = 0f
         LockScreens.remove(screensListener)
         editor.visibility = View.GONE; list.visibility = View.VISIBLE
+        mode = Mode.NORMAL; chooser.visibility = View.GONE; chooserBackdrop.visibility = View.GONE; chrome.visibility = View.GONE
+        content.alpha = 1f; content.scaleX = 1f; content.scaleY = 1f
         com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(notifListener)
         SystemStateMonitor.remove(stateListener)
@@ -369,6 +449,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     override fun canStartDismiss(x: Float, y: Float): Boolean {
+        if (mode != Mode.NORMAL || editor.visibility == View.VISIBLE) return false
         // drags that begin inside a scrollable notification list belong to the list
         if (y > list.top && y < list.bottom && list.canScrollVertically(1)) return false
         return true

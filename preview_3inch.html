@@ -16,6 +16,8 @@
    - Keyboard + notifications round (last block): an on-screen keyboard in Spotlight (Paste chip, word suggestions, emoji, auto-capitalise,
      double-space period), Time Sensitive tag and a scheduled Notification Summary row on the Lock Screen. Not mirrored: paged folders
      (the preview has no folders), haptics and sounds, Live Activity charging/recording cards
+   - Lock Screen chooser (long-press): carousel → Customize (Cancel/Done, outlined date + clock, swipe for wallpaper) → tap the clock for
+     Font & Color. The date format cycles in the preview only until reload
    - The Lock Screen depth ribbon uses 3 hand-placed ribbons (the app draws one per built-in wallpaper)
   When you change behaviour in the app, update or delete the matching part here.
 -->
@@ -1900,7 +1902,7 @@ new MutationObserver(() => { if (lockEl.classList.contains('hidden-top')) { clea
   .observe(lockEl, { attributes: true, attributeFilter: ['class'] });
 
 // ---- Lock Screen editor sheet (Screens tab of LockEditorView.kt)
-window.openLked = openLked; function openLked() { clearTimeout(idle); lockEl.classList.remove('aod'); renderLked(); document.getElementById('lked').classList.add('on'); }
+window.openLked = openLked; function openLked() { if (window.openChooser) return window.openChooser(); clearTimeout(idle); lockEl.classList.remove('aod'); renderLked(); document.getElementById('lked').classList.add('on'); }
 window.closeLked = () => { document.getElementById('lked').classList.remove('on'); armIdle(); };
 window.lkAct = (a, i) => { const s = cur();
   if (a === 'sel') S.lsi = i; if (a === 'new') { S.ls.push({ n: 'Lock Screen ' + (S.ls.length + 1), wp: Math.max(0, S.wall), f: 0 }); S.lsi = S.ls.length - 1; }
@@ -1918,7 +1920,7 @@ function renderLked() { const s = cur();
    <div class="row2"><div class="ch ${S.aod ? 'sel' : ''}" onclick="lkAct('aod')">Always-On: ${S.aod ? 'On' : 'Off'}</div><div class="ch ${S.emgOn ? 'sel' : ''}" onclick="lkAct('emg')">Emergency: ${S.emgOn ? 'On' : 'Off'}</div></div>
    <div class="row2"><div class="ch" onclick="lkAct('sim')">Simulate Focus: ${FOC[S.focusSim]}</div>${S.ls.length > 1 ? '<div class="ch" onclick="lkAct(\'del\')">Delete This Screen</div>' : ''}</div>
    <div class="foot2">Swipe sideways on the Lock Screen to switch. A linked Focus picks its screen automatically. (Simulate Focus stands in for the Control Center Focus tile.)</div></div>`; }
-applyLS(0);
+applyLS(0); window._applyLS = applyLS;
 
 // ---- Settings: Screen Time + Medical ID pages
 const ST = [['Messages', 48], ['Safari', 37], ['Music', 21], ['Maps', 14], ['Notes', 9]], fmt = m => m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm', stTotal = ST.reduce((a, b) => a + b[1], 0) + 96;
@@ -2045,6 +2047,79 @@ function buildNotifs() { ln.querySelectorAll('.sumrow').forEach(x => x.remove())
   // Critical and Time Sensitive come first
   [...ln.querySelectorAll('.n.ts')].forEach(c => ln.insertBefore(c, ln.querySelector('.n:not(.ts)'))); }
 window.buildNotifs = buildNotifs; buildNotifs();
+})();
+</script>
+<!-- ===== Lock Screen chooser / customize / Font & Color (mirrors LockChooserView.kt, LockEditChrome.kt, LockEditorView.kt) ===== -->
+<style>
+#lkch, #lkedit, #lkfc { position: absolute; inset: 0; display: none; } #lkch.on, #lkedit.on { display: block; } #lkch { z-index: 68; background: rgba(8,10,16,.55); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); } #lkedit { z-index: 69; } #lkfc { z-index: 71; pointer-events: none; } #lkfc.on { display: block; }
+#lkch .car { position: absolute; left: 0; right: 0; top: 70px; height: 560px; display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 calc(50% - 108px); scrollbar-width: none; align-items: center; } #lkch .car::-webkit-scrollbar { display: none; }
+.lkcard { flex: none; width: 268px; height: 520px; border-radius: 34px; overflow: hidden; position: relative; scroll-snap-align: center; margin: 0 -26px; transform: scale(.82); opacity: .6; transition: transform .25s, opacity .25s; box-shadow: 0 0 0 2px rgba(255,255,255,.35); } .lkcard.cur { transform: scale(1); opacity: 1; box-shadow: 0 0 0 2.5px #fff; }
+.lkcard .lwall { position: absolute; inset: 0; } .lkcard .d { position: absolute; top: 28px; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 500; } .lkcard .t { position: absolute; top: 52px; left: 0; right: 0; text-align: center; font-size: 84px; line-height: 1; opacity: .8; letter-spacing: -.03em; white-space: nowrap; }
+.lkcard .b { position: absolute; bottom: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.4); } .lkcard .b.l { left: 34px; } .lkcard .b.r { right: 34px; }
+#lkch .pill, #lkedit .pill { position: absolute; padding: 9px 20px; border-radius: 22px; background: rgba(255,255,255,.28); font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; } #lkedit .pill.blue { background: #3a8dff; }
+#lkch .under { position: absolute; left: 0; right: 0; top: 614px; text-align: center; } #lkch .under .pill { position: static; display: inline-block; margin: 0 4px; } #lkch .round { position: absolute; bottom: 36px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; }
+#lkedit .ol { position: absolute; border: 1.5px solid rgba(255,255,255,.7); border-radius: 16px; cursor: pointer; } #lkedit .hint { position: absolute; left: 0; right: 0; bottom: 96px; text-align: center; font-size: 12px; opacity: .75; }
+#lock.lkediting #lnotifs, #lock.lkediting .lbtn, #lock.lkediting #lemerg, #lock.lkediting .hint { opacity: 0 !important; pointer-events: none; }
+#lkfc .sh { pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; height: 250px; border-radius: 28px 28px 0 0; padding: 12px 16px; background: rgba(40,40,46,.7); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transform: translateY(100%); transition: transform .3s cubic-bezier(.2,.9,.3,1); } #lkfc.on .sh { transform: none; }
+#lkfc .hd { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px; height: 32px; } #lkfc .hd i { width: 32px; text-align: center; font-style: normal; cursor: pointer; font-size: 18px; opacity: .85; }
+#lkfc .fonts { display: flex; gap: 10px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px; scrollbar-width: none; } #lkfc .fonts::-webkit-scrollbar { display: none; } #lkfc .fonts div { flex: none; width: 100px; height: 64px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 36px; cursor: pointer; border: 1.8px solid transparent; } #lkfc .fonts div.sel { border-color: rgba(255,255,255,.8); }
+#lkfc .cols { display: flex; justify-content: space-between; margin: 18px 4px 0; } #lkfc .cols i { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; display: block; } #lkfc .cols i.sel { box-shadow: 0 0 0 3px rgba(40,40,46,1), 0 0 0 5px #fff; }
+#lkfc input[type=range] { width: 100%; margin-top: 22px; accent-color: #b8e4ff; }
+</style>
+<div id="lkch"></div><div id="lkedit"></div><div id="lkfc"></div>
+<script>
+(() => {
+const phone = document.getElementById('phone'), lockEl = document.getElementById('lock');
+['lkch', 'lkedit', 'lkfc'].forEach(id => phone.appendChild(document.getElementById(id)));
+const FOC = ['None', 'Do Not Disturb', 'Sleep', 'Personal', 'Work'], COLS = ['#ffffff', '#8ee0ff', '#b9c8ff', '#e0b8ff', '#ff8ce0', '#ffd60a', '#ff9f0a', '#ff375f', '#30d158'];
+if (!('clockOp' in S)) S.clockOp = 1;
+const cur = () => S.ls[Math.min(S.lsi, S.ls.length - 1)], wpClass = s => 'w' + (s.wp < 0 ? Math.max(0, S.wall) : s.wp);
+const hmNow = () => { const d = new Date(); return (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const applyOp = () => { const t = document.getElementById('ltime'); if (t) t.style.opacity = S.clockOp; };
+let snap = null;
+
+// ---- chooser
+window.openChooser = () => { const el = document.getElementById('lkch'); buildChooser(); el.classList.add('on'); lockEl.style.transition = 'opacity .2s'; lockEl.style.opacity = '.0';
+  requestAnimationFrame(() => { const car = el.querySelector('.car'); car.scrollLeft = S.lsi * 216 - 0; markCur(); }); };
+function closeChooser() { document.getElementById('lkch').classList.remove('on'); lockEl.style.opacity = ''; }
+function centered() { const car = document.querySelector('#lkch .car'); if (!car) return 0; const mid = car.scrollLeft + car.clientWidth / 2; let best = 0, bd = 1e9; [...car.children].forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } }); return best; }
+function markCur() { const c = centered(); document.querySelectorAll('#lkch .lkcard').forEach((x, i) => x.classList.toggle('cur', i === c)); const s = S.ls[c]; const f = document.getElementById('lkfocus'); if (f) f.textContent = 'Focus: ' + FOC[s.f]; }
+function buildChooser() { const el = document.getElementById('lkch');
+  el.innerHTML = `<div class="pill" style="right:20px;top:46px" onclick="lkChoose()">Done</div><div class="car">${S.ls.map((s, i) => `<div class="lkcard" onclick="lkTap(${i})"><div class="lwall ${wpClass(s)}"></div><div class="d">${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div><div class="t" style="font-weight:${[200, 300, 400, 500, 700][S.clockWeight]}">${hmNow()}</div><div class="b l"></div><div class="b r"></div></div>`).join('')}</div>
+   <div class="under"><div class="pill" onclick="lkCustomize()">Customize</div><br><div class="pill" id="lkfocus" style="margin-top:8px;font-size:13px;font-weight:500;background:rgba(255,255,255,.2)" onclick="lkFocus()">Focus: ${FOC[cur().f]}</div></div>
+   <div class="round" style="right:24px" onclick="lkAdd()">+</div>${S.ls.length > 1 ? '<div class="round" style="left:24px;color:#ff6b6b" onclick="lkDel()">🗑</div>' : ''}`;
+  el.querySelector('.car').addEventListener('scroll', () => { clearTimeout(el._t); el._t = setTimeout(markCur, 30); }); }
+window.lkTap = i => { if (i === centered()) lkChoose(); else document.querySelector('#lkch .car').children[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); };
+window.lkChoose = () => { S.lsi = centered(); save(); window._applyLS && window._applyLS(0); closeChooser(); };
+window.lkFocus = () => { const s = S.ls[centered()]; s.f = (s.f + 1) % FOC.length; if (s.f) S.ls.forEach(o => { if (o !== s && o.f === s.f) o.f = 0; }); save(); markCur(); };
+window.lkAdd = () => { S.ls.push({ n: 'Lock Screen ' + (S.ls.length + 1), wp: Math.max(0, S.wall), f: 0 }); S.lsi = S.ls.length - 1; save(); window._applyLS(0); closeChooser(); startEdit(); };
+window.lkDel = () => { if (S.ls.length < 2) return; S.ls.splice(centered(), 1); S.lsi = 0; save(); window._applyLS(0); buildChooser(); };
+window.lkCustomize = () => { S.lsi = centered(); save(); window._applyLS(0); closeChooser(); startEdit(); };
+
+// ---- edit mode
+function startEdit() { snap = JSON.parse(JSON.stringify({ w: S.clockWeight, t: S.clockTall, c: S.clockColor, o: S.clockOp, wp: cur().wp, ds: S.dateStyle || 0 }));
+  lockEl.classList.add('lkediting'); buildEdit(); document.getElementById('lkedit').classList.add('on'); }
+function rectOf(id, pad, width) { const r = document.getElementById(id).getBoundingClientRect(), p = phone.getBoundingClientRect(), k = p.width / 480, w = width || r.width / k; return { l: 240 - w / 2 - pad, t: (r.top - p.top) / k - pad, w: w + pad * 2, h: r.height / k + pad * 2 }; }
+function buildEdit() { const d = rectOf('ldate', 8, 230), t = rectOf('ltime', 6, S.clockTall ? 330 : 400);
+  document.getElementById('lkedit').innerHTML = `<div class="pill" style="left:16px;top:46px" onclick="lkCancel()">Cancel</div><div class="pill blue" style="right:16px;top:46px" onclick="lkDone()">Done</div>
+   <div class="ol" style="left:${d.l}px;top:${d.t}px;width:${d.w}px;height:${d.h}px;border-radius:14px" onclick="lkDate()"></div><div class="ol" style="left:${t.l}px;top:${t.t}px;width:${t.w}px;height:${t.h}px;border-radius:26px;border-color:rgba(255,255,255,.9)" onclick="lkFont()"></div>
+   <div class="hint">Swipe left or right to change the wallpaper</div>`;
+  const e = document.getElementById('lkedit'); let sx = 0; e.onpointerdown = ev => { sx = ev.clientX; }; e.onpointerup = ev => { const dx = ev.clientX - sx; if (Math.abs(dx) > 70) { const s = cur(); s.wp = ((s.wp + 1 + (dx < 0 ? 1 : -1) + 11) % 11) - 1; save(); window._applyLS(0); } }; }
+window.lkDate = () => { S.dateStyle = ((S.dateStyle || 0) + 1) % 3; const d = document.getElementById('ldate'); const o = { weekday: S.dateStyle === 2 ? undefined : S.dateStyle === 1 ? 'long' : 'short', month: S.dateStyle === 1 ? 'long' : 'short', day: 'numeric' }; d.textContent = new Date().toLocaleDateString('en-US', o); save(); buildEdit(); };
+window.lkCancel = () => { if (snap) { S.clockWeight = snap.w; S.clockTall = snap.t; S.clockColor = snap.c; S.clockOp = snap.o; cur().wp = snap.wp; save(); sset('clockWeight', snap.w, true); window._applyLS(0); applyOp(); } endEdit(); };
+window.lkDone = () => { save(); endEdit(); };
+function endEdit() { document.getElementById('lkfc').classList.remove('on'); document.getElementById('lkedit').classList.remove('on'); lockEl.classList.remove('lkediting'); }
+
+// ---- Font & Color sheet
+window.lkFont = () => { const el = document.getElementById('lkfc'), W = [200, 300, 400, 500, 700];
+  const sel = c => S.clockColor === c ? 'sel' : '';
+  el.innerHTML = `<div class="sh"><div class="hd"><i onclick="S.clockTall=!S.clockTall;sset('clockTall',S.clockTall,true);lkFont()" title="Tall / regular numerals">🌐</i><span>Font &amp; Color</span><i onclick="sset('clockColor',S.clockColor==='glass'?'#ffffff':'glass',true);lkFont()" title="Glass / solid">▭</i></div>
+   <div class="fonts">${W.map((w, i) => `<div class="${S.clockWeight === i ? 'sel' : ''}" style="font-weight:${w}" onclick="sset('clockWeight',${i},true);lkFont()">12</div>`).join('')}</div>
+   <div class="cols"><i class="${sel('wallpaper')}" style="background:conic-gradient(#ff6b6b,#ffd60a,#30d158,#64d2ff,#bf5af2,#ff6b6b);opacity:.7" onclick="sset('clockColor','wallpaper',true);lkFont()"></i>${COLS.map(c => `<i class="${sel(c)}" style="background:${c}" onclick="sset('clockColor','${c}',true);lkFont()"></i>`).join('')}</div>
+   <input type="range" min="35" max="100" value="${Math.round(S.clockOp * 100)}" oninput="S.clockOp=this.value/100;document.getElementById('ltime').style.opacity=S.clockOp;save()"></div>`;
+  el.classList.add('on'); };
+document.getElementById('lkfc').addEventListener('click', e => { if (e.target.id === 'lkfc') e.currentTarget.classList.remove('on'); });
+applyOp();
 })();
 </script>
 </body>

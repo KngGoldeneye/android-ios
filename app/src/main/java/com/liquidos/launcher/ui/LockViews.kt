@@ -153,6 +153,14 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         return (baseY(wf, geometry(wf).capH) + wf * 0.03f).toInt()
     }
 
+    /** Where the date line and the numerals sit inside this view (the Lock Screen edit mode outlines them). */
+    fun dateRect(): RectF { val w = width.toFloat(); return RectF(w * 0.27f, w * 0.045f, w * 0.73f, dateBase(w) + w * 0.016f) }
+    fun digitsRect(): RectF {
+        val w = width.toFloat(); val g = geometry(w); val base = baseY(w, g.capH)
+        val half = w * (if (Prefs.clockTall) 0.34f else 0.44f)
+        return RectF(w / 2f - half, base - g.capH - w * 0.02f, w / 2f + half, base + w * 0.02f)
+    }
+
     private fun dateSize(w: Float) = w * 0.043f
     private fun dateBase(w: Float) = w * 0.05f + dateSize(w)
     private fun baseY(w: Float, capH: Float) = dateBase(w) + w * 0.045f + capH
