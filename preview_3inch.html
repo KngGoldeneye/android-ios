@@ -95,7 +95,7 @@
   #home { position: absolute; inset: var(--sb) 0 0 0; transition: transform var(--d-smooth) var(--e-smooth), filter .3s, opacity .3s; }
   body.apped #home { transform: scale(.9); opacity: 0; }
   #pages { display: flex; width: 2880px; height: var(--ph); transition: transform var(--d-snap) var(--e-snap); }
-  .page { width: 480px; padding: 38px 24px 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  .page { width: 480px; padding: 38px 30px 0; display: grid; grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 108px; column-gap: 18px; row-gap: 0; align-content: start; }
   .app { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; cursor: pointer; }
   .icon { width: 82px; height: 82px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
@@ -209,9 +209,9 @@
   .widget.wide { grid-column: span 4; }
   /* iOS widget geometry: the widget's edges line up with the icons' edges (6px in from the cell), a 2x2 is a square, and its
      name sits underneath, so a widget still fills exactly two icon rows */
-  .wwrap { grid-column: span 2; grid-row: span 2; margin: 0 6px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .wwrap { grid-column: span 2; grid-row: span 2; margin: 0 6.75px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .wwrap.wide { grid-column: span 4; }
-  .wwrap > .widget { margin: 0 !important; flex: none; width: 100%; height: var(--wh, 195px); }
+  .wwrap > .widget { margin: 0 !important; flex: none; width: 100%; height: var(--wh, 188px); }
   .wcap { text-align: center; font-size: 13px; letter-spacing: -.003em; margin-top: 7px; text-shadow: 0 1px 2px rgba(0,0,0,.35); opacity: .92; white-space: nowrap; }
 
   /* Smart Stack (mirrors ui/widgets/StackWidget.kt): panels slide vertically, dots only show while it moves */
@@ -311,8 +311,8 @@
   #lnotifs:not(.open) .n + .n > * { opacity: 0; } #lnotifs .n > * { transition: opacity .25s; }
   #lnotifs { top: 478px; left: 25px; display: none; } #lnotifs.on { display: block; } #lnotifs .nic .icon { width: 40px; height: 40px; flex: none; } #lnotifs b { display: block; font-size: 15px; } #lnotifs small { opacity: .7; }
   body.nolabels .label { display: none; }
-  .page { overflow: hidden; height: var(--ph); } body.cols3 .wwrap, body.cols3 .wwrap.wide { grid-column: span 3 !important; grid-row: span 1 !important; } body.cols3 .wwrap > .widget { height: calc(100% - 8px) !important; overflow: hidden; } body.cols3 .wcap { display: none; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
-  #pages { --cols: 4; --isz: 82px; } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
+  .page { overflow: hidden; height: var(--ph); } body.cols3 .wwrap, body.cols3 .wwrap.wide { grid-column: span 3 !important; grid-row: span 1 !important; margin: 0 14px; } body.cols3 .wwrap > .widget { height: calc(100% - 8px) !important; overflow: hidden; } body.cols3 .wcap { display: none; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
+  #pages { --cols: 4; --isz: 78px; } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
   #island:not(.scan) { transform: scale(var(--isc, 1)); transform-origin: 50% 0; }
   /* App Switcher: cards sized from the window aspect ratio, header (icon + name) above a thumbnail */
   #sw { position: absolute; inset: 0; z-index: 47; background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -574,7 +574,7 @@
 <script>
 const EXTRA = ['facetime','podcasts','tv','stocks','news','books','voice_memos','find_my','passwords','journal','freeform','games','home','image_playground'];
 const G = Object.fromEntries(['phone','browser','messages','music','mail','calendar','photos','camera','maps','weather','clock','notes','reminders','settings','store','calculator','files','contacts',...EXTRA].map(k=>[k,1]));
-const NAMES = { browser:'Browser', store:'Store', facetime:'FaceTime', tv:'TV', voice_memos:'Voice Memos', find_my:'Find My' };
+const NAMES = { browser:'Browser', store:'App Store', facetime:'FaceTime', tv:'TV', voice_memos:'Voice Memos', find_my:'Find My' };
 const name = k => NAMES[k] || k[0].toUpperCase() + k.slice(1);
 const ICON_DIR = 'app/src/main/res/drawable-nodpi/';
 
@@ -618,7 +618,7 @@ document.getElementById('p0').innerHTML =
   `<div class="widget glass" id="wx" data-wedit="wx"><div class="wt"><span data-wx="place">Cupertino</span> <svg class="ico-i" width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M20 4L4 11l7 2 2 7z"/></svg></div><div class="big" data-wx="temp">--°</div><div style="margin-top:22px;height:22px" data-wx="icon"></div><div class="sub"><span data-wx="cond">Loading…</span><br><span data-wx="hilo">H:--° L:--°</span></div></div>
    <div class="widget glass" id="calw" data-wedit="cal" style="cursor:pointer"><div class="wt" style="color:#ff453a" data-live="weekday"></div><div class="big" data-live="day"></div>
      <div class="sub" style="margin-top:10px" data-ev="list">No more events today</div><div class="sub" data-ev="hint" style="font-size:11px;opacity:.6;margin-top:4px">Tap to import .ics</div></div>` +
-  '<span class="apps-slot" data-apps="mail,calendar,photos,camera,maps,weather,clock,notes" hidden></span>';
+  '<span class="apps-slot" data-apps="facetime,calendar,photos,camera,mail,notes,clock,maps,tv,news,store,games" hidden></span>';
 document.getElementById('p1').innerHTML =
   `<div class="widget wide glass" id="dash" style="grid-row:span 2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px 14px">
      <div><div class="wt" data-live="weekday"></div><div class="big" style="font-size:38px" data-live="time"></div><div class="sub" data-live="monthday"></div></div>
@@ -697,7 +697,7 @@ document.querySelectorAll('.page > .widget').forEach(w => {
 });
 function sizeWidgets(){
   document.querySelectorAll('.wwrap').forEach(wr => { const n = +wr.dataset.rows, w = wr.firstElementChild;
-    w.style.setProperty('--wh', (n === 1 ? ROWH - 6 : n === 2 ? Math.min(195, 2 * ROWH - 30) : n * ROWH - 30) + 'px'); });
+    w.style.setProperty('--wh', (n === 1 ? ROWH - 6 : n === 2 ? Math.min(188, 2 * ROWH - 30) : n * ROWH - 30) + 'px'); });
 }
 const ALL = Object.keys(G);
 const vis = k => !S.hidden.includes(k);
@@ -1185,7 +1185,7 @@ function apply(){
   r.setProperty('--idx', S.idx*480+'px'); r.setProperty('--idy', S.idy*480+'px'); r.setProperty('--isc', S.isc);
   document.getElementById('wall').style.filter = isDark() ? 'brightness(.68)' : '';
   document.body.classList.toggle('dark', isDark());
-  const pg = document.getElementById('pages'); pg.style.setProperty('--cols', S.cols); pg.style.setProperty('--isz', S.cols===3 ? '100px' : '82px');
+  const pg = document.getElementById('pages'); pg.style.setProperty('--cols', S.cols); pg.style.setProperty('--isz', S.cols===3 ? '100px' : '78px');
   phone.style.setProperty('--ph', geom()+'px');
   document.querySelectorAll('.page').forEach(p=>p.style.gridAutoRows = ROWH+'px'); sizeWidgets();
   document.body.classList.toggle('nolabels', !S.labels); document.body.classList.toggle('cols3', S.cols === 3);
