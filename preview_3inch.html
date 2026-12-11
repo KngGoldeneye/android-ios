@@ -832,10 +832,12 @@ if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
   p => { wxPos = [p.coords.latitude.toFixed(3), p.coords.longitude.toFixed(3), 'My Location']; refreshWeather(); }, () => {}, { timeout: 8000, maximumAge: 3600000 });
 
 // Live battery via the Battery Status API (Chrome/Edge/Android browsers). Others keep the sample value.
-let batLive = false;
+let batLive = false, batPct = null, batChg = false;
 function showBattery(b){
   batLive = true;
   const pct = Math.round(b.level * 100);
+  batPct = pct; batChg = !!b.charging;
+  { const bt = document.querySelector('.batt'); const nb = bt && bt.querySelector('b'); if (nb) nb.textContent = pct; }
   document.querySelectorAll('[data-bat="pct"]').forEach(e=>e.textContent = pct + '%');
   document.querySelectorAll('[data-bat="state"]').forEach(e=>e.textContent =
     b.charging ? (b.level >= 1 ? 'Fully charged' : 'Charging') : 'Not charging');
@@ -1208,8 +1210,9 @@ function apply(){
   document.getElementById('dimmer').style.opacity = (1 - S.bright/100) * 0.7;
   document.getElementById('lnotifs').classList.toggle('on', S.notif); if (window.applyExtras) applyExtras();
   // battery in the status bar
-  const bt = document.querySelector('.batt'); bt.querySelector('i').style.width = S.batt+'%'; bt.querySelector('b').textContent = S.batt;
-  bt.querySelector('i').style.background = S.lowp ? '#ffcc00' : (S.batt <= 20 ? '#ff3b30' : '#fff');
+  // the live Battery Status API value wins over the sample one (a browser without the API keeps S.batt)
+  const lv = batPct !== null ? batPct : S.batt, bt = document.querySelector('.batt'); bt.querySelector('i').style.width = Math.max(4, lv)+'%'; bt.querySelector('b').textContent = lv;
+  bt.querySelector('i').style.background = S.lowp ? '#ffcc00' : (batChg ? '#30d158' : lv <= 20 ? '#ff3b30' : '#fff');
   // connectivity state → control center + status icons
   const sv = document.querySelectorAll('#status .right > svg'); if (sv[0]) sv[0].style.opacity = S.cell && !S.air ? 1 : .3; if (sv[1]) sv[1].style.opacity = S.wifi ? 1 : .3;
   document.querySelectorAll('[data-t]').forEach(b => { const k = CCMAP[b.title]; if (k) b.classList.toggle('on', !!S[k]); });
