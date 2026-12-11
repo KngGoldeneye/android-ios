@@ -18,6 +18,10 @@ class AppTileView(context: Context) : View(context) {
     var jiggle = false
         set(v) { field = v; if (!v) rotation = 0f; invalidate() }
     var onRemoveTap: (() -> Unit)? = null
+    /** Unread notifications for this app (see [com.liquidos.launcher.core.LauncherNotificationService.badgeCount]). */
+    var badgeCount = 0
+        set(v) { if (field != v) { val appeared = field == 0 && v > 0; field = v; if (appeared) badgePop.start(); invalidate() } }
+    private val badgePop = Badges.Pop(this)
     private val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -42,6 +46,7 @@ class AppTileView(context: Context) : View(context) {
             tp.textSize = maxOf(dp(8.5f), s * 0.17f); Typo.apply(tp, tp.textSize, resources.displayMetrics.density)
             c.drawText(TextUtils.ellipsize(a.label, tp, width - dp(2f), TextUtils.TruncateAt.END).toString(), width / 2f, t + s + tp.textSize * 1.25f, tp)
         }
+        if (!jiggle) Badges.draw(c, p, badgeCount, l, t, s, badgePop.value)
         if (jiggle) {
             val r = s * 0.14f
             p.color = 0xF2E5E5EA.toInt(); c.drawCircle(l + r * 0.35f, t + r * 0.35f, r, p)

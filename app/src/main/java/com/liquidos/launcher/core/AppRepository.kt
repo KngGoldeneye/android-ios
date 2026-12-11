@@ -57,6 +57,8 @@ object AppRepository {
             else if ((k == "dark_mode" || k == "auto_appearance") && Prefs.iconStyle == IconStyle.AUTO) rebuildIcons()
         }
         loadUsage()
+        UsageSuggestions.init(app)
+        UsageSuggestions.refresh()
         launcherApps.registerCallback(object : LauncherApps.Callback() {
             override fun onPackageAdded(packageName: String, user: UserHandle) = reloadPackage(packageName, user, added = true)
             override fun onPackageChanged(packageName: String, user: UserHandle) = reloadPackage(packageName, user, added = false)
@@ -307,10 +309,23 @@ object AppRepository {
 
     fun recentApps(): List<AppInfo> = recents.mapNotNull { get(it) }
 
+    /**
+     * Siri Suggestions: apps ranked from Android's usage history (what you open around this time of day) when Usage
+     * Access is on, then by how often you open apps from this launcher, then everything else alphabetically.
+     */
     fun suggestedApps(n: Int): List<AppInfo> {
-        val ranked = usage.entries.sortedByDescending { it.value }.mapNotNull { get(it.key) }
-        val fill = visibleApps().filter { a -> ranked.none { it.key == a.key } }
-        return (ranked + fill).take(n)
+        val visible = visibleApps()
+        val out = ArrayList<AppInfo>()
+        val seenPkg = HashSet<String>()
+        fun add(a: AppInfo?) { if (a != null && out.size < n && seenPkg.add(a.packageName)) out.add(a) }
+        if (UsageSuggestions.active) {
+            val byPkg = HashMap<String, AppInfo>()
+            for (a in visible) byPkg.getOrPut(a.packageName) { a }
+            for (pkg in UsageSuggestions.rankedPackages()) { if (out.size >= n) break; add(byPkg[pkg]) }
+        }
+        usage.entries.sortedByDescending { it.value }.forEach { add(get(it.key)) }
+        visible.forEach { add(it) }
+        return out
     }
 
     private fun loadUsage() {
