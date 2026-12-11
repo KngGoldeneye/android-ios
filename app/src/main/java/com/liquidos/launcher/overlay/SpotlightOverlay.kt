@@ -136,6 +136,13 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
             if (e > s) input.text.delete(s, e) else if (s > 0) input.text.delete(s - 1, s)
         }
         keyboard.onReturn = { input.onEditorAction(EditorInfo.IME_ACTION_SEARCH) }
+        keyboard.bindDictation(host) { t -> input.text.insert(input.selectionStart.coerceAtLeast(0), t) }
+        keyboard.onGlobe = {
+            com.liquidos.launcher.core.Prefs.iosKeyboard = false
+            keyboard.visibility = View.GONE; input.showSoftInputOnFocus = true; input.requestFocus()
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            android.widget.Toast.makeText(context, "Using the Android keyboard (Settings → Sounds → iOS Keyboard turns this back on)", android.widget.Toast.LENGTH_LONG).show()
+        }
         column.addView(keyboard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, keyboard.desiredHeight(host.profile.screenW)).apply { leftMargin = -pad; rightMargin = -pad })
         input.showSoftInputOnFocus = false
 
@@ -163,6 +170,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         keyboard.visibility = if (com.liquidos.launcher.core.Prefs.iosKeyboard) View.VISIBLE else View.GONE
         input.showSoftInputOnFocus = !com.liquidos.launcher.core.Prefs.iosKeyboard
         input.setText("")
+        keyboard.reset()
         buildSuggestions()
         search("")
     }

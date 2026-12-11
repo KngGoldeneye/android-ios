@@ -66,6 +66,12 @@ class AlertOverlay(context: Context, host: OverlayHost) : SystemOverlay(context,
             if (e > s) input.text.delete(s, e) else if (s > 0) input.text.delete(s - 1, s)
         }
         keyboard.onReturn = { finish(true) }
+        keyboard.bindDictation(host) { t -> input.text.insert(input.selectionStart.coerceAtLeast(0), t) }
+        keyboard.onGlobe = {
+            Prefs.iosKeyboard = false
+            keyboard.visibility = View.GONE; input.showSoftInputOnFocus = true; input.requestFocus()
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun button(label: String, bold: Boolean, click: () -> Unit) = TextView(context).apply {
@@ -80,6 +86,7 @@ class AlertOverlay(context: Context, host: OverlayHost) : SystemOverlay(context,
         input.setText(initial); input.setSelection(initial.length)
         onDone = done
         val own = Prefs.iosKeyboard
+        keyboard.reset()
         keyboard.visibility = if (own) View.VISIBLE else View.GONE
         input.showSoftInputOnFocus = !own
         open()

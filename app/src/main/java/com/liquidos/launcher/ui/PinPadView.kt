@@ -86,7 +86,7 @@ class PinPadView(context: Context, private val mode: Mode, private val onDone: (
     }
 
     private fun shake() {
-        Haptics.heavy(this)
+        Haptics.error(this)
         entry = ""; dots.invalidate()
         dots.animate().translationX(dp(14f)).setDuration(50).withEndAction {
             dots.animate().translationX(-dp(14f)).setDuration(80).withEndAction { dots.animate().translationX(0f).setDuration(60).start() }.start()

@@ -9,9 +9,9 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.RecyclerView
+import android.view.MotionEvent
+import com.liquidos.launcher.ui.HomePagerView
+import com.liquidos.launcher.ui.PageDotsView
 import com.liquidos.launcher.core.AppInfo
 import com.liquidos.launcher.core.AppItem
 import com.liquidos.launcher.core.AppRepository
@@ -22,7 +22,6 @@ import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
 import com.liquidos.launcher.ui.invalidateGlass
-import java.util.Collections
 import kotlin.math.sin
 
 /**
@@ -37,8 +36,8 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
     private val backdrop = WallpaperView(context).apply { blurred = true; dim = 0.12f }
     private val title = EditText(context)
     private val panel = LiquidGlassView(context)
-    private val grid = RecyclerView(context)
-    private val adapter = TileAdapter()
+    private val grid = HomePagerView(context)          // 3×3 pages, swipe sideways when the folder holds more than nine apps
+    private val dotsView = PageDotsView(context)
     private var folder: FolderItem? = null
     private var apps = ArrayList<AppInfo>()
     private var source = Rect()
@@ -47,23 +46,83 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
     private var jiggleAnim: ValueAnimator? = null
     private var onChanged: (() -> Unit)? = null
 
-    private val touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-        ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0) {
-        override fun isLongPressDragEnabled() = editable
-        override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder): Boolean {
-            val from = a.bindingAdapterPosition; val to = b.bindingAdapterPosition
-            if (from < 0 || to < 0) return false
-            Collections.swap(apps, from, to); adapter.notifyItemMoved(from, to); return true
+    /** One 3×3 page: tiles in reading order. A long-press (when editable) lifts a tile; dragging over another slot moves it there. */
+    private inner class FolderPage(ctx: Context) : ViewGroup(ctx) {
+        val tiles = ArrayList<AppTileView>()
+        var cellH = 0
+        private var dragTile: AppTileView? = null
+        private var dragFrom = -1
+        private var offX = 0f; private var offY = 0f
+        private var downX = 0f; private var downY = 0f
+        private val long = Runnable {
+            if (!editable) return@Runnable
+            val t = tileAt(downX, downY) ?: return@Runnable
+            dragTile = t; dragFrom = tiles.indexOf(t)
+            offX = downX - t.left; offY = downY - t.top
+            Haptics.rigid(this); setJiggle(true)
+            t.scaleX = 1.12f; t.scaleY = 1.12f; t.translationZ = 20f; t.bringToFront()
+            parent?.requestDisallowInterceptTouchEvent(true)
         }
-        override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
-        override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
-            super.onSelectedChanged(vh, actionState)
-            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) { Haptics.heavy(grid); setJiggle(true); vh?.itemView?.scaleX = 1.12f; vh?.itemView?.scaleY = 1.12f }
+
+        private fun cols() = 3
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val cw = (r - l) / cols()
+            tiles.forEachIndexed { i, v -> if (v !== dragTile) { val x = (i % cols()) * cw; val y = (i / cols()) * cellH; v.layout(x, y, x + cw, y + cellH) } }
         }
-        override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
-            super.clearView(rv, vh); vh.itemView.scaleX = 1f; vh.itemView.scaleY = 1f; save()
+        override fun onMeasure(w: Int, h: Int) {
+            setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
+            val cw = measuredWidth / cols()
+            for (v in tiles) v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(cellH, MeasureSpec.EXACTLY))
         }
-    })
+        private fun tileAt(x: Float, y: Float) = tiles.firstOrNull { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
+
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; postDelayed(long, android.view.ViewConfiguration.getLongPressTimeout().toLong()) }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragTile == null && Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > 12 * resources.displayMetrics.density) removeCallbacks(long)
+                    if (dragTile != null) return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(long)
+            }
+            return false
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val t = dragTile ?: return false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    t.translationX = e.x - offX - t.left; t.translationY = e.y - offY - t.top
+                    val to = tiles.indexOf(tileAt(e.x, e.y) ?: return true)
+                    if (to >= 0 && to != tiles.indexOf(t)) {
+                        val from = tiles.indexOf(t)
+                        val before = tiles.associateWith { Pair(it.left, it.top) }
+                        tiles.removeAt(from); tiles.add(to, t)
+                        val cw = width / cols()
+                        tiles.forEachIndexed { i, v -> if (v !== t) v.layout((i % cols()) * cw, (i / cols()) * cellH, (i % cols() + 1) * cw, (i / cols() + 1) * cellH) }
+                        for (v in tiles) if (v !== t) { val (ox, oy) = before[v] ?: continue
+                            if (ox != v.left || oy != v.top) { v.translationX = (ox - v.left).toFloat(); v.translationY = (oy - v.top).toFloat(); v.animate().translationX(0f).translationY(0f).setDuration(200).start() } }
+                        // the dragged tile keeps following the finger from its new slot
+                        t.layout((tiles.indexOf(t) % cols()) * cw, (tiles.indexOf(t) / cols()) * cellH, (tiles.indexOf(t) % cols() + 1) * cw, (tiles.indexOf(t) / cols() + 1) * cellH)
+                        t.translationX = e.x - offX - t.left; t.translationY = e.y - offY - t.top
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragTile = null
+                    t.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(180).withEndAction { t.translationZ = 0f }.start()
+                    // write the new order back into the folder: this page's slice of the list
+                    val base = pageIndexOf(this) * PAGE
+                    for ((i, v) in tiles.withIndex()) v.app?.let { a -> if (base + i < apps.size) apps[base + i] = a }
+                    save(); rebuildPages(keepPage = true)
+                }
+            }
+            return true
+        }
+    }
+
+    private val PAGE = 9
+    private fun pageIndexOf(p: FolderPage): Int { for (i in 0 until grid.pageCount) if (grid.pageAt(i) === p) return i; return 0 }
+    private fun allTiles(): List<AppTileView> = (0 until grid.pageCount).flatMap { (grid.pageAt(it) as FolderPage).tiles }
 
     init {
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -76,14 +135,18 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
         addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         panel.cornerRadius = host.profile.folderPanelCorner
         addView(panel, LayoutParams(0, 0))
-        grid.layoutManager = GridLayoutManager(context, 3)
-        grid.adapter = adapter
-        grid.overScrollMode = View.OVER_SCROLL_NEVER
         val pad = (host.profile.screenW * 0.04f).toInt()
-        grid.setPadding(pad, pad, pad, pad); grid.clipToPadding = false
-        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() { override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) = panel.invalidate() })
+        panel.setPadding(pad, pad, pad, pad)
         panel.addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        touchHelper.attachToRecyclerView(grid)
+        grid.listener = object : HomePagerView.Listener {
+            override fun onPageScrolled(position: Float) { dotsView.pos = position; panel.invalidateGlass() }
+            override fun onPageSelected(page: Int) { Haptics.tick(grid) }
+            override fun onOverscrollPastEnd() {}
+            override fun shouldBlockIntercept(x: Float, y: Float) = false
+            override fun onEmptyTap() {}
+            override fun onEmptyLongPress() {}
+        }
+        addView(dotsView, LayoutParams(0, 0)); dotsView.visibility = View.GONE
     }
 
     fun showFolder(f: FolderItem, from: Rect, changed: () -> Unit) {
@@ -103,7 +166,6 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
     private fun start(from: Rect) {
         source = Rect(from)
         setJiggle(false)
-        adapter.notifyDataSetChanged()
         layoutPanel()
         open()
     }
@@ -111,13 +173,50 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
     private fun layoutPanel() {
         val w = host.profile.screenW; val h = host.profile.screenH
         val pw = (w * 0.8f).toInt()
-        val cell = (pw - (w * 0.08f)) / 3f
-        val rows = ((apps.size + 2) / 3).coerceIn(1, 4)
-        val ph = (cell * 1.15f * rows + w * 0.08f).toInt().coerceAtLeast(pw / 2)
-        (panel.layoutParams as LayoutParams).apply { width = pw; height = minOf(ph, (h * 0.6f).toInt()); gravity = Gravity.CENTER }
-        (title.layoutParams as LayoutParams).apply { gravity = Gravity.TOP; topMargin = (h - minOf(ph, (h * 0.6f).toInt())) / 2 - (w * 0.17f).toInt() }
-        adapter.cellH = (cell * 1.15f).toInt()
+        val pad = (w * 0.04f).toInt()
+        val cell = (pw - 2 * pad) / 3f
+        val rows = ((apps.size.coerceAtMost(PAGE) + 2) / 3).coerceIn(1, 3).let { if (apps.size > PAGE) 3 else it }
+        val ph = ((cell * 1.15f * rows) + 2 * pad).toInt().coerceAtLeast(pw / 2)
+        val pageCount = ((apps.size + PAGE - 1) / PAGE).coerceAtLeast(1)
+        (panel.layoutParams as LayoutParams).apply { width = pw; height = ph; gravity = Gravity.CENTER }
+        (title.layoutParams as LayoutParams).apply { gravity = Gravity.TOP; topMargin = (h - ph) / 2 - (w * 0.17f).toInt() }
+        (dotsView.layoutParams as LayoutParams).apply { width = (w * 0.2f).toInt(); height = (w * 0.016f).toInt().coerceAtLeast(4); gravity = Gravity.TOP or Gravity.START
+            leftMargin = (w - width) / 2; topMargin = (h + ph) / 2 + (w * 0.04f).toInt() }
+        dotsView.count = pageCount; dotsView.visibility = if (pageCount > 1) View.VISIBLE else View.GONE
+        cellH = (cell * 1.15f).toInt()
+        rebuildPages(keepPage = false)
         panel.requestLayout()
+    }
+
+    private var cellH = 120
+
+    /** Rebuilds the 3×3 pages from [apps]. */
+    private fun rebuildPages(keepPage: Boolean) {
+        val keep = grid.currentPage
+        grid.removeAllViews()
+        val n = ((apps.size + PAGE - 1) / PAGE).coerceAtLeast(1)
+        for (pg in 0 until n) {
+            val page = FolderPage(context); page.cellH = cellH
+            for (i in pg * PAGE until minOf(apps.size, (pg + 1) * PAGE)) page.addTile(i)
+            grid.addView(page)
+        }
+        dotsView.count = n; dotsView.visibility = if (n > 1) View.VISIBLE else View.GONE
+        grid.snapToPage(if (keepPage) keep.coerceAtMost(n - 1) else 0, animate = false)
+        grid.requestLayout()
+    }
+
+    private fun FolderPage.addTile(i: Int) {
+        val a = apps[i]
+        val t = AppTileView(context)
+        t.app = a; t.iconFraction = 0.7f; t.jiggle = jiggle
+        t.setOnClickListener { if (!jiggle) { host.launch(a, t); close() } }
+        t.onRemoveTap = {
+            apps.remove(a)
+            folder?.let { AppRepository.model.pages.last().add(AppItem(a.key)) }
+            save()
+            if (apps.isEmpty()) close() else layoutPanel()
+        }
+        tiles.add(t); addView(t)
     }
 
     override fun applyProgress(p: Float) {
@@ -137,10 +236,12 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
         panel.translationX = (source.exactCenterX() - pcx) * (1f - p)
         panel.translationY = (source.exactCenterY() - pcy) * (1f - p)
         grid.alpha = ((c - 0.3f) / 0.7f).coerceIn(0f, 1f)
+        dotsView.alpha = c
         // tiles bloom out of the icon: staggered scale from the panel centre
-        val n = grid.childCount
+        val tl = allTiles()
+        val n = tl.size
         for (i in 0 until n) {
-            val v = grid.getChildAt(i)
+            val v = tl[i]
             val lag = 0.35f * i / maxOf(1, n)
             val t = ((p - lag) / (1f - 0.35f)).coerceIn(0f, 1.15f)
             val k = 0.55f + 0.45f * minOf(1f, t) + 0.03f * kotlin.math.sin(minOf(1f, t) * Math.PI).toFloat()
@@ -185,39 +286,11 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
                 duration = 1_000_000L; repeatCount = ValueAnimator.INFINITE
                 addUpdateListener { a ->
                     val t = a.currentPlayTime / 1000.0
-                    for (i in 0 until grid.childCount) {
-                        val v = grid.getChildAt(i)
-                        v.rotation = (2.2 * sin(t * 2 * Math.PI / 0.26 + i * 1.7)).toFloat()
-                    }
+                    allTiles().forEachIndexed { i, v -> v.rotation = (2.2 * sin(t * 2 * Math.PI / 0.26 + i * 1.7)).toFloat() }
                 }
                 start()
             }
         }
-        for (i in 0 until grid.childCount) (grid.getChildAt(i) as? AppTileView)?.jiggle = on
-    }
-
-    private inner class TileAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        var cellH = 120
-        override fun getItemCount() = apps.size
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
-            object : RecyclerView.ViewHolder(AppTileView(parent.context).apply { layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cellH) }) {}
-        override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
-            val t = h.itemView as AppTileView
-            t.layoutParams.height = cellH
-            val a = apps[pos]
-            t.app = a
-            t.iconFraction = 0.7f
-            t.jiggle = jiggle
-            t.setOnClickListener { if (!jiggle) { host.launch(a, t); close() } }
-            t.onRemoveTap = {
-                val idx = apps.indexOf(a)
-                if (idx >= 0) {
-                    apps.removeAt(idx); adapter.notifyItemRemoved(idx)
-                    folder?.let { AppRepository.model.pages.last().add(AppItem(a.key)) }
-                    save()
-                    if (apps.isEmpty()) close()
-                }
-            }
-        }
+        allTiles().forEach { it.jiggle = on }
     }
 }

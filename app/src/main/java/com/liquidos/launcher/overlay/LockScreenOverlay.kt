@@ -390,7 +390,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         host.requestUnlock { ok ->
             unlocking = false
             if (ok) locked = false
-            if (ok) Haptics.confirm(this)
+            if (ok) Haptics.success(this)
             faceId.finish(ok) { if (ok && !locked) close() }   // check → collapse → then slide the cover away
         }
         return true
@@ -425,6 +425,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     // ------------------------------------------------------------------ notification cards
+    private val SUMMARY_PKG = "__summary__"
+
     private inner class NotifAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         /** One list row: a notification card, or a "N more from App" stack footer. */
         inner class Row(val item: LauncherNotificationService.Item?, val pkg: String, val more: Int = 0, val stacked: Boolean = false)
@@ -434,14 +436,20 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         val items: List<LauncherNotificationService.Item?> get() = rows.map { it.item }
         var silenced = 0
         private var all: List<LauncherNotificationService.Item> = emptyList()
+        private var held: List<LauncherNotificationService.Item> = emptyList()
+        private var summaryOpen = false
         private val openGroups = HashSet<String>()
         private var expandedAll = false
         private val COLLAPSED = 4
 
         fun submit(list: List<LauncherNotificationService.Item>) {
-            val shown = list.filter { com.liquidos.launcher.core.FocusManager.allows(it.pkg) }
-            silenced = list.size - shown.size
-            all = shown
+            val allowed = list.filter { com.liquidos.launcher.core.FocusManager.allows(it) }
+            silenced = list.size - allowed.size
+            val NS = com.liquidos.launcher.core.NotificationSummary
+            held = allowed.filter { NS.held(it) }
+            val shown = if (summaryOpen) allowed else allowed.filter { !NS.held(it) }
+            // Critical first, then Time Sensitive, then by time (the service already sorts by time)
+            all = shown.sortedByDescending { it.level }
             openGroups.retainAll(shown.map { it.pkg }.toSet())
             refresh()
         }
@@ -450,6 +458,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             val groups = LinkedHashMap<String, MutableList<LauncherNotificationService.Item>>()
             for (i in all) groups.getOrPut(i.pkg) { ArrayList() }.add(i)
             val out = ArrayList<Row>()
+            if (held.isNotEmpty()) out.add(Row(null, SUMMARY_PKG, more = held.size))
             for ((pkg, g) in groups) {
                 if (g.size == 1 || pkg in openGroups) g.forEach { out.add(Row(it, pkg)) }
                 else { out.add(Row(g[0], pkg, stacked = true)); out.add(Row(null, pkg, more = g.size - 1)) }
@@ -496,7 +505,11 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             if (holder is FooterVH) {
                 val r = rows.getOrNull(pos)
                 val ctx = holder.itemView.context
-                if (r != null) {   // stack footer: "N more from App"
+                if (r != null && r.pkg == SUMMARY_PKG) {   // Notification Summary: held until the next scheduled delivery
+                    val names = held.map { h -> AppRepository.apps.values.firstOrNull { a -> a.packageName == h.pkg }?.label ?: h.pkg }.distinct().take(3).joinToString(", ")
+                    holder.label.text = if (summaryOpen) "Summary · ${r.more} held · hide" else "Notification Summary · ${r.more} from $names · next ${com.liquidos.launcher.core.NotificationSummary.nextText()}"
+                    holder.itemView.setOnClickListener { summaryOpen = !summaryOpen; submit(LauncherNotificationService.notifications) }
+                } else if (r != null) {   // stack footer: "N more from App"
                     val name = AppRepository.apps.values.firstOrNull { a -> a.packageName == r.pkg }?.label ?: r.pkg
                     holder.label.text = "${r.more} more from $name"
                     holder.itemView.setOnClickListener { openGroups.add(r.pkg); refresh() }
@@ -513,7 +526,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             val it = row.item!!
             val app = AppRepository.apps.values.firstOrNull { a -> a.packageName == it.pkg }
             h.icon.setImageBitmap(app?.icon)
-            h.app.text = (app?.label ?: it.pkg).uppercase()
+            h.app.text = ((app?.label ?: it.pkg) + when (it.level) { 2 -> " · CRITICAL"; 1 -> " · TIME SENSITIVE"; else -> "" }).uppercase()
+            h.app.setTextColor(when (it.level) { 2 -> 0xFFFF453A.toInt(); 1 -> 0xFFFF9F0A.toInt(); else -> 0x80000000.toInt() })
             h.time.text = DateUtils.getRelativeTimeSpanString(it.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
             h.title.text = it.title
             h.text.text = it.text

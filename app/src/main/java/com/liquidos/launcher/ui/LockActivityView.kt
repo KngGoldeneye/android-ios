@@ -36,14 +36,19 @@ class LockActivityView(context: Context) : View(context), GlassSampler {
     private fun music() = Prefs.liveActivities && LauncherNotificationService.mediaTitle != null && LauncherNotificationService.isPlaying
     private fun timer() = Prefs.liveActivities && LiveActivities.timerActive
     private fun watch() = Prefs.liveActivities && Stopwatch.running && !timer()
-    private fun cards() = (if (music()) 1 else 0) + (if (timer() || watch()) 1 else 0)
+    private fun charging() = Prefs.liveActivities && com.liquidos.launcher.core.SystemStateMonitor.charging
+    private fun recording() = Prefs.liveActivities && com.liquidos.launcher.core.ScreenRecordService.recording
+    private fun cards() = (if (music()) 1 else 0) + (if (timer() || watch()) 1 else 0) + (if (recording()) 1 else 0) + (if (charging()) 1 else 0)
     private fun cardH() = width * 0.17f
     private fun gap() = width * 0.02f
 
     fun desiredHeight(w: Int): Int { val n = cards(); return if (n == 0) 0 else (n * w * 0.17f + (n - 1) * w * 0.02f).toInt() }
+    private val stateL = object : com.liquidos.launcher.core.SystemStateMonitor.Listener { override fun onSystemStateChanged() = update() }
+    private val recL: () -> Unit = { update() }
+    private val rec = RectF()
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); LauncherNotificationService.add(listener); LiveActivities.add(listener); update() }
-    override fun onDetachedFromWindow() { LauncherNotificationService.remove(listener); LiveActivities.remove(listener); removeCallbacks(tick); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); LauncherNotificationService.add(listener); LiveActivities.add(listener); com.liquidos.launcher.core.SystemStateMonitor.add(stateL); com.liquidos.launcher.core.ScreenRecordService.add(recL); update() }
+    override fun onDetachedFromWindow() { LauncherNotificationService.remove(listener); LiveActivities.remove(listener); com.liquidos.launcher.core.SystemStateMonitor.remove(stateL); com.liquidos.launcher.core.ScreenRecordService.remove(recL); removeCallbacks(tick); super.onDetachedFromWindow() }
 
     private fun update() {
         val n = cards()
@@ -56,9 +61,32 @@ class LockActivityView(context: Context) : View(context), GlassSampler {
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val ch = cardH()
         var y = 0f
-        prev.setEmpty(); play.setEmpty(); next.setEmpty(); stop.setEmpty()
+        prev.setEmpty(); play.setEmpty(); next.setEmpty(); stop.setEmpty(); rec.setEmpty()
         if (music()) { card(c, y, ch) { drawMusic(c, y, w, ch) }; y += ch + gap() }
-        if (timer() || watch()) card(c, y, ch) { drawTimer(c, y, w, ch) }
+        if (timer() || watch()) { card(c, y, ch) { drawTimer(c, y, w, ch) }; y += ch + gap() }
+        if (recording()) { card(c, y, ch) { drawRecording(c, y, w, ch) }; y += ch + gap() }
+        if (charging()) card(c, y, ch) { drawCharging(c, y, w, ch) }
+    }
+
+    private fun drawRecording(c: Canvas, y: Float, w: Float, h: Float) {
+        val pad = h * 0.16f; val cy = y + h / 2; val r = h * 0.17f
+        p.color = 0xFFFF3B30.toInt(); c.drawCircle(pad + r * 1.6f, cy, r, p)
+        tp.typeface = Fonts.medium; tp.color = 0xFFFFFFFF.toInt(); tp.textSize = h * 0.27f; tp.textAlign = Paint.Align.LEFT
+        c.drawText("Screen Recording", pad * 2 + r * 3.4f, cy + tp.textSize * 0.35f, tp)
+        val sr = h * 0.3f; val sx = w - pad - sr
+        p.color = 0xFFFF453A.toInt(); c.drawCircle(sx, cy, sr, p)
+        p.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(sx - sr * 0.35f, cy - sr * 0.35f, sx + sr * 0.35f, cy + sr * 0.35f, sr * 0.1f, sr * 0.1f, p)
+        rec.set(sx - sr * 1.3f, cy - sr * 1.3f, sx + sr * 1.3f, cy + sr * 1.3f)
+    }
+
+    private fun drawCharging(c: Canvas, y: Float, w: Float, h: Float) {
+        val pad = h * 0.16f; val cy = y + h / 2
+        val lvl = com.liquidos.launcher.core.SystemStateMonitor.batteryLevel
+        Glyphs.draw(c, Glyphs.G.BOLT, pad + h * 0.3f, cy, h * 0.5f, 0xFF30D158.toInt())
+        tp.typeface = Fonts.medium; tp.color = 0xFFFFFFFF.toInt(); tp.textSize = h * 0.27f; tp.textAlign = Paint.Align.LEFT
+        c.drawText("Charging", pad * 2 + h * 0.6f, cy + tp.textSize * 0.35f, tp)
+        tp.typeface = Fonts.light; tp.textSize = h * 0.46f; tp.color = 0xFF30D158.toInt(); tp.textAlign = Paint.Align.RIGHT
+        c.drawText("$lvl%", w - pad, cy + tp.textSize * 0.35f, tp); tp.textAlign = Paint.Align.LEFT
     }
 
     private inline fun card(c: Canvas, y: Float, h: Float, body: () -> Unit) {
@@ -118,6 +146,7 @@ class LockActivityView(context: Context) : View(context), GlassSampler {
             prev.contains(e.x, e.y) -> L.previous(context)
             play.contains(e.x, e.y) -> { L.playPause(context); postDelayed({ invalidate() }, 250) }
             next.contains(e.x, e.y) -> L.next(context)
+            rec.contains(e.x, e.y) && recording() -> context.startService(android.content.Intent(context, com.liquidos.launcher.core.ScreenRecordService::class.java).setAction(com.liquidos.launcher.core.ScreenRecordService.ACTION_STOP))
             stop.contains(e.x, e.y) -> if (timer()) LiveActivities.stopTimer() else Stopwatch.toggle()
             else -> return true
         }

@@ -110,6 +110,28 @@ object Haptics {
     fun tick(v: View) { if (Prefs.hapticsEnabled) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
     fun heavy(v: View) { if (Prefs.hapticsEnabled) v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     fun confirm(v: View) { if (Prefs.hapticsEnabled) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+
+    // ---- Taptic-style patterns. They need a vibrator with amplitude control; without one they fall back to the closest system tick.
+    private fun vibrator(v: View): android.os.Vibrator? =
+        (v.context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator)?.takeIf { it.hasVibrator() }
+
+    private fun pattern(v: View, timings: LongArray, amps: IntArray, fallback: () -> Unit) {
+        if (!Prefs.hapticsEnabled) return
+        val vib = vibrator(v)
+        if (vib == null || !vib.hasAmplitudeControl()) { fallback(); return }
+        try { vib.vibrate(android.os.VibrationEffect.createWaveform(timings, amps, -1)) } catch (_: Exception) { fallback() }
+    }
+
+    /** A barely-there detent: slider steps, page changes, picker wheels (iOS "selection"). */
+    fun select(v: View) = pattern(v, longArrayOf(0, 7), intArrayOf(0, 55)) { tick(v) }
+    /** A soft bump: a toggle, a card landing. */
+    fun soft(v: View) = pattern(v, longArrayOf(0, 14), intArrayOf(0, 90)) { tick(v) }
+    /** A firm knock: a drag lifting, a long-press recognised. */
+    fun rigid(v: View) = pattern(v, longArrayOf(0, 18), intArrayOf(0, 200)) { heavy(v) }
+    /** Two rising taps: Face ID / unlock succeeded. */
+    fun success(v: View) = pattern(v, longArrayOf(0, 12, 70, 20), intArrayOf(0, 90, 0, 190)) { confirm(v) }
+    /** Three quick taps: wrong passcode, refused action. */
+    fun error(v: View) = pattern(v, longArrayOf(0, 16, 50, 16, 50, 22), intArrayOf(0, 170, 0, 170, 0, 210)) { heavy(v) }
 }
 
 /**

@@ -45,6 +45,14 @@ class LauncherNotificationService : NotificationListenerService() {
                 n.extras.getCharSequence(Notification.EXTRA_TITLE) != null
         }.sortedByDescending { it.postTime }.map { sbn ->
             val e = sbn.notification.extras
+            val n = sbn.notification
+            val importance = try { val r = android.service.notification.NotificationListenerService.Ranking(); if (currentRanking.getRanking(sbn.key, r)) r.importance else 3 } catch (_: Exception) { 3 }
+            val cat = n.category
+            val level = when {
+                cat == Notification.CATEGORY_ALARM || cat == Notification.CATEGORY_CALL || n.fullScreenIntent != null || importance >= 5 -> 2
+                cat == Notification.CATEGORY_REMINDER || cat == Notification.CATEGORY_EVENT || importance >= 4 -> 1
+                else -> 0
+            }
             Item(
                 key = sbn.key,
                 pkg = sbn.packageName,
@@ -52,7 +60,8 @@ class LauncherNotificationService : NotificationListenerService() {
                 text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: "",
                 time = sbn.postTime,
                 contentIntent = sbn.notification.contentIntent,
-                clearable = sbn.isClearable
+                clearable = sbn.isClearable,
+                level = level
             )
         }
         main.post { notifications = items; fire() }
@@ -71,9 +80,10 @@ class LauncherNotificationService : NotificationListenerService() {
         override fun onSessionDestroyed() { controller = null; fire() }
     }
 
+    /** [level]: 0 normal, 1 Time Sensitive (delivered at once, can pass a Focus), 2 Critical (alarms and calls: always shown). */
     data class Item(
         val key: String, val pkg: String, val title: String, val text: String, val time: Long,
-        val contentIntent: android.app.PendingIntent?, val clearable: Boolean
+        val contentIntent: android.app.PendingIntent?, val clearable: Boolean, val level: Int = 0
     )
 
     companion object {

@@ -88,6 +88,7 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private var startY = 0f; private var startV = 0f
+    private var lastStep = -1
     /** Fires when the finger rests on the slider for ~0.45 s (Control Center expands it). */
     var onLongPress: (() -> Unit)? = null
     private var longFired = false
@@ -116,7 +117,7 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                startY = e.y; startV = value; longFired = false
+                startY = e.y; startV = value; longFired = false; lastStep = -1
                 if (onLongPress != null) postDelayed(longRunnable, 450)
                 parent?.requestDisallowInterceptTouchEvent(true); scaleX = 1.04f; scaleY = 1.02f
             }
@@ -124,6 +125,8 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
                 if (longFired) return true
                 if (kotlin.math.abs(e.y - startY) > 12f) removeCallbacks(longRunnable)
                 value = startV + (startY - e.y) / height; onChange?.invoke(value, false)
+                val step = (value.coerceIn(0f, 1f) * 20).toInt()
+                if (step != lastStep) { if (lastStep >= 0) Haptics.select(this); lastStep = step }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longRunnable); scaleX = 1f; scaleY = 1f
