@@ -256,9 +256,10 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     private fun applyDim(a: Float) {
         dimAmt = a
         val rest = 1f - a
-        for (v in listOf(list, summary, emptyHint, torch, camera, hint, indicator, widgets, activity, focusPill, status)) v.alpha = rest
-        clock.alpha = 1f - 0.45f * a
-        wallpaper.dim = maxOf(Prefs.lockDim, 0.6f * a)
+        // the glass ribbon that passes in front of the clock fades out too: dimmed, the Lock Screen is just a dark wallpaper and a faint clock
+        for (v in listOf(list, summary, emptyHint, torch, camera, hint, indicator, widgets, activity, focusPill, status, depthView)) v.alpha = rest
+        clock.alpha = 1f - 0.58f * a
+        wallpaper.dim = maxOf(Prefs.lockDim, 0.82f * a)
         host.setWindowBrightness(if (a > 0.95f) 0.02f else -1f)
     }
 

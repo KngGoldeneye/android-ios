@@ -15,8 +15,8 @@ android {
         // background broadcasts without the Android 10+ restrictions.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.5"
         vectorDrawables.useSupportLibrary = false
         resourceConfigurations += listOf("en")
     }

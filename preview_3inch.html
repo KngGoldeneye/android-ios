@@ -1838,7 +1838,7 @@ apply();
 <!-- ===== iOS 27 parity round (mirrors LockScreens.kt, EmergencyView.kt, ScreenTime.kt, ControlCenterOverlay.kt) ===== -->
 <style>
 #lock > :not(.lwall) { transition: opacity .5s; } #lock .lwall { transition: filter .6s; }
-#lock.aod .lwall { filter: brightness(.4); } #lock.aod > :not(.lwall):not(.time):not(.date):not(#ldepth):not(#lfid) { opacity: 0; pointer-events: none; } #lock.aod .time { opacity: .55; }
+#lock.aod .lwall { filter: brightness(.2); } #lock.aod #ldepth { opacity: 0; } #lock.aod > :not(.lwall):not(.time):not(.date):not(#ldepth):not(#lfid) { opacity: 0; pointer-events: none; } #lock.aod .time { opacity: .42; }
 #lemerg { left: 130px; right: 130px; bottom: 66px; text-align: center; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.88); cursor: pointer; z-index: 3; }
 #emg, #lked { position: absolute; inset: 0; z-index: 70; display: none; } #emg.on, #lked.on { display: block; }
 #emg { background: rgba(10,10,14,.82); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); padding: calc(var(--sb) + 18px) 22px 30px; overflow: auto; }
