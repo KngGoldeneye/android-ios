@@ -136,7 +136,7 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
         // chips (scrolls off the right edge only visually: at most 3 fit, "+" always last)
         val chipW = (w - 2 * m - 6 * d * 3) / 4f
         val shown = L.list.take(3)
-        shown.forEachIndexed { i, s -> pill(RectF(m + i * (chipW + 6 * d), y, m + i * (chipW + 6 * d) + chipW, y + 40 * d), (i + 1).toString() + " " + s.name.removePrefix("Lock Screen ").ifEmpty { s.name },
+        shown.forEachIndexed { i, s -> pill(RectF(m + i * (chipW + 6 * d), y, m + i * (chipW + 6 * d) + chipW, y + 40 * d), s.name.removePrefix("Lock "),
             s.id == L.activeId) { L.select(s.id); onScreensChanged(); invalidate() } }
         val plusX = m + shown.size * (chipW + 6 * d)
         pill(RectF(plusX, y, plusX + chipW, y + 40 * d), "+ New", false) { L.create(); onScreensChanged(); invalidate() }

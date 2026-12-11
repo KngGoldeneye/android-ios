@@ -10,6 +10,9 @@
      .webm; Alarm is a simple in-page alarm; the grid is clipped, not scrollable, once controls pass the sheet's bottom
    - Music: the browser can't see other apps, so it plays audio files you pick (Control Center only, not Home)
    - Island timer/music come from this page's own state, not system notifications
+   - iOS 27 parity round (last script block): multiple Lock Screens (long-press the Lock Screen, swipe sideways), Always-On dim after 9 s idle,
+     Emergency + Medical ID, Screen Time tile/page with SAMPLE data, app tiles in "Add a Control", long-press panels for Orientation Lock,
+     Silent Mode, Flashlight, Camera, Mirroring, Wi-Fi/Bluetooth lists. Not mirrored: extra Control Center grid pages (the grid is still clipped)
    - The Lock Screen depth ribbon uses 3 hand-placed ribbons (the app draws one per built-in wallpaper)
   When you change behaviour in the app, update or delete the matching part here.
 -->
@@ -1831,6 +1834,139 @@ function ccHandle(e, dx, dy){
   return false;
 }
 apply();
+</script>
+<!-- ===== iOS 27 parity round (mirrors LockScreens.kt, EmergencyView.kt, ScreenTime.kt, ControlCenterOverlay.kt) ===== -->
+<style>
+#lock > :not(.lwall) { transition: opacity .5s; } #lock .lwall { transition: filter .6s; }
+#lock.aod .lwall { filter: brightness(.4); } #lock.aod > :not(.lwall):not(.time):not(.date):not(#ldepth):not(#lfid) { opacity: 0; pointer-events: none; } #lock.aod .time { opacity: .55; }
+#lemerg { left: 130px; right: 130px; bottom: 66px; text-align: center; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.88); cursor: pointer; z-index: 3; }
+#emg, #lked { position: absolute; inset: 0; z-index: 70; display: none; } #emg.on, #lked.on { display: block; }
+#emg { background: rgba(10,10,14,.82); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); padding: calc(var(--sb) + 18px) 22px 30px; overflow: auto; }
+#emg h2 { text-align: center; font-size: 22px; margin-bottom: 14px; } #emg .btn2 { display: block; text-align: center; padding: 15px; border-radius: 30px; font-size: 17px; font-weight: 600; margin-top: 10px; cursor: pointer; background: rgba(255,255,255,.2); }
+#emg .red { background: #ff3b30; } #emg .card { background: rgba(255,255,255,.16); border-radius: 18px; padding: 12px 16px; margin-top: 16px; } #emg .card b { color: #ff453a; font-size: 13px; }
+#emg .card small { display: block; opacity: .6; font-size: 11px; margin-top: 8px; } #emg .card div { font-size: 15px; }
+#lked { background: transparent; } #lked .sh { position: absolute; left: 10px; right: 10px; bottom: 10px; border-radius: 26px; padding: 14px; background: rgba(40,40,46,.72); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+#lked .row2 { display: flex; gap: 6px; margin-top: 8px; } #lked .ch { flex: 1; text-align: center; padding: 9px 4px; border-radius: 20px; background: rgba(255,255,255,.15); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lked .ch.sel { background: rgba(255,255,255,.4); box-shadow: inset 0 0 0 1.5px #fff; } #lked .top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; } #lked .foot2 { font-size: 11px; opacity: .6; text-align: center; margin-top: 10px; }
+.sapp-ic { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; } .sapp-ic img { width: 66%; height: 66%; border-radius: 22%; pointer-events: none; }
+.stgrid .r { display: flex; justify-content: space-between; padding: 12px 16px; font-size: 17px; } .stgrid .r span { color: #8a8a8e; }
+.medf { padding: 8px 16px; border-bottom: .5px solid #c6c6c8; } .medf small { display: block; font-size: 12px; color: #8a8a8e; } .medf input { width: 100%; border: 0; outline: 0; font-size: 17px; background: none; color: #000; -webkit-user-select: text; user-select: text; }
+</style>
+<div id="emg"></div>
+<div id="lked"></div>
+<script>
+(() => {
+const phone = document.getElementById('phone'), lockEl = document.getElementById('lock');
+['emg','lked'].forEach(id => phone.appendChild(document.getElementById(id)));
+const WPN = ['Aurora','Ocean','Sunset','Titanium','Slate','Blue','Crimson','Emerald','Gold','Copper'], FOC = ['None','Do Not Disturb','Sleep','Personal','Work'];
+for (const [k, v] of Object.entries({ ls: [{ n: 'Lock Screen 1', wp: -1, f: 0 }], lsi: 0, aod: true, emgOn: true, focusSim: 0, med: {}, ccApps: [], stOn: false })) if (!(k in S)) S[k] = v;
+const cur = () => S.ls[Math.min(S.lsi, S.ls.length - 1)];
+
+// ---- Medical ID + Emergency screen (EmergencyView.kt)
+const MEDF = [['name','Name'],['born','Date of Birth'],['conditions','Medical Conditions'],['allergies','Allergies & Reactions'],['meds','Medications'],['blood','Blood Type'],['contact','Emergency Contact'],['phone','Contact Phone']];
+window.showEmergency = () => { const m = S.med || {}, filled = MEDF.filter(([k]) => m[k]);
+  document.getElementById('emg').innerHTML = `<h2>Emergency</h2><div class="btn2 red" onclick="toast('Opens the dialer with 112 filled in (never dials by itself)')">Call 112</div>
+   <div class="card"><b>Medical ID</b>${filled.length ? filled.map(([k, l]) => `<small>${l}</small><div>${m[k]}</div>`).join('') : '<div style="opacity:.8;font-size:13px;margin-top:6px">No Medical ID yet. Add one in Settings → Medical ID so first responders can see it from here.</div>'}</div>
+   ${m.phone ? `<div class="btn2" onclick="toast('Opens the dialer with ${m.phone}')">Call ${m.contact || 'Emergency Contact'}</div>` : ''}<div class="btn2" onclick="document.getElementById('emg').classList.remove('on')">Cancel</div>`;
+  document.getElementById('emg').classList.add('on'); };
+lockEl.insertAdjacentHTML('beforeend', '<div id="lemerg" onclick="event.stopPropagation();showEmergency()">Emergency</div>');
+const emgSync = () => document.getElementById('lemerg').style.display = S.emgOn ? '' : 'none'; emgSync();
+
+// ---- multiple Lock Screens (LockScreens.kt)
+const lwall = document.getElementById('lwall'), ldepth = document.getElementById('ldepth');
+function applyLS(dir) { const s = cur(), i = s.wp === -1 ? S.wall : s.wp;
+  lwall.className = i === -1 ? 'lwall' : 'lwall w' + i; ldepth.className = i === -1 ? '' : 'd' + i;
+  if (dir) [...lockEl.children].filter(c => !c.classList.contains('lwall')).forEach(c => c.animate([{ transform: `translateX(${dir * 140}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1)' })); }
+window._wall0 = wall; wall = function (i) { window._wall0(i); applyLS(0); };
+function follow() { const lk = S.ls.findIndex(s => s.f === S.focusSim && S.focusSim); const t = lk >= 0 ? lk : S.ls.findIndex(s => !s.f); const to = t < 0 ? 0 : t;
+  if (to !== S.lsi && (lk >= 0 || cur().f)) { S.lsi = to; applyLS(1); } save(); }
+function step(d) { if (S.ls.length < 2) return; S.lsi = (S.lsi + d + S.ls.length) % S.ls.length; applyLS(d); save(); renderLked(); }
+let sx = 0, sy = 0, swallow = false;
+lockEl.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; clearTimeout(idle);
+  if (lockEl.classList.contains('aod')) { lockEl.classList.remove('aod'); swallow = true; e.stopPropagation(); e.preventDefault(); } else swallow = false;
+  lpT = setTimeout(() => { if (!e.target.closest('.lbtn,#lemerg,#lnotifs')) openLked(); }, 650); }, true);
+lockEl.addEventListener('pointerup', e => { clearTimeout(lpT); armIdle(); if (swallow) { e.stopPropagation(); return; }
+  const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 110 && Math.abs(dy) < 60 && !e.target.closest('#lnotifs') && !document.getElementById('lked').classList.contains('on')) step(dx < 0 ? 1 : -1); }, true);
+lockEl.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+lockEl.addEventListener('pointermove', e => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) clearTimeout(lpT); });
+let lpT, idle;
+function armIdle() { clearTimeout(idle); if (S.aod && !lockEl.classList.contains('hidden-top') && !document.getElementById('lked').classList.contains('on')) idle = setTimeout(() => lockEl.classList.add('aod'), 9000); }
+// Always-On: waking the phone brightens from the dimmed state; idle dims it again
+new MutationObserver(() => { if (lockEl.classList.contains('hidden-top')) { clearTimeout(idle); if (lockEl.classList.contains('aod')) lockEl.classList.remove('aod'); }
+  else if (!lockEl.dataset.on) { lockEl.dataset.on = 1; if (S.aod) { lockEl.classList.add('aod'); setTimeout(() => { lockEl.classList.remove('aod'); armIdle(); }, 120); } } if (lockEl.classList.contains('hidden-top')) delete lockEl.dataset.on; })
+  .observe(lockEl, { attributes: true, attributeFilter: ['class'] });
+
+// ---- Lock Screen editor sheet (Screens tab of LockEditorView.kt)
+window.openLked = openLked; function openLked() { clearTimeout(idle); lockEl.classList.remove('aod'); renderLked(); document.getElementById('lked').classList.add('on'); }
+window.closeLked = () => { document.getElementById('lked').classList.remove('on'); armIdle(); };
+window.lkAct = (a, i) => { const s = cur();
+  if (a === 'sel') S.lsi = i; if (a === 'new') { S.ls.push({ n: 'Lock Screen ' + (S.ls.length + 1), wp: Math.max(0, S.wall), f: 0 }); S.lsi = S.ls.length - 1; }
+  if (a === 'wp') s.wp = s.wp >= 9 ? -1 : s.wp + 1;
+  if (a === 'focus') { s.f = (s.f + 1) % FOC.length; if (s.f) S.ls.forEach(o => { if (o !== s && o.f === s.f) o.f = 0; }); }
+  if (a === 'aod') S.aod = !S.aod; if (a === 'emg') { S.emgOn = !S.emgOn; emgSync(); }
+  if (a === 'sim') S.focusSim = (S.focusSim + 1) % FOC.length;
+  if (a === 'del' && S.ls.length > 1) { S.ls.splice(S.lsi, 1); S.lsi = 0; }
+  applyLS(a === 'sel' || a === 'new' ? 0 : 0); save(); if (a === 'sim' || a === 'focus') follow(); renderLked(); };
+function renderLked() { const s = cur();
+  document.getElementById('lked').innerHTML = `<div style="position:absolute;inset:0" onclick="closeLked()"></div><div class="sh"><div class="top"><span>Lock Screens</span><span style="padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.2);cursor:pointer" onclick="closeLked()">Done</span></div>
+   <div class="row2">${S.ls.slice(0, 3).map((o, i) => `<div class="ch ${i === S.lsi ? 'sel' : ''}" onclick="lkAct('sel',${i})">${o.n.replace('Lock ', '')}</div>`).join('')}<div class="ch" onclick="lkAct('new')">+ New</div></div>
+   <div class="row2"><div class="ch" onclick="lkAct('wp')">Wallpaper: ${s.wp < 0 ? 'Same as Home' : WPN[s.wp]}</div></div>
+   <div class="row2"><div class="ch ${s.f ? 'sel' : ''}" onclick="lkAct('focus')">Linked Focus: ${FOC[s.f]}</div></div>
+   <div class="row2"><div class="ch ${S.aod ? 'sel' : ''}" onclick="lkAct('aod')">Always-On: ${S.aod ? 'On' : 'Off'}</div><div class="ch ${S.emgOn ? 'sel' : ''}" onclick="lkAct('emg')">Emergency: ${S.emgOn ? 'On' : 'Off'}</div></div>
+   <div class="row2"><div class="ch" onclick="lkAct('sim')">Simulate Focus: ${FOC[S.focusSim]}</div>${S.ls.length > 1 ? '<div class="ch" onclick="lkAct(\'del\')">Delete This Screen</div>' : ''}</div>
+   <div class="foot2">Swipe sideways on the Lock Screen to switch. A linked Focus picks its screen automatically. (Simulate Focus stands in for the Control Center Focus tile.)</div></div>`; }
+applyLS(0);
+
+// ---- Settings: Screen Time + Medical ID pages
+const ST = [['Messages', 48], ['Safari', 37], ['Music', 21], ['Maps', 14], ['Notes', 9]], fmt = m => m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm', stTotal = ST.reduce((a, b) => a + b[1], 0) + 96;
+sPages.screentime = () => `<h1>Screen Time</h1><div class="grp"><div style="padding:14px 16px"><div style="font-size:34px;font-weight:700">${fmt(stTotal)}</div><div style="font-size:13px;color:#8a8a8e">Daily average 3h 12m (sample data; the app reads Android's usage stats)</div>
+  <div style="display:flex;align-items:flex-end;gap:10px;height:110px;margin-top:10px">${[150, 210, 95, 260, 180, 140, stTotal].map((v, i) => `<div style="flex:1;text-align:center"><div style="height:${v / 3}px;border-radius:5px;background:${i === 6 ? '#007aff' : '#a9cbf7'}"></div><small style="color:#8a8a8e;font-size:11px">${'MTWTFSS'[i]}</small></div>`).join('')}</div></div></div>
+  <div class="grp stgrid">${ST.map(([n, m]) => `<div class="r">${n}<span>${fmt(m)}</span></div>`).join('')}</div>`;
+sPages.medical = () => `<h1>Medical ID</h1><div class="grp">${MEDF.map(([k, l]) => `<div class="medf"><small>${l}</small><input value="${(S.med[k] || '').replace(/"/g, '&quot;')}" oninput="S.med['${k}']=this.value;save()"></div>`).join('')}</div>
+  <div class="foot">Shown on the Emergency screen of the Lock Screen and passcode pad, without unlocking the phone.</div>`;
+window._main0 = sPages.main;
+sPages.main = () => window._main0().replace('<div class="foot">', `<div class="grp">${row('Screen Time', '', '#5e5ce6', '', "spush('screentime','Screen Time')")}${row('Medical ID', '', '#ff3b30', '', "spush('medical','Medical ID')")}${sw('Always-On Lock Screen Dimming', '', '', 'aod', "S.aod=!S.aod;save();armIdleX()")}</div><div class="foot">`);
+window.armIdleX = () => { if (lockEl.classList.contains('aod')) lockEl.classList.remove('aod'); };
+
+// ---- Control Center: Screen Time tile, app tiles, long-press panels (ControlCenterOverlay.kt)
+const hg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3.5h10L12 12l5 8.5H7L12 12z"/><path d="M9.5 19.5h5L12 16z" fill="currentColor"/></svg>';
+function mkTile(id, name, inner) { const el = document.createElement('div'); el.className = 'mod c glass'; el.dataset.cid = id; el.title = name; el.style.position = 'relative'; el.style.color = '#fff'; el.innerHTML = inner;
+  const b = document.createElement('div'); b.className = 'cbadge'; b.textContent = '–'; b.onclick = e => { e.stopPropagation(); ccRemove(id); }; el.appendChild(b); ccGrid.appendChild(el); CCIDS.push(id); CCNAMES[id] = name; return el; }
+const stEl = mkTile('screentime', 'Screen Time', hg + '<small class="cap">' + fmt(stTotal) + '</small>'); stEl.classList.add('hascap');
+if (!S.stOn) { S.stOn = true; if (!S.ccOff.includes('screentime')) S.ccOff.push('screentime'); save(); }
+stEl.addEventListener('click', e => { if (document.body.classList.contains('ccedit') || ccLPd) return; e.stopPropagation(); ccPanel('screentime'); });
+const APPS = ['phone','messages','camera','notes','maps','weather','wallet','health','fitness','translate','compass','measure','watch','shortcuts','tips','magnifier','screen_time'];
+function mkApp(k) { if (ccGrid.querySelector(`[data-cid="app:${k}"]`)) return; const el = mkTile('app:' + k, name(k), `<div class="sapp-ic"><img src="${ICON_DIR}ic_ios_${k}.png" alt=""></div>`);
+  el.addEventListener('click', e => { if (document.body.classList.contains('ccedit') || ccLPd) return; e.stopPropagation(); openApp(k, null); }); }
+S.ccApps.forEach(mkApp);
+window.ccAddApp = k => { mkApp(k); S.ccApps.includes(k) || S.ccApps.push(k); const id = 'app:' + k; S.ccOff = S.ccOff.filter(x => x !== id); S.ccOrder = ccOrder().filter(x => x !== id).concat(id); ccApplyOrder(); ccApplyOff(); save(); ccAddList(); };
+ccAddList = function () { const sh = document.querySelector('#cadds .sheet'), ctl = S.ccOff.filter(id => !id.startsWith('app:')), apps = APPS.filter(k => !S.ccApps.includes(k) || S.ccOff.includes('app:' + k));
+  sh.innerHTML = (ctl.length ? '<div class="em" style="padding:6px 16px;font-size:12px;opacity:.6">CONTROLS</div>' + ctl.map(id => `<div class="it" onclick="ccAdd('${id}')">+  ${CCNAMES[id]}</div>`).join('') : '')
+    + '<div class="em" style="padding:6px 16px;font-size:12px;opacity:.6">APPS</div>' + apps.map(k => `<div class="it" onclick="ccAddApp('${k}')" style="display:flex;align-items:center;gap:10px"><img src="${ICON_DIR}ic_ios_${k}.png" style="width:26px;height:26px;border-radius:7px">+  ${name(k)}</div>`).join('');
+  sh.style.maxHeight = '60%'; sh.style.overflowY = 'auto'; document.getElementById('cadds').classList.add('on'); };
+ccApplyOrder(); ccApplyOff();
+
+window._ccpf = [];
+const rows = (title, list) => { _ccpf = list.map(r => r.fn || (() => {})); return `<h3>${title}</h3>` + list.map((r, i) => `<div class="r" onclick="_ccpf[${i}]()"><span style="flex:1;color:inherit">${r.t}</span>${r.on === undefined ? `<span>${r.v || ''}</span>` : `<span style="color:#0a84ff">${r.on ? '✓' : ''}</span>`}</div>`).join(''); };
+const rer = id => () => ccPanel(id);
+const EXTRA = {
+  rot: () => rows('Orientation Lock', [{ t: 'Portrait Orientation Lock', on: S.rot, fn: () => { sset('rot', !S.rot); rer('rot')(); } }, { t: 'Display Settings', v: '›', fn: () => toast('Opens Android Display settings') }]),
+  silent: () => rows('Silent Mode', ['Ring', 'Vibrate', 'Silent'].map((n, i) => ({ t: n, on: (S.ringer || (S.silent ? 2 : 0)) === i, fn: () => { S.ringer = i; sset('silent', i > 0); rer('silent')(); } }))),
+  flash: () => rows('Flashlight', [{ t: 'Flashlight', on: S.torch, fn: () => { sset('torch', !S.torch); rer('flash')(); } }, { t: 'Auto-Off After 5 Minutes', on: !!S.torchAuto, fn: () => { S.torchAuto = !S.torchAuto; save(); rer('flash')(); } }]),
+  cam: () => rows('Camera', ['Take Photo', 'Take Selfie', 'Record Video'].map(n => ({ t: n, v: '›', fn: () => { ccpClose(); show('cc', false); openApp('camera', null); } }))),
+  mirror: () => rows('Screen Mirroring', [{ t: 'Cast Screen', v: '›', fn: () => toast('Opens Android Cast settings') }, { t: 'Bluetooth Devices', v: '›', fn: () => toast('Opens Android Bluetooth settings') }]),
+  wifi: () => rows('Wi-Fi', [{ t: 'Home Network', v: '▂▄▆█', on: true }, { t: 'Neighbour 5G', v: '▂▄▆' }, { t: 'Cafe Guest', v: '▂▄' }, { t: 'Wi-Fi Settings', v: '›', fn: () => toast('Opens Android Wi-Fi settings') }]),
+  bt: () => rows('Bluetooth', [{ t: 'Headphones', v: 'Paired' }, { t: 'Car Audio', v: 'Paired' }, { t: 'Bluetooth Settings', v: '›', fn: () => toast('Opens Android Bluetooth settings') }]),
+  screentime: () => rows('Screen Time', [{ t: 'Today', v: fmt(stTotal) }].concat(ST.slice(0, 3).map(([n, m]) => ({ t: n, v: fmt(m) })), [{ t: 'Open Screen Time', v: '›', fn: () => { ccpClose(); show('cc', false); openSettings && openSettings(); setTimeout(() => spush('screentime', 'Screen Time'), 420); } }]))
+};
+const _ccPanel0 = ccPanel;
+ccPanel = function (id) { if (EXTRA[id]) { const box = document.querySelector('#ccp .ccpbox'); box.innerHTML = EXTRA[id](); document.getElementById('ccp').classList.add('on'); return; }
+  _ccPanel0(id); if (id === 'conn') { const box = document.querySelector('#ccp .ccpbox'); box.insertAdjacentHTML('beforeend', `<div class="r" onclick="ccPanel('wifi')"><span style="flex:1">Wi-Fi Networks</span><span>›</span></div><div class="r" onclick="ccPanel('bt')"><span style="flex:1">Bluetooth Devices</span><span>›</span></div>`); } };
+let lp2; const LPIDS = ['rot', 'silent', 'flash', 'cam', 'mirror', 'screentime'];
+ccEl.addEventListener('pointerdown', e => { if (document.body.classList.contains('ccedit')) return; const el = e.target.closest('[data-cid]'), id = el && el.dataset.cid;
+  if (LPIDS.includes(id)) lp2 = setTimeout(() => { ccLPd = true; buzz(); ccPanel(id); }, 480); });
+['pointerup', 'pointermove', 'pointerleave'].forEach(ev => ccEl.addEventListener(ev, e => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 3) clearTimeout(lp2); }));
+})();
 </script>
 </body>
 </html>
