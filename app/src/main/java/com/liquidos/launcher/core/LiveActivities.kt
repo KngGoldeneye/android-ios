@@ -1,8 +1,6 @@
 package com.liquidos.launcher.core
 
 import android.content.Context
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -18,7 +16,7 @@ object LiveActivities {
     private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private var app: Context? = null
-    private var ringtone: Ringtone? = null
+    private var alarm: Tones.Playing? = null
 
     /** Wall-clock end of the running timer, or 0 when none is set. */
     var timerEnd = 0L; private set
@@ -60,17 +58,15 @@ object LiveActivities {
 
     private fun ring() {
         val ctx = app ?: return
-        try {
-            ringtone = RingtoneManager.getRingtone(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))?.also { it.isLooping = true; it.play() }
-        } catch (_: Throwable) { }
+        alarm = Tones.ringAlarm(ctx)   // the tone chosen in Settings → Sounds & Haptics → Timer
         try {
             (ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 400), 0))
         } catch (_: Throwable) { }
     }
 
     private fun stopAlarm() {
-        try { ringtone?.stop() } catch (_: Throwable) { }
-        ringtone = null
+        alarm?.stop()
+        alarm = null
         try { (app?.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)?.cancel() } catch (_: Throwable) { }
     }
 

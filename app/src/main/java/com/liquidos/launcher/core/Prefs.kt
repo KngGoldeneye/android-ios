@@ -237,6 +237,56 @@ object Prefs {
     fun getBool(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
     fun putBool(key: String, v: Boolean) = sp.edit().putBoolean(key, v).apply()
 
+    // ---------- Notifications ----------
+    /** Home Screen badges: 0 numbers, 1 dots only, 2 off. */
+    var badgeStyle: Int
+        get() = sp.getInt("badge_style", 0)
+        set(v) = sp.edit().putInt("badge_style", v.coerceIn(0, 2)).apply()
+    /** Packages whose badges the user switched off (Settings → Notifications → app). */
+    var badgeOffApps: Set<String>
+        get() = sp.getStringSet("badge_off", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("badge_off", v.toSet()).apply()
+    /** Lock Screen grouping: 0 stack per app (default), 1 always show every notification. */
+    var notifGrouping: Int
+        get() = sp.getInt("notif_group", 0)
+        set(v) = sp.edit().putInt("notif_group", v.coerceIn(0, 1)).apply()
+
+    // ---------- Siri Suggestions & Search ----------
+    /** Rank suggestions from Android's real app-usage history (needs Usage Access). */
+    var usageSuggestions: Boolean
+        get() = sp.getBoolean("usage_suggest", true)
+        set(v) = sp.edit().putBoolean("usage_suggest", v).apply()
+    var suggestInSearch: Boolean
+        get() = sp.getBoolean("suggest_search", true)
+        set(v) = sp.edit().putBoolean("suggest_search", v).apply()
+    var suggestInLibrary: Boolean
+        get() = sp.getBoolean("suggest_library", true)
+        set(v) = sp.edit().putBoolean("suggest_library", v).apply()
+    /** Web suggestions while typing in Spotlight. Sends the typed text to DuckDuckGo, so it can be switched off. */
+    var webSuggestions: Boolean
+        get() = sp.getBoolean("web_suggest", true)
+        set(v) = sp.edit().putBoolean("web_suggest", v).apply()
+    var recentSearches: List<String>
+        get() = (sp.getString("recent_searches", null) ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("recent_searches", v.take(8).joinToString("\n")).apply()
+
+    // ---------- Emergency ----------
+    /** Show Medical ID on the passcode screen's Emergency page. */
+    var medicalIdWhenLocked: Boolean
+        get() = sp.getBoolean("medical_locked", true)
+        set(v) = sp.edit().putBoolean("medical_locked", v).apply()
+    var sosCountdownSound: Boolean
+        get() = sp.getBoolean("sos_sound", true)
+        set(v) = sp.edit().putBoolean("sos_sound", v).apply()
+    /** Hold Volume Up + Volume Down for 2 seconds on the Home Screen to open Emergency SOS. */
+    var sosHoldVolume: Boolean
+        get() = sp.getBoolean("sos_hold", true)
+        set(v) = sp.edit().putBoolean("sos_hold", v).apply()
+    /** Overrides the number the Emergency screens suggest; empty = derived from the region. */
+    var emergencyNumber: String
+        get() = sp.getString("sos_number", "") ?: ""
+        set(v) = sp.edit().putString("sos_number", v.filter { it.isDigit() || it == '+' }.take(8)).apply()
+
     // ---------- Digital-detox PIN ----------
     val hasPin: Boolean get() = sp.getString("pin", null) != null
     fun setPin(pin: String?) = sp.edit().putString("pin", pin?.let { hash(it) }).apply()

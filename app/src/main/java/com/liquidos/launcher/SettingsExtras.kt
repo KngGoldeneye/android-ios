@@ -154,19 +154,6 @@ internal fun LinearLayout.textFieldRow(label: String, value: String, multiline: 
     addView(box)
 }
 
-internal fun IosSettingsActivity.buildMedicalId(): View = scrollPage {
-    section(footer = "Shown on the Emergency screen of the Lock Screen and passcode pad, without unlocking the phone. Stored only on this device.") {
-        for ((key, label) in com.liquidos.launcher.core.MedicalId.fields) {
-            textFieldRow(label, com.liquidos.launcher.core.MedicalId.get(key), multiline = key == "conditions" || key == "allergies" || key == "meds") {
-                com.liquidos.launcher.core.MedicalId.set(key, it)
-            }
-        }
-    }
-    section {
-        switchRow("Emergency Button on Lock Screen", Glyphs.G.PLUS, 0xFFFF3B30.toInt(), Prefs.emergencyButton) { Prefs.emergencyButton = it }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------- Screen Time
 
 /** Seven bars, today highlighted, with weekday letters under each. */

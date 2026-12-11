@@ -209,6 +209,7 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
         val a = apps[i]
         val t = AppTileView(context)
         t.app = a; t.iconFraction = 0.7f; t.jiggle = jiggle
+        t.badgeCount = com.liquidos.launcher.core.LauncherNotificationService.badgeCounts()[a.packageName] ?: 0
         t.setOnClickListener { if (!jiggle) { host.launch(a, t); close() } }
         t.onRemoveTap = {
             apps.remove(a)
