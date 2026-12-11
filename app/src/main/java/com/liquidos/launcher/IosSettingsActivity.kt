@@ -86,6 +86,7 @@ class IosSettingsActivity : Activity() {
         settingsRoot.addView(islandView, FrameLayout.LayoutParams(-1, dpi(60f)))
         layoutTop()
         push("Settings", buildMain(), animate = false)
+        if (intent.getStringExtra("page") == "screentime") push("Screen Time", buildScreenTime(), animate = false)
     }
 
     /** Status bar + nav bar sized from the device profile so the clock/indicators flank the island on any phone. */
@@ -374,6 +375,7 @@ class IosSettingsActivity : Activity() {
             row("Lock Screen Clock", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), onClick = { push("Lock Screen Clock", buildLockClock()) })
             row("Focus", Glyphs.G.MOON, 0xFF5E5CE6.toInt(), value = com.liquidos.launcher.core.FocusManager.active?.name ?: "Off", onClick = { push("Focus", buildFocusList()) })
             row("StandBy", Glyphs.G.ISLAND, 0xFFFF9F0A.toInt(), value = if (Prefs.standBy) "On" else "Off", onClick = { push("StandBy", buildStandBy()) })
+            row("Screen Time", Glyphs.G.TIMER, 0xFF5E5CE6.toInt(), onClick = { push("Screen Time", buildScreenTime()) })
             row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
@@ -387,6 +389,7 @@ class IosSettingsActivity : Activity() {
         }
         section {
             switchRow("iOS Lock Screen", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockScreenEnabled) { Prefs.lockScreenEnabled = it }
+            switchRow("Always-On Lock Screen Dimming", Glyphs.G.MOON, 0xFF1C1C1E.toInt(), Prefs.lockAod) { Prefs.lockAod = it }
             switchRow("Block Android Pull-Down Shade", Glyphs.G.HAND, 0xFFFF3B30.toInt(), Prefs.blockSystemShade) { Prefs.blockSystemShade = it }
             switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
         }

@@ -129,3 +129,82 @@ internal fun IosSettingsActivity.buildStandBy(): View = scrollPage {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------- Medical ID
+
+internal fun LinearLayout.textFieldRow(label: String, value: String, multiline: Boolean = false, onChange: (String) -> Unit) {
+    val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(8f), dpi(16f), dpi(8f)) }
+    box.addView(TextView(context).apply { text = label; textSize = 12f; setTextColor(0xFF8A8A8E.toInt()) })
+    box.addView(android.widget.EditText(context).apply {
+        setText(value); textSize = 17f; setTextColor(0xFF000000.toInt()); background = null; setPadding(0, dpi(2f), 0, dpi(2f))
+        if (multiline) { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE; maxLines = 4 } else isSingleLine = true
+        addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) { onChange(s?.toString() ?: "") }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+    })
+    addView(box)
+}
+
+// ---------------------------------------------------------------------------------------------- Screen Time
+
+/** Seven bars, today highlighted, with weekday letters under each. */
+internal class WeekChartView(context: android.content.Context, private val minutes: List<Long>, private val labels: List<String>) : View(context) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(View.MeasureSpec.getSize(w), dpi(150f))
+    override fun onDraw(c: android.graphics.Canvas) {
+        val max = (minutes.maxOrNull() ?: 0L).coerceAtLeast(60L * 60_000L).toFloat()
+        val n = minutes.size; val w = width.toFloat(); val top = dpi(8f).toFloat(); val bottom = height - dpi(22f).toFloat()
+        val slot = w / n; val bw = slot * 0.46f
+        p.textAlign = android.graphics.Paint.Align.CENTER; p.textSize = dpi(11f).toFloat()
+        for (i in 0 until n) {
+            val cx = slot * (i + 0.5f); val bh = (bottom - top) * (minutes[i] / max)
+            p.color = if (i == n - 1) 0xFF007AFF.toInt() else 0xFFA9CBF7.toInt()
+            c.drawRoundRect(cx - bw / 2, bottom - bh.coerceAtLeast(dpi(3f).toFloat()), cx + bw / 2, bottom, bw / 3, bw / 3, p)
+            p.color = 0xFF8A8A8E.toInt(); c.drawText(labels[i], cx, height - dpi(5f).toFloat(), p)
+        }
+    }
+}
+
+internal fun IosSettingsActivity.buildScreenTime(): View {
+    val ctx = this
+    return scrollPage {
+        if (!com.liquidos.launcher.core.ScreenTime.hasAccess(ctx)) {
+            section(footer = "Screen Time reads how long each app was in the foreground. Android keeps that behind \"Usage access\": turn it on for Liquid Home, then come back.") {
+                row("Allow Usage Access", Glyphs.G.HAND, 0xFF5E5CE6.toInt(), titleColor = 0xFF007AFF.toInt(), chevron = false,
+                    onClick = { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
+            }
+            return@scrollPage
+        }
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(TextView(ctx).apply { text = "Loading…"; textSize = 15f; setTextColor(0xFF8A8A8E.toInt()); setPadding(dpi(18f), dpi(24f), 0, 0) })
+        addView(body)
+        io.execute {
+            val days = (6 downTo 0).map { com.liquidos.launcher.core.ScreenTime.day(ctx, it) }
+            main.post {
+                body.removeAllViews()
+                val today = days.last()
+                val cal = java.util.Calendar.getInstance()
+                val labels = (6 downTo 0).map { d -> java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -d) }.getDisplayName(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.SHORT, java.util.Locale.getDefault())!!.take(1) }
+                cal.time = java.util.Date()
+                val totals = days.map { com.liquidos.launcher.core.ScreenTime.total(it) }
+                val avg = totals.dropLast(1).filter { it > 0 }.let { if (it.isEmpty()) 0L else it.sum() / it.size }
+                body.section("Today") {
+                    val card = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16f), dpi(14f), dpi(16f), dpi(8f)) }
+                    card.addView(TextView(ctx).apply { text = com.liquidos.launcher.core.ScreenTime.format(totals.last()); textSize = 34f; typeface = com.liquidos.launcher.ui.Fonts.bold; setTextColor(0xFF000000.toInt()) })
+                    card.addView(TextView(ctx).apply { text = "Daily average " + com.liquidos.launcher.core.ScreenTime.format(avg); textSize = 13f; setTextColor(0xFF8A8A8E.toInt()) })
+                    card.addView(WeekChartView(ctx, totals, labels), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(8f) })
+                    addView(card)
+                }
+                body.section("Most Used") {
+                    if (today.isEmpty()) row("No usage recorded yet today", chevron = false)
+                    for (e in today.take(10)) {
+                        val app = com.liquidos.launcher.core.AppRepository.apps.values.firstOrNull { it.packageName == e.pkg }
+                        row(com.liquidos.launcher.core.ScreenTime.label(ctx, e.pkg), bitmap = app?.icon, value = com.liquidos.launcher.core.ScreenTime.format(e.ms), chevron = false)
+                    }
+                }
+            }
+        }
+    }
+}

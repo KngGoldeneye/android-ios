@@ -19,7 +19,7 @@ object Glyphs {
         // weather
         CLOUD, RAIN, SNOW, BOLT, WIND,
         // settings pages
-        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET }
+        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET, HOURGLASS }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -359,6 +359,15 @@ object Glyphs {
                 c.drawCircle(cx, cy + s * 0.08f, s * 0.32f, p)
                 c.drawLine(cx, cy + s * 0.08f, cx + s * 0.14f, cy - s * 0.08f, p)
                 c.drawLine(cx - s * 0.08f, cy - s * 0.4f, cx + s * 0.08f, cy - s * 0.4f, p); c.drawLine(cx, cy - s * 0.4f, cx, cy - s * 0.24f, p)
+            }
+            G.HOURGLASS -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f
+                path.moveTo(cx - s * 0.26f, cy - s * 0.4f); path.lineTo(cx + s * 0.26f, cy - s * 0.4f); path.lineTo(cx, cy); path.lineTo(cx + s * 0.26f, cy + s * 0.4f)
+                path.lineTo(cx - s * 0.26f, cy + s * 0.4f); path.lineTo(cx, cy); path.close()
+                c.drawPath(path, p); path.reset()
+                p.style = Paint.Style.FILL
+                path.moveTo(cx - s * 0.13f, cy + s * 0.4f); path.lineTo(cx + s * 0.13f, cy + s * 0.4f); path.lineTo(cx, cy + s * 0.2f); path.close()
+                c.drawPath(path, p)
             }
             G.AIRPLAY -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.8f

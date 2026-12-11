@@ -178,6 +178,7 @@ internal fun IosSettingsActivity.buildEmergencySos(): View = scrollPage("Emergen
         })
         row("Medical ID", Glyphs.G.HEART, RED, onClick = { push("Medical ID", buildMedicalId()) })
         switchRow("Medical ID When Locked", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.medicalIdWhenLocked) { Prefs.medicalIdWhenLocked = it }
+        switchRow("Emergency Button on Lock Screen", Glyphs.G.PLUS, RED, Prefs.emergencyButton) { Prefs.emergencyButton = it }
     }
     section("Emergency SOS", "Hold Volume Up and Volume Down together for two seconds on the Home Screen to open Emergency SOS. Slide it to start a five-second countdown, then the dialer opens with the emergency number ready.") {
         switchRow("Hold Both Volume Buttons", Glyphs.G.HAPTICS, RED, Prefs.sosHoldVolume) { Prefs.sosHoldVolume = it }

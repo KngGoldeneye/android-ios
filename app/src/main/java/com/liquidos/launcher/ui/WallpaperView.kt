@@ -65,6 +65,9 @@ class WallpaperView @JvmOverloads constructor(context: Context, attrs: Attribute
     /** 0..1 overlay darkening (App Library / Spotlight push-back). */
     var dim = 0f
         set(v) { field = v; invalidate() }
+    /** Draw this picture instead of the shared wallpaper (a Lock Screen with its own wallpaper). */
+    var source: android.graphics.Bitmap? = null
+        set(v) { field = v; invalidate() }
     /** When true, draws the frosted copy instead (overlay backdrops). */
     var blurred = false
         set(v) { field = v; invalidate() }
@@ -81,7 +84,7 @@ class WallpaperView @JvmOverloads constructor(context: Context, attrs: Attribute
     override fun onGlassChanged() = invalidate()
 
     override fun onDraw(c: Canvas) {
-        val b = (if (blurred) GlassEngine.blurred else GlassEngine.wallpaper)
+        val b = source?.takeIf { !it.isRecycled } ?: (if (blurred) GlassEngine.blurred else GlassEngine.wallpaper)
         if (b == null || b.isRecycled) { c.drawColor(0xFF10131C.toInt()); return }
         getLocationOnScreen(loc)
         m.reset()

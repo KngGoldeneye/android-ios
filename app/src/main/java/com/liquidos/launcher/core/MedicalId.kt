@@ -40,9 +40,12 @@ class MedicalId(
 
         fun load(): MedicalId = try {
             val o = JSONObject(Prefs.getString(KEY, null) ?: "{}")
-            MedicalId(o.optString("name"), o.optString("birthday"), o.optString("conditions"), o.optString("allergies"),
-                o.optString("medications"), o.optString("notes"), o.optString("blood"), o.optBoolean("donor")).also { m ->
+            // older builds stored flat keys (born, meds, one contact + phone); read those too so nothing entered there is lost
+            fun first(vararg k: String) = k.firstNotNullOfOrNull { o.optString(it).takeIf { v -> v.isNotEmpty() } } ?: ""
+            MedicalId(first("name"), first("birthday", "born"), first("conditions"), first("allergies"),
+                first("medications", "meds"), first("notes"), first("blood"), o.optBoolean("donor")).also { m ->
                 o.optJSONArray("contacts")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { c -> m.contacts.add(EmergencyContact(c.optString("n"), c.optString("p"), c.optString("r"))) } }
+                if (m.contacts.isEmpty() && o.optString("phone").isNotEmpty()) m.contacts.add(EmergencyContact(o.optString("contact").ifEmpty { "Emergency Contact" }, o.optString("phone")))
             }
         } catch (_: Exception) { MedicalId() }
 

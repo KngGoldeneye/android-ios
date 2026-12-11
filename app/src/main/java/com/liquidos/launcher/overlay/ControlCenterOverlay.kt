@@ -155,6 +155,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     private val ctls = ArrayList<Ctl>()
     private val enabled = ArrayList<String>()
+    /** Grid pages after the first: controls that don't fit flow onto them, like iOS 18's multi-page Control Center. */
+    private val extra = ArrayList<Page>()
+    private val screenTime = CcButton(context, Glyphs.G.HOURGLASS, 0xFFFFFFFF.toInt(), 0xFF5E5CE6.toInt())
     private var editing = false
     private val badges = ArrayList<View>()
     private val jiggles = ArrayList<ObjectAnimator>()
@@ -197,10 +200,14 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         scrim.setOnClickListener { hidePanel() }
         editLayer.setOnTouchListener { _, e -> dragTouch(e) }
         pager.listener = object : HomePagerView.Listener {
-            override fun onPageScrolled(position: Float) { dots.pos = position; tabs.pos = position }
-            override fun onPageSelected(page: Int) {}
+            override fun onPageScrolled(position: Float) {
+                dots.pos = position; tabs.pos = position
+                // edit badges belong to one page: fade them out while the pages slide
+                if (editing) editLayer.alpha = (1f - 2f * kotlin.math.abs(position - Math.round(position))).coerceIn(0f, 1f)
+            }
+            override fun onPageSelected(page: Int) { if (editing) { editLayer.alpha = 1f; buildBadges() } }
             override fun onOverscrollPastEnd() {}
-            override fun shouldBlockIntercept(x: Float, y: Float) = editing
+            override fun shouldBlockIntercept(x: Float, y: Float) = editing && ctlAt(x, y) != null
             override fun onEmptyTap() { if (!editing) close() }
             override fun onEmptyLongPress() { if (!editing && !panelOpen) enterEdit() }
         }
@@ -208,12 +215,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
-            darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
+            darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
         page2.addView(bigNp, LayoutParams(0, 0)); page3.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
-        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
         calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
 
         ctls += Ctl("connectivity", "Connectivity", Glyphs.G.WIFI, 2, 2, connectivity)
@@ -238,11 +245,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         ctls += Ctl("stopwatch", "Stopwatch", Glyphs.G.STOPWATCH, 1, 1, stopwatch)
         ctls += Ctl("alarm", "Alarm", Glyphs.G.ALARM, 1, 1, alarm)
         ctls += Ctl("magnifier", "Magnifier", Glyphs.G.MAGNIFIER, 1, 1, magnifier)
+        ctls += Ctl("screentime", "Screen Time", Glyphs.G.HOURGLASS, 1, 1, screenTime)
         loadEnabled()
 
         connectivity.onTap = { i -> toggleConnectivity(i) }
         connectivity.onLongPress = { _ -> showConnPanel() }
-        for (v in listOf(bigConn, connPanel)) { v.onTap = { i -> toggleConnectivity(i) }; v.onLong = { i -> openRadioSettings(i) } }
+        for (v in listOf(bigConn, connPanel)) { v.onTap = { i -> toggleConnectivity(i) }; v.onLong = { i -> radioDetail(i) } }
         for (v in listOf(bigNp, npPanel)) { v.onPlayPause = { LauncherNotificationService.playPause(context); postDelayed({ updateMedia() }, 250) }
             v.onNext = { LauncherNotificationService.next(context) }; v.onPrev = { LauncherNotificationService.previous(context) } }
         brightness.onChange = { v, done -> setBrightness(v, done) }
@@ -290,6 +298,25 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
             DetailPanelView.Row("Reduce Motion", checked = { Prefs.reduceMotion }) { Prefs.reduceMotion = !Prefs.reduceMotion },
             DetailPanelView.Row("Increase Contrast", checked = { Prefs.increaseContrast }) { Prefs.increaseContrast = !Prefs.increaseContrast },
             DetailPanelView.Row("Android Accessibility", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }); true }
+        rotation.setOnLongClickListener { Haptics.heavy(it); showDetail(rotation, "Orientation Lock",
+            DetailPanelView.Row("Portrait Orientation Lock", checked = { SystemStateMonitor.rotationLocked }) { toggleRotation() },
+            DetailPanelView.Row("Display Settings", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }); true }
+        silent.setOnLongClickListener { Haptics.heavy(it); showDetail(silent, "Silent Mode",
+            DetailPanelView.Row("Ring", checked = { audio.ringerMode == AudioManager.RINGER_MODE_NORMAL }) { setRinger(AudioManager.RINGER_MODE_NORMAL) },
+            DetailPanelView.Row("Vibrate", checked = { audio.ringerMode == AudioManager.RINGER_MODE_VIBRATE }) { setRinger(AudioManager.RINGER_MODE_VIBRATE) },
+            DetailPanelView.Row("Silent", checked = { audio.ringerMode == AudioManager.RINGER_MODE_SILENT }) { setRinger(AudioManager.RINGER_MODE_SILENT) }); true }
+        flashlight.setOnLongClickListener { Haptics.heavy(it); showDetail(flashlight, "Flashlight",
+            DetailPanelView.Row("Flashlight", checked = { SystemStateMonitor.torchOn }) { toggleTorch() },
+            DetailPanelView.Row("Auto-Off After 5 Minutes", checked = { Prefs.getBool("torch_auto_off", false) }) { Prefs.putBool("torch_auto_off", !Prefs.getBool("torch_auto_off", false)) }); true }
+        camera.setOnLongClickListener { Haptics.heavy(it); showDetail(camera, "Camera",
+            DetailPanelView.Row("Take Photo", value = { "›" }) { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+            DetailPanelView.Row("Take Selfie", value = { "›" }) { close(); host.startIntentSafely(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).putExtra("android.intent.extras.CAMERA_FACING", 1).putExtra("android.intent.extra.USE_FRONT_CAMERA", true)) },
+            DetailPanelView.Row("Record Video", value = { "›" }) { close(); host.startIntentSafely(Intent(MediaStore.INTENT_ACTION_VIDEO_CAMERA)) }); true }
+        mirror.setOnLongClickListener { Haptics.heavy(it); showDetail(mirror, "Screen Mirroring",
+            DetailPanelView.Row("Cast Screen", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_CAST_SETTINGS)) },
+            DetailPanelView.Row("Bluetooth Devices", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }); true }
+        screenTime.setOnClickListener { Haptics.tick(it); openScreenTime() }
+        screenTime.setOnLongClickListener { Haptics.heavy(it); showScreenTimePanel(); true }
         timerPanel.onStarted = { postDelayed({ hidePanel() }, 350) }
         calculator.setOnClickListener { openApp(R.drawable.ic_ios_calculator, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR)) }
         camera.setOnClickListener { openApp(R.drawable.ic_ios_camera, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
@@ -327,8 +354,22 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     }
 
     // ------------------------------------------------------------------ layout
+    /** An app added from the gallery's Apps section: a round tile with its icon that launches it. */
+    private fun ensureAppCtl(pkg: String): Ctl? {
+        val id = "app:$pkg"
+        ctls.firstOrNull { it.id == id }?.let { return it }
+        val app = AppRepository.apps.values.firstOrNull { it.packageName == pkg } ?: return null
+        val b = CcButton(context, Glyphs.G.GRID).apply { circle = true; iconBitmap = app.icon }
+        b.setOnClickListener { Haptics.tick(it); close(); host.launch(app, null) }
+        content.addView(b, LayoutParams(0, 0))
+        val c = Ctl(id, app.label, Glyphs.G.GRID, 1, 1, b)
+        ctls += c
+        return c
+    }
+
     private fun loadEnabled() {
         enabled.clear()
+        Prefs.controlsEnabled?.split(",")?.filter { it.startsWith("app:") }?.forEach { ensureAppCtl(it.removePrefix("app:")) }
         val saved = Prefs.controlsEnabled?.split(",")?.filter { id -> ctls.any { it.id == id } }
         if (saved != null) enabled.addAll(saved)
         else enabled.addAll(listOf("connectivity", "nowplaying", "rotation", "silent", "brightness", "volume", "focus", "flashlight", "timer",
@@ -377,25 +418,52 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         v.layoutParams = lp
     }
 
-    /** First-fit packing of the enabled controls into the 4-column grid, in order. */
+    /** Rows of controls that fit on one page above the page dots. */
+    private fun rowsPerPage(): Int {
+        val limit = height - host.profile.homeIndicatorZone - (width * 0.07f).toInt()
+        return ((limit - ctop + cgap) / (cu + cgap)).coerceIn(3, 12)
+    }
+
+    private fun gridPage(i: Int): Page? = if (i == 0) content else extra.getOrNull(i - 1)
+
+    private fun ensurePages(n: Int) {
+        while (extra.size < n - 1) { val pg = Page(context).also { it.block = editing }; extra.add(pg); pager.addView(pg, extra.size) }
+        while (extra.size > n - 1) { pager.removeView(extra.removeAt(extra.size - 1)) }
+        dots.count = n + 2
+        tabs.glyphs = listOf(Glyphs.G.HEART) + extra.map { Glyphs.G.GRID } + listOf(Glyphs.G.PLAY, Glyphs.G.CELLULAR)
+    }
+
+    /** First-fit packing of the enabled controls into 4-column pages, in order; a full page spills onto the next one. */
     private fun relayout() {
         if (cu <= 0) return
-        val occ = Array(12) { BooleanArray(4) }
-        val shown = HashSet<String>()
+        val rows = rowsPerPage()
+        val occ = ArrayList<Array<BooleanArray>>()
+        class Slot(val c: Ctl, val page: Int, val col: Int, val row: Int)
+        val slots = ArrayList<Slot>()
         for (id in enabled) {
             val c = ctls.firstOrNull { it.id == id } ?: continue
-            var done = false
-            for (r in 0 until 12 - c.sy + 1) {
-                for (col in 0..4 - c.sx) {
+            var placed = false
+            var pg = 0
+            while (!placed && pg < 8) {
+                if (pg >= occ.size) occ.add(Array(rows) { BooleanArray(4) })
+                val o = occ[pg]
+                search@ for (r in 0..rows - c.sy) for (col in 0..4 - c.sx) {
                     var free = true
-                    for (dy in 0 until c.sy) for (dx in 0 until c.sx) if (occ[r + dy][col + dx]) free = false
+                    for (dy in 0 until c.sy) for (dx in 0 until c.sx) if (o[r + dy][col + dx]) free = false
                     if (free) {
-                        for (dy in 0 until c.sy) for (dx in 0 until c.sx) occ[r + dy][col + dx] = true
-                        place(c.view, col, r, c.sx, c.sy); shown.add(id); done = true; break
+                        for (dy in 0 until c.sy) for (dx in 0 until c.sx) o[r + dy][col + dx] = true
+                        slots += Slot(c, pg, col, r); placed = true; break@search
                     }
                 }
-                if (done) break
+                pg++
             }
+        }
+        ensurePages(occ.size.coerceAtLeast(1))
+        val shown = HashSet<String>()
+        for (sl in slots) {
+            val target = gridPage(sl.page) ?: continue
+            if (sl.c.view.parent !== target) { (sl.c.view.parent as? android.view.ViewGroup)?.removeView(sl.c.view); target.addView(sl.c.view, LayoutParams(0, 0)) }
+            place(sl.c.view, sl.col, sl.row, sl.c.sx, sl.c.sy); shown.add(sl.c.id)
         }
         for (c in ctls) c.view.visibility = if (c.id in shown) View.VISIBLE else View.GONE
         if (editing) buildBadges()
@@ -405,7 +473,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     // ------------------------------------------------------------------ edit mode
     private fun enterEdit() {
         if (editing || panelOpen) return
-        editing = true; content.block = true
+        editing = true; content.block = true; extra.forEach { it.block = true }
         plus.visibility = View.GONE; power.visibility = View.GONE; privacy.visibility = View.GONE
         editLayer.visibility = View.VISIBLE; doneBtn.visibility = View.VISIBLE; addBtn.visibility = View.VISIBLE
         buildBadges()
@@ -414,7 +482,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
 
     private fun exitEdit() {
         if (!editing) return
-        editing = false; content.block = false
+        editing = false; content.block = false; extra.forEach { it.block = false }; editLayer.alpha = 1f
         hidePanelNow()
         stopJiggle(); clearBadges()
         editLayer.visibility = View.GONE; doneBtn.visibility = View.GONE; addBtn.visibility = View.GONE
@@ -431,7 +499,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         val b = (cu * 0.3f).toInt()
         for (id in enabled) {
             val c = ctls.firstOrNull { it.id == id } ?: continue
-            if (c.view.visibility != View.VISIBLE) continue
+            if (c.view.visibility != View.VISIBLE || c.view.parent !== gridPage(pager.currentPage)) continue
             val lp = c.view.layoutParams as LayoutParams
             val badge = RemoveBadgeView(context)
             badge.setOnClickListener { Haptics.tick(it); removeControl(id) }
@@ -463,7 +531,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private var offX = 0f; private var offY = 0f
 
     private fun ctlAt(x: Float, y: Float, skip: Ctl? = null): Ctl? = ctls.firstOrNull { c ->
-        c !== skip && c.view.visibility == View.VISIBLE &&
+        c !== skip && c.view.visibility == View.VISIBLE && c.view.parent === gridPage(pager.currentPage) &&
             x >= c.view.left && x <= c.view.right && y >= c.view.top && y <= c.view.bottom
     }
 
@@ -530,13 +598,90 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private fun removeControl(id: String) { enabled.remove(id); saveEnabled(); relayout() }
 
     private fun showGallery() {
-        val off = ctls.filter { it.id !in enabled }
-        if (off.isEmpty()) { Toast.makeText(context, "All controls are already on", Toast.LENGTH_SHORT).show(); return }
-        val g = ControlGalleryView(context, off.map { Triple(it.id, it.title, it.glyph) })
-        g.onPick = { id -> enabled.add(id); saveEnabled(); hidePanel(); relayout() }
+        val items = ArrayList<ControlGalleryView.Item>()
+        val off = ctls.filter { it.id !in enabled && !it.id.startsWith("app:") }
+        if (off.isNotEmpty()) {
+            items += ControlGalleryView.Item("", "Controls", header = true)
+            off.forEach { items += ControlGalleryView.Item(it.id, it.title, glyph = it.glyph) }
+        }
+        val apps = AppRepository.apps.values.filter { a -> "app:" + a.packageName !in enabled && a.packageName != context.packageName }
+            .distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+        if (apps.isNotEmpty()) {
+            items += ControlGalleryView.Item("", "Apps", header = true)
+            apps.forEach { items += ControlGalleryView.Item("app:" + it.packageName, it.label, icon = it.icon) }
+        }
+        if (items.isEmpty()) { Toast.makeText(context, "All controls are already on", Toast.LENGTH_SHORT).show(); return }
+        val g = ControlGalleryView(context, items)
+        g.onPick = { id ->
+            if (id.startsWith("app:")) ensureAppCtl(id.removePrefix("app:"))
+            enabled.add(id); saveEnabled(); hidePanel(); relayout()
+        }
         val pw = (width * 0.82f).toInt()
-        val ph = min((pw * 0.17f * (off.size + 1)).toInt(), (height * 0.7f).toInt())
-        showPanel(addBtn, g, pw, ph)
+        showPanel(addBtn, g, pw, (pw * 0.15f * (items.size + 1.2f)).toInt().coerceAtMost((height * 0.7f).toInt()))
+    }
+
+    private fun setRinger(mode: Int) {
+        try { audio.ringerMode = mode } catch (_: SecurityException) { host.startIntentSafely(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        SystemStateMonitor.notifyChanged()
+    }
+
+    /** Long-press on Wi-Fi / Bluetooth in the connectivity panel: the networks around you / paired devices. */
+    private fun radioDetail(i: Int) {
+        hidePanelNow()
+        when (i) {
+            2 -> {
+                val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val cur = try { wm.connectionInfo?.ssid?.trim('"') } catch (_: Exception) { null }
+                val nets = try { wm.scanResults.filter { !it.SSID.isNullOrEmpty() }.groupBy { it.SSID }.map { (k, v) -> k to v.maxOf { it.level } }.sortedByDescending { it.second }.take(5) } catch (_: Exception) { emptyList() }
+                val rows = ArrayList<DetailPanelView.Row>()
+                if (!SystemStateMonitor.wifiEnabled) rows += DetailPanelView.Row("Wi-Fi is off", value = { "" }) { toggleConnectivity(2) }
+                for ((name, lvl) in nets) rows += DetailPanelView.Row(name, value = { bars(lvl) }, checked = if (name == cur) ({ true }) else null) { host.startIntentSafely(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                rows += DetailPanelView.Row("Wi-Fi Settings", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                showDetail(connectivity, "Wi-Fi", *rows.toTypedArray())
+            }
+            3 -> {
+                val dev = try { BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.take(5) ?: emptyList() } catch (_: Exception) { emptyList() }
+                val rows = ArrayList<DetailPanelView.Row>()
+                for (d in dev) rows += DetailPanelView.Row(d.name ?: d.address, value = { "Paired" }) { host.startIntentSafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                rows += DetailPanelView.Row("Bluetooth Settings", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                showDetail(connectivity, "Bluetooth", *rows.toTypedArray())
+            }
+            else -> openRadioSettings(i)
+        }
+    }
+
+    private fun bars(level: Int): String { val n = WifiManager.calculateSignalLevel(level, 4); return "▂▄▆█".take(n + 1).ifEmpty { "▂" } }
+
+    // ---- Screen Time
+    private fun openScreenTime() {
+        close()
+        host.startIntentSafely(Intent().setComponent(ComponentName(context, "com.liquidos.launcher.IosSettingsActivity")).putExtra("page", "screentime"))
+    }
+
+    private fun refreshScreenTime() {
+        if (!com.liquidos.launcher.core.ScreenTime.hasAccess(context)) { screenTime.caption = null; return }
+        com.liquidos.launcher.core.Background.io.execute {
+            val t = com.liquidos.launcher.core.ScreenTime.total(com.liquidos.launcher.core.ScreenTime.day(context, 0))
+            post { screenTime.caption = com.liquidos.launcher.core.ScreenTime.format(t) }
+        }
+    }
+
+    private fun showScreenTimePanel() {
+        val st = com.liquidos.launcher.core.ScreenTime
+        if (!st.hasAccess(context)) {
+            showDetail(screenTime, "Screen Time", DetailPanelView.Row("Allow Usage Access", value = { "›" }) { host.startIntentSafely(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }); return
+        }
+        com.liquidos.launcher.core.Background.io.execute {
+            val day = st.day(context, 0)
+            post {
+                if (panelOpen) return@post
+                val rows = ArrayList<DetailPanelView.Row>()
+                rows += DetailPanelView.Row("Today", value = { st.format(st.total(day)) }) {}
+                day.take(3).forEach { e -> rows += DetailPanelView.Row(st.label(context, e.pkg), value = { st.format(e.ms) }) {} }
+                rows += DetailPanelView.Row("Open Screen Time", value = { "›" }) { openScreenTime() }
+                showDetail(screenTime, "Screen Time", *rows.toTypedArray())
+            }
+        }
     }
 
     // ------------------------------------------------------------------ morph panels
@@ -623,6 +768,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         LiveActivities.add(liveListener)
         ScreenRecordService.add(recordListener)
         updateStopwatch()
+        refreshScreenTime()
         SystemStateMonitor.refreshRadios()
         loadEnabled(); relayout(); applyTint()
         pager.snapToPage(0, animate = false)
@@ -734,12 +880,20 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         postDelayed({ SystemStateMonitor.notifyChanged() }, 700)
     }
 
+    private val torchOff = Runnable {
+        val id = SystemStateMonitor.torchCameraId
+        if (id != null && SystemStateMonitor.torchOn) try { (context.getSystemService(Context.CAMERA_SERVICE) as CameraManager).setTorchMode(id, false) } catch (_: Exception) { }
+    }
+
     private fun toggleTorch() {
         val id = SystemStateMonitor.torchCameraId
         if (id == null) { Toast.makeText(context, "No flashlight", Toast.LENGTH_SHORT).show(); return }
         try {
-            (context.getSystemService(Context.CAMERA_SERVICE) as CameraManager).setTorchMode(id, !SystemStateMonitor.torchOn)
+            val turningOn = !SystemStateMonitor.torchOn
+            (context.getSystemService(Context.CAMERA_SERVICE) as CameraManager).setTorchMode(id, turningOn)
             Haptics.tick(flashlight)
+            removeCallbacks(torchOff)
+            if (turningOn && Prefs.getBool("torch_auto_off", false)) postDelayed(torchOff, 5 * 60_000L)
         } catch (e: Exception) { Toast.makeText(context, "Flashlight is in use", Toast.LENGTH_SHORT).show() }
     }
 

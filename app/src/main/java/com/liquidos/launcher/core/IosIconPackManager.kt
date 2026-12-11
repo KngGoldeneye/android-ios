@@ -81,7 +81,22 @@ object IosIconPackManager {
             "com.google.android.apps.recorder" to Replacement(R.drawable.ic_ios_voice_memos, "Voice Memos"),
             "com.google.android.apps.magazines" to Replacement(R.drawable.ic_ios_news, "News"),
             "com.google.android.apps.books" to Replacement(R.drawable.ic_ios_books, "Books"),
-            "com.google.android.apps.walletnfcrel" to Replacement(R.drawable.ic_ios_passwords, "Wallet"),
+            "com.google.android.apps.walletnfcrel" to Replacement(R.drawable.ic_ios_wallet, "Wallet"),
+            "com.google.android.apps.fitness" to Replacement(R.drawable.ic_ios_health, "Health"),
+            "com.google.android.apps.healthdata" to Replacement(R.drawable.ic_ios_health, "Health"),
+            "com.samsung.android.shealth" to Replacement(R.drawable.ic_ios_fitness, "Fitness"),
+            "com.google.android.apps.translate" to Replacement(R.drawable.ic_ios_translate, "Translate"),
+            "com.google.android.apps.measure" to Replacement(R.drawable.ic_ios_measure, "Measure"),
+            "com.google.android.apps.magnifier" to Replacement(R.drawable.ic_ios_magnifier, "Magnifier"),
+            "com.android.magnifier" to Replacement(R.drawable.ic_ios_magnifier, "Magnifier"),
+            "com.google.android.apps.tips" to Replacement(R.drawable.ic_ios_tips, "Tips"),
+            "com.google.android.wearable.app" to Replacement(R.drawable.ic_ios_watch, "Watch"),
+            "com.samsung.android.app.watchmanager" to Replacement(R.drawable.ic_ios_watch, "Watch"),
+            "com.google.android.apps.wellbeing" to Replacement(R.drawable.ic_ios_screen_time, "Screen Time"),
+            "com.samsung.android.forest" to Replacement(R.drawable.ic_ios_screen_time, "Screen Time"),
+            "com.google.android.apps.accessibility.maui.actionblocks" to Replacement(R.drawable.ic_ios_shortcuts, "Shortcuts"),
+            "com.samsung.android.app.routines" to Replacement(R.drawable.ic_ios_shortcuts, "Shortcuts"),
+            "com.sec.android.app.compass" to Replacement(R.drawable.ic_ios_compass, "Compass"),
             "com.google.android.apps.chromecast.app" to Replacement(R.drawable.ic_ios_home, "Home")
         )
     }
@@ -96,7 +111,13 @@ object IosIconPackManager {
         "weather" to Replacement(R.drawable.ic_ios_weather, "Weather"),
         "filemanager" to Replacement(R.drawable.ic_ios_files, "Files"),
         "calendar" to Replacement(R.drawable.ic_ios_calendar, "Calendar"),
-        "music" to Replacement(R.drawable.ic_ios_music, "Music")
+        "music" to Replacement(R.drawable.ic_ios_music, "Music"),
+        "compass" to Replacement(R.drawable.ic_ios_compass, "Compass"),
+        "translate" to Replacement(R.drawable.ic_ios_translate, "Translate"),
+        "wallet" to Replacement(R.drawable.ic_ios_wallet, "Wallet"),
+        "magnifier" to Replacement(R.drawable.ic_ios_magnifier, "Magnifier"),
+        "wellbeing" to Replacement(R.drawable.ic_ios_screen_time, "Screen Time"),
+        "shealth" to Replacement(R.drawable.ic_ios_health, "Health")
     )
 
     fun replacementFor(ctx: Context, pkg: String, cls: String): Replacement? {

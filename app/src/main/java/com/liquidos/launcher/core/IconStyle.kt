@@ -46,6 +46,17 @@ object IconStyle {
                 m.postConcat(ColorMatrix(floatArrayOf(1.2f, 0f, 0f, 0f, 24f, 0f, 1.2f, 0f, 0f, 24f, 0f, 0f, 1.2f, 0f, 24f, 0f, 0f, 0f, 1f, 0f)))
                 p.colorFilter = ColorMatrixColorFilter(m); p.alpha = 0xB0
                 c.drawBitmap(src, 0f, 0f, p)
+                // Liquid Glass response: a bright top-lit sheen, a darker lower edge and a specular rim, like iOS 26's Clear icons
+                val w = src.width.toFloat(); val h = src.height.toFloat()
+                val g = Paint(Paint.ANTI_ALIAS_FLAG)
+                g.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(0x55FFFFFF, 0x10FFFFFF, 0x00000000, 0x30000000), floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, g)
+                g.shader = android.graphics.RadialGradient(w * 0.3f, h * 0.12f, w * 0.7f, 0x44FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, g)
+                g.shader = android.graphics.LinearGradient(0f, 0f, w, h, 0xB3FFFFFF.toInt(), 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+                g.style = Paint.Style.STROKE; g.strokeWidth = w * 0.022f
+                val inset = w * 0.04f
+                c.drawRoundRect(inset, inset, w - inset, h - inset, w * 0.2f, w * 0.2f, g)
             }
             else -> {
                 val tr = ((tint shr 16) and 0xFF) / 255f; val tg = ((tint shr 8) and 0xFF) / 255f; val tb = (tint and 0xFF) / 255f

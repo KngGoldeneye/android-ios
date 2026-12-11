@@ -82,6 +82,17 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
   pattern, it is still asked after the passcode. This passcode guards the launcher's Lock Screen only, so keep Android's screen lock on
   for real security.
 
+## iOS 27 parity round
+
+- **Icons**: Shortcuts, Tips, Magnifier, Screen Time and Batteries artwork comes from the supplied icon pack. Wallet, Health, Fitness, Translate, Compass, Measure and Watch are drawn in code (the pack has no art for them). Android equivalents (Google Fit, Translate, Measure, Wellbeing, Samsung Health…) are mapped to them. The Clear icon style now has a top-lit sheen, darker lower edge and specular rim.
+- **Multiple Lock Screens**: long-press the Lock Screen → *Screens* tab. Each screen has its own wallpaper and can be linked to a Focus (it switches in by itself when that Focus turns on). Swipe sideways on the Lock Screen to move between screens.
+- **Always-On dimming**: the locked Lock Screen wakes with a brightening transition, and after ~9 s idle it dims (notifications and buttons fade, clock stays at half strength, panel brightness drops). Android 9 can't draw on a switched-off display, so this is a dimmed *on* state, not a real AOD. Toggle in Settings or the Screens tab.
+- **Emergency + Medical ID**: an *Emergency* label on the locked Lock Screen and on the passcode pad opens the dialer with the local emergency number filled in (it never dials by itself) and shows the Medical ID from *Settings → Medical ID*.
+- **Control Center**: controls overflow onto extra pages automatically, edit mode works on every page, apps can be added as tiles from the gallery's *Apps* section (scrolling list), long-press panels for Orientation Lock, Silent Mode (Ring / Vibrate / Silent), Flashlight (auto-off), Camera (photo / selfie / video), Screen Mirroring, and a Wi-Fi networks / Bluetooth devices list from the connectivity panel.
+- **Screen Time**: a Control Center tile and *Settings → Screen Time* (today's total, 7-day chart, most-used apps) from Android's usage stats. Needs *Usage access* for Liquid Home.
+
+Not done yet from the same list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
+
 Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
 
 ## Build the APK

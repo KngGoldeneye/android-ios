@@ -204,37 +204,64 @@ class NowPlayingPanelView(context: Context) : LiquidGlassView(context) {
 }
 
 /** "Add a Control" gallery: the controls that are currently off, each with a + button. */
-class ControlGalleryView(context: Context, private val items: List<Triple<String, String, Glyphs.G>>) : LiquidGlassView(context) {
+class ControlGalleryView(context: Context, private val items: List<Item>) : LiquidGlassView(context) {
+    /** A row of the gallery: a section header ([header] set), a built-in control (glyph) or an app (icon). */
+    class Item(val id: String, val title: String, val glyph: Glyphs.G? = null, val icon: Bitmap? = null, val header: Boolean = false)
+
     var onPick: ((String) -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ip = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private var scroll = 0f
+    private var downY = 0f; private var lastY = 0f; private var moved = false
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
 
     init { glassStyle = STYLE_DARK }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { cornerRadius = w * 0.09f; super.onSizeChanged(w, h, oldw, oldh) }
 
-    private fun rowH() = height / (items.size + 1f)
+    private fun rowH() = width * 0.15f
+    /** Height that shows the whole list, up to [max]. */
+    fun desiredHeight(max: Int) = minOf(max, (rowH() * (items.size + 1.2f)).toInt())
+    private fun contentH() = rowH() * (items.size + 1)
+    private fun maxScroll() = (contentH() - height).coerceAtLeast(0f)
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val rh = rowH()
+        canvas.save(); canvas.clipRect(0f, 0f, w, height.toFloat())
         tp.color = 0xB3FFFFFF.toInt(); tp.typeface = Fonts.medium; tp.textSize = rh * 0.3f; tp.textAlign = Paint.Align.CENTER
-        canvas.drawText("Add a Control", w / 2, rh * 0.62f, tp)
-        tp.textAlign = Paint.Align.LEFT
+        canvas.drawText("Add a Control", w / 2, rh * 0.62f - scroll, tp)
         for ((i, it) in items.withIndex()) {
-            val cy = rh * (i + 1.5f); val r = rh * 0.3f; val cx = w * 0.07f + r
-            p.color = 0x40FFFFFF; canvas.drawCircle(cx, cy, r, p)
-            Glyphs.draw(canvas, it.third, cx, cy, r * 1.05f, 0xFFFFFFFF.toInt())
-            tp.color = 0xFFFFFFFF.toInt(); tp.textSize = rh * 0.26f
-            canvas.drawText(it.second, cx + r + w * 0.05f, cy - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2, tp)
+            val top = rh * (i + 1) - scroll
+            if (top + rh < 0 || top > height) continue
+            val cy = top + rh * 0.5f
+            if (it.header) {
+                tp.color = 0x99FFFFFF.toInt(); tp.typeface = Fonts.bold; tp.textSize = rh * 0.22f; tp.textAlign = Paint.Align.LEFT
+                canvas.drawText(it.title.uppercase(), w * 0.07f, top + rh * 0.68f, tp); continue
+            }
+            val r = rh * 0.3f; val cx = w * 0.07f + r
+            if (it.icon != null) canvas.drawBitmap(it.icon, null, android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), ip)
+            else { p.color = 0x40FFFFFF; canvas.drawCircle(cx, cy, r, p); it.glyph?.let { g -> Glyphs.draw(canvas, g, cx, cy, r * 1.05f, 0xFFFFFFFF.toInt()) } }
+            tp.color = 0xFFFFFFFF.toInt(); tp.typeface = Fonts.medium; tp.textSize = rh * 0.26f; tp.textAlign = Paint.Align.LEFT
+            canvas.drawText(it.title, cx + r + w * 0.05f, cy - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2, tp)
             p.color = 0xFF30D158.toInt(); canvas.drawCircle(w - w * 0.07f - r * 0.7f, cy, r * 0.7f, p)
             Glyphs.draw(canvas, Glyphs.G.PLUS, w - w * 0.07f - r * 0.7f, cy, r * 0.8f, 0xFFFFFFFF.toInt())
         }
+        canvas.restore()
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
-            val i = (e.y / rowH()).toInt() - 1
-            items.getOrNull(i)?.let { Haptics.tick(this); onPick?.invoke(it.first) }
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downY = e.y; lastY = e.y; moved = false; parent?.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_MOVE -> {
+                if (!moved && Math.abs(e.y - downY) > slop) moved = true
+                if (moved) { scroll = (scroll - (e.y - lastY)).coerceIn(0f, maxScroll()); invalidate() }
+                lastY = e.y
+            }
+            MotionEvent.ACTION_UP -> if (!moved) {
+                val i = ((e.y + scroll) / rowH()).toInt() - 1
+                items.getOrNull(i)?.takeIf { !it.header }?.let { Haptics.tick(this); onPick?.invoke(it.id) }
+            }
         }
         return true
     }
