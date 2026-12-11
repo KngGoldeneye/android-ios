@@ -177,19 +177,23 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
             getLocationOnScreen(loc)
             lensM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
             lensM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
+            lensM.postScale(1.08f, 1.08f, 0f, -g.capH / 2f)      // slight magnification: the glass refracts what is behind it
             lens.style = Paint.Style.FILL
             lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
             lens.setShadowLayer(dp(14f), 0f, dp(4f), 0x40000000)
             c.drawPath(g.path, lens)
             lens.clearShadowLayer()
         }
-        fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, fillColors(), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        fill.alpha = if (glassy) 190 else 255
+        // clear glass: only a thin warm tint over the lens; solid colours keep the stronger fill
+        fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f,
+            if (glassy) intArrayOf(0x6BFFF8EC, 0x45FFF8EC, 0x21FFF6E8) else fillColors(),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
-        rim.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xF2FFFFFF.toInt(), 0xB3FFFFFF.toInt(), 0xE0FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
+        rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0x9EFFFFFF.toInt(), 0x80FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
         rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
         c.drawPath(g.path, rim)

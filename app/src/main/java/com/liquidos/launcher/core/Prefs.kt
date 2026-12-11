@@ -41,7 +41,7 @@ object Prefs {
         get() = sp.getFloat(KEY_GLASS, 0.45f)
         set(v) = sp.edit().putFloat(KEY_GLASS, v.coerceIn(0f, 1f)).apply()
 
-    /** 0..4 bundled wallpapers (4 = Titanium, the iOS 27 default), -1 = custom picture from the gallery. */
+    /** 0..10 bundled wallpapers (4 = Titanium, the iOS 27 default; 5..10 = Slate, Blue, Crimson, Emerald, Gold, Copper), -1 = custom picture from the gallery. */
     var wallpaperId: Int
         get() = sp.getInt(KEY_WALLPAPER, 4)
         set(v) = sp.edit().putInt(KEY_WALLPAPER, v).apply()
