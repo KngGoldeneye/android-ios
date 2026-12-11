@@ -48,7 +48,8 @@ class IconView(context: Context) : View(context) {
         set(v) { field = v; labelPaint.textSize = v; labelPaint.letterSpacing = Typo.tracking(v / resources.displayMetrics.scaledDensity) }
     var showLabel = true
     var badgeCount = 0
-        set(v) { if (field != v) { field = v; invalidate() } }
+        set(v) { if (field != v) { val appeared = field == 0 && v > 0; field = v; if (appeared) badgePop.start(); invalidate() } }
+    private val badgePop = Badges.Pop(this)
     var mergeHighlight = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var jiggle = false
@@ -134,19 +135,7 @@ class IconView(context: Context) : View(context) {
             val txt = TextUtils.ellipsize(label, labelPaint, width - dp(2f), TextUtils.TruncateAt.END).toString()
             c.drawText(txt, width / 2f, t + iconSize + labelSizePx * 1.25f, labelPaint)
         }
-        if (badgeCount > 0 && !jiggle) {
-            val r = iconSize * 0.15f
-            val cx = l + iconSize - r * 0.6f; val cy = t + r * 0.6f
-            val text = if (badgeCount > 99) "99+" else badgeCount.toString()
-            p.color = 0xFFFF3B30.toInt()
-            p.textSize = r * 1.15f; p.typeface = Fonts.medium; p.textAlign = Paint.Align.CENTER
-            val tw = maxOf(r * 2, p.measureText(text) + r)
-            rect.set(cx - tw / 2, cy - r, cx + tw / 2, cy + r)
-            c.drawRoundRect(rect, r, r, p)
-            p.color = 0xFFFFFFFF.toInt()
-            val fm = p.fontMetrics
-            c.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2, p)
-        }
+        if (!jiggle) Badges.draw(c, p, badgeCount, l, t, iconSize.toFloat(), badgePop.value)
         if (jiggle) drawRemoveBadge(c, l, t)
     }
 

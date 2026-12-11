@@ -107,7 +107,7 @@ class IosSettingsActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
 
     @Suppress("DEPRECATION")
-    private fun immersive() {
+    internal fun immersive() {
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
@@ -162,6 +162,19 @@ class IosSettingsActivity : Activity() {
         refreshTop()
         if (stack.size == 1) { pages.removeView(prev); val m = buildMain(); stack[0] = "Settings" to m; pages.addView(m, 0) }
     }
+
+    /** Rebuilds the visible page in place after an edit, keeping its scroll position. */
+    internal fun rebuildTop(build: () -> View) {
+        val (title, old) = stack.lastOrNull() ?: return
+        val y = (old as? ScrollView)?.scrollY ?: 0
+        val nv = build()
+        pages.addView(nv, pages.indexOfChild(old).coerceAtLeast(0), FrameLayout.LayoutParams(-1, -1))
+        pages.removeView(old)
+        stack[stack.lastIndex] = title to nv
+        nv.post { (nv as? ScrollView)?.scrollTo(0, y) }
+    }
+
+    override fun onPause() { com.liquidos.launcher.core.Tones.stopPreview(); super.onPause() }
 
     private fun refreshTop() {
         titleView.text = stack.lastOrNull()?.first ?: ""
@@ -364,6 +377,13 @@ class IosSettingsActivity : Activity() {
             row("Liquid Glass", Glyphs.G.DROP, 0xFF5AC8FA.toInt(), value = glassName(Prefs.glassLevel), onClick = { push("Liquid Glass", buildGlass()) })
             row("Home Screen & App Library", Glyphs.G.GRID, 0xFF5E5CE6.toInt(), value = if (Prefs.gridCols == 4) "4×4" else "3×4",
                 onClick = { push("Home Screen", buildHome()) })
+        }
+        section {
+            row("Notifications", Glyphs.G.BELL, 0xFFFF3B30.toInt(), onClick = { push("Notifications", buildNotifications()) })
+            row("Siri & Search", Glyphs.G.SEARCH, 0xFF8E8E93.toInt(), onClick = { push("Siri & Search", buildSiriSearch()) })
+            row("Passcode", Glyphs.G.KEY, 0xFFFF3B30.toInt(), value = if (com.liquidos.launcher.core.Passcodes.lock.has) "On" else "Off", onClick = { push("Passcode", buildLockPasscode()) })
+            row("Emergency SOS", Glyphs.G.INFO, 0xFFFF3B30.toInt(), onClick = { push("Emergency SOS", buildEmergencySos()) })
+            row("Medical ID", Glyphs.G.HEART, 0xFFFF3B30.toInt(), onClick = { push("Medical ID", buildMedicalId()) })
         }
         section {
             switchRow("iOS Lock Screen", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockScreenEnabled) { Prefs.lockScreenEnabled = it }
@@ -662,6 +682,12 @@ class IosSettingsActivity : Activity() {
                 catch (_: SecurityException) { open(Intent(Settings.ACTION_SOUND_SETTINGS)) }
             }
             switchRow("Haptics", Glyphs.G.HAND, 0xFFFF2D55.toInt(), Prefs.hapticsEnabled) { Prefs.hapticsEnabled = it }
+            row("Ringtone", Glyphs.G.BELL, 0xFFFF2D55.toInt(), value = com.liquidos.launcher.core.Tones.systemTitle(context, android.media.RingtoneManager.TYPE_RINGTONE),
+                onClick = { push("Ringtone", buildTonePicker(TonePage.RINGTONE)) })
+            row("Text Tone", Glyphs.G.BELL, 0xFFFF2D55.toInt(), value = com.liquidos.launcher.core.Tones.systemTitle(context, android.media.RingtoneManager.TYPE_NOTIFICATION),
+                onClick = { push("Text Tone", buildTonePicker(TonePage.TEXT)) })
+            row("Timer", Glyphs.G.TIMER, 0xFFFF9F0A.toInt(), value = com.liquidos.launcher.core.Tones.nameOf(context, com.liquidos.launcher.core.Tones.timerRef),
+                onClick = { push("Timer", buildTonePicker(TonePage.TIMER)) })
             switchRow("Lock Sound", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockSound) { Prefs.lockSound = it; if (it) com.liquidos.launcher.core.Sounds.lock() }
             switchRow("iOS Keyboard", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.iosKeyboard) { Prefs.iosKeyboard = it }
             switchRow("Keyboard Clicks", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.keyClicks) { Prefs.keyClicks = it; if (it) com.liquidos.launcher.core.Sounds.keyClick() }
@@ -741,6 +767,7 @@ class IosSettingsActivity : Activity() {
                 main.post { Toast.makeText(this, if (ok) "Font added. Restart the launcher to apply." else "That file isn't a usable font", Toast.LENGTH_LONG).show() }
             }
         }
+        if (requestCode == 44 && resultCode == RESULT_OK) data?.data?.let { handleContactPicked(it) }
         if (requestCode == 42 && resultCode == RESULT_OK) data?.data?.let { uri ->
             Toast.makeText(this, "Applying wallpaper…", Toast.LENGTH_SHORT).show()
             GlassEngine.importCustom(uri) { ok -> Toast.makeText(this, if (ok) "Wallpaper set" else "Couldn't open that picture", Toast.LENGTH_SHORT).show() }

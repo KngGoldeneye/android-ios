@@ -29,6 +29,10 @@ import com.liquidos.launcher.R
 import com.liquidos.launcher.core.AppInfo
 import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.IosIconPackManager
+import com.liquidos.launcher.core.LauncherNotificationService
+import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.core.SearchSuggest
+import com.liquidos.launcher.core.UsageSuggestions
 import com.liquidos.launcher.ui.AppTileView
 import com.liquidos.launcher.ui.Fonts
 import com.liquidos.launcher.ui.Glyphs
@@ -59,6 +63,14 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private val io = com.liquidos.launcher.core.Background.serial()
     private val main = Handler(Looper.getMainLooper())
     private var queryToken = 0
+    private lateinit var suggestCard: LiquidGlassView
+    // state for the current query (composed into rows by compose())
+    private var currentQuery = ""
+    private var shownApps: List<AppInfo> = emptyList()
+    private var shownContacts: List<Row.Contact> = emptyList()
+    private var shownWeb: List<String> = emptyList()
+    private var contactsNeedPermission = false
+    private val usageListener: () -> Unit = { if (isOpen) { buildSuggestions(); if (currentQuery.isEmpty()) search("") } }
 
     sealed class Row {
         class Header(val title: String) : Row()
@@ -118,7 +130,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         showMore.setOnClickListener { moreOpen = !moreOpen; showMore.text = if (moreOpen) "Show Less" else "Show More"; buildSuggestions() }
         titleRow.addView(showMore)
         column.addView(titleRow)
-        val suggestCard = LiquidGlassView(context).apply { cornerRadius = dp(18f) }
+        suggestCard = LiquidGlassView(context).apply { cornerRadius = dp(18f) }
         suggestRow.orientation = LinearLayout.VERTICAL
         suggestRow.setPadding(dpi(4f), dpi(6f), dpi(4f), dpi(2f))
         suggestCard.addView(suggestRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -146,7 +158,7 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
         })
         input.setOnEditorActionListener { _, action, ev ->
             if (action == EditorInfo.IME_ACTION_SEARCH || ev?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                adapter.rows.firstOrNull { it is Row.App }?.let { host.launch((it as Row.App).app, null); close() } ?: webSearch(input.text.toString())
+                adapter.rows.firstOrNull { it is Row.App }?.let { host.launch((it as Row.App).app, null); close() } ?: run { SearchSuggest.remember(input.text.toString()); webSearch(input.text.toString()) }
                 true
             } else false
         }
@@ -160,6 +172,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     }
 
     override fun onWillOpen() {
+        UsageSuggestions.refresh()
+        UsageSuggestions.addListener(usageListener)
         keyboard.visibility = if (com.liquidos.launcher.core.Prefs.iosKeyboard) View.VISIBLE else View.GONE
         input.showSoftInputOnFocus = !com.liquidos.launcher.core.Prefs.iosKeyboard
         input.setText("")
@@ -173,6 +187,8 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
     }
 
+    override fun onClosed() { UsageSuggestions.removeListener(usageListener) }
+
     override fun onWillClose() {
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
         input.clearFocus()
@@ -185,12 +201,14 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private fun buildSuggestions() {
         suggestRow.removeAllViews()
         val tileH = (host.profile.screenW * 0.2f).toInt()
-        val apps = AppRepository.suggestedApps(if (moreOpen) 8 else 4)
+        val apps = if (Prefs.suggestInSearch) AppRepository.suggestedApps(if (moreOpen) 8 else 4) else emptyList()
+        val badges = LauncherNotificationService.badgeCounts()
         apps.chunked(4).forEach { chunk ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (a in chunk) {
                 val t = AppTileView(context)
                 t.app = a
+                t.badgeCount = badges[a.packageName] ?: 0
                 t.setOnClickListener { host.launch(a, t); close() }
                 row.addView(t, LinearLayout.LayoutParams(0, tileH, 1f))
             }
@@ -202,33 +220,45 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
     private fun search(q: String) {
         val query = q.trim().lowercase(Locale.getDefault())
         val token = ++queryToken
-        val rows = ArrayList<Row>()
-        suggestTitle.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+        currentQuery = q.trim()
+        val showSuggest = query.isEmpty() && Prefs.suggestInSearch
+        suggestTitle.visibility = if (showSuggest) View.VISIBLE else View.GONE
         showMore.visibility = suggestTitle.visibility
-        (suggestRow.parent as View).visibility = suggestTitle.visibility
+        suggestCard.visibility = suggestTitle.visibility
+        shownApps = emptyList(); shownContacts = emptyList(); shownWeb = emptyList(); contactsNeedPermission = false
         if (query.isEmpty()) {
+            val rows = ArrayList<Row>()
+            if (Prefs.suggestInSearch && Prefs.usageSuggestions && !UsageSuggestions.hasAccess()) {
+                rows.add(Row.Header("Siri Suggestions"))
+                rows.add(Row.Action("Turn On App Usage Suggestions…") { openUsageAccess() })
+            }
+            val searches = Prefs.recentSearches.take(4)
+            if (searches.isNotEmpty()) {
+                rows.add(Row.Header("Recent Searches"))
+                searches.forEach { s -> rows.add(Row.Action(s) { input.setText(s); input.setSelection(s.length) }) }
+            }
             val recent = AppRepository.recentApps().take(5)
             if (recent.isNotEmpty()) { rows.add(Row.Header("Recent")); recent.forEach { rows.add(Row.App(it)) } }
             adapter.set(rows); return
         }
-        val apps = AppRepository.visibleApps().filter {
+        shownApps = AppRepository.visibleApps().filter {
             val l = it.label.lowercase(Locale.getDefault())
             l.startsWith(query) || l.split(' ').any { w -> w.startsWith(query) } || (query.length > 2 && l.contains(query))
         }.sortedBy { if (it.label.lowercase(Locale.getDefault()).startsWith(query)) 0 else 1 }.take(8)
-        if (apps.isNotEmpty()) { rows.add(Row.Header("Applications")); apps.forEach { rows.add(Row.App(it)) } }
-        rows.add(Row.Header("Search the Web"))
-        rows.add(Row.Action("Search “$q”") { webSearch(q) })
-        adapter.set(rows)
+        compose()
+
+        // web suggestions (debounced a little: the token check drops answers for older text)
+        if (Prefs.webSuggestions && query.length >= 2) main.postDelayed({
+            if (token != queryToken) return@postDelayed
+            SearchSuggest.fetch(q) { list -> if (token == queryToken) { shownWeb = list; compose() } }
+        }, 220)
 
         if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            rows.add(Row.Header("Contacts"))
-            rows.add(Row.Action("Allow Contacts in Search") { host.requestPermission(Manifest.permission.READ_CONTACTS) })
-            adapter.set(rows)
-            return
+            contactsNeedPermission = true; compose(); return
         }
         val cr = context.contentResolver
         io.execute {
-            val found = ArrayList<Row>()
+            val found = ArrayList<Row.Contact>()
             try {
                 val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q.trim()))
                 cr.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
@@ -241,12 +271,30 @@ class SpotlightOverlay(context: Context, host: OverlayHost) : SystemOverlay(cont
             } catch (_: Exception) { }
             main.post {
                 if (token != queryToken || found.isEmpty()) return@post
-                val idx = rows.indexOfFirst { it is Row.Header && it.title == "Search the Web" }.coerceAtLeast(0)
-                val merged = ArrayList(rows)
-                merged.addAll(idx, listOf(Row.Header("Contacts")) + found)
-                adapter.set(merged)
+                shownContacts = found; compose()
             }
         }
+    }
+
+    /** Builds the result list from whatever has arrived so far: apps, contacts, web suggestions, then "Search the Web". */
+    private fun compose() {
+        val rows = ArrayList<Row>()
+        if (shownApps.isNotEmpty()) { rows.add(Row.Header("Applications")); shownApps.forEach { rows.add(Row.App(it)) } }
+        if (contactsNeedPermission) {
+            rows.add(Row.Header("Contacts"))
+            rows.add(Row.Action("Allow Contacts in Search") { host.requestPermission(Manifest.permission.READ_CONTACTS) })
+        } else if (shownContacts.isNotEmpty()) { rows.add(Row.Header("Contacts")); rows.addAll(shownContacts) }
+        if (shownWeb.isNotEmpty()) {
+            rows.add(Row.Header("Suggestions"))
+            shownWeb.forEach { w -> rows.add(Row.Action(w) { SearchSuggest.remember(w); webSearch(w) }) }
+        }
+        rows.add(Row.Header("Search the Web"))
+        rows.add(Row.Action("Search “$currentQuery”") { SearchSuggest.remember(currentQuery); webSearch(currentQuery) })
+        adapter.set(rows)
+    }
+
+    private fun openUsageAccess() {
+        host.startIntentSafely(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
     }
 
     private fun webSearch(q: String) {

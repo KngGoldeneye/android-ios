@@ -206,6 +206,7 @@ class FolderOverlay(context: Context, host: OverlayHost) : SystemOverlay(context
             t.layoutParams.height = cellH
             val a = apps[pos]
             t.app = a
+            t.badgeCount = com.liquidos.launcher.core.LauncherNotificationService.badgeCounts()[a.packageName] ?: 0
             t.iconFraction = 0.7f
             t.jiggle = jiggle
             t.setOnClickListener { if (!jiggle) { host.launch(a, t); close() } }

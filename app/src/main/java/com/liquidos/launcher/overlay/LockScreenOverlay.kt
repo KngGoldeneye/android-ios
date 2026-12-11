@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.liquidos.launcher.R
 import com.liquidos.launcher.core.AppRepository
 import com.liquidos.launcher.core.LauncherNotificationService
+import com.liquidos.launcher.core.Passcodes
 import com.liquidos.launcher.core.SystemStateMonitor
 import com.liquidos.launcher.ui.CcButton
 import com.liquidos.launcher.ui.FaceIdPillView
@@ -29,6 +30,7 @@ import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.HomeIndicatorView
 import com.liquidos.launcher.ui.LiquidGlassView
 import com.liquidos.launcher.ui.LockWidgetRow
+import com.liquidos.launcher.ui.PinPadView
 import com.liquidos.launcher.ui.StatusBarView
 import com.liquidos.launcher.ui.WallpaperView
 import com.liquidos.launcher.ui.dp
@@ -108,7 +110,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
             override fun onMove(rv: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder) = false
             override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
-                adapter.items.getOrNull(vh.bindingAdapterPosition)?.let { LauncherNotificationService.dismiss(it) }
+                adapter.dismissRow(vh.bindingAdapterPosition)
             }
             override fun getSwipeDirs(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int =
                 if (adapter.items.getOrNull(vh.bindingAdapterPosition)?.clearable == true) super.getSwipeDirs(rv, vh) else 0
@@ -183,7 +185,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     /** Long-press the Lock Screen to edit the clock's font, height and colour (only when unlocked, like iOS asks for Face ID first). */
     override fun onBackgroundLongPress(x: Float, y: Float) {
-        if (locked) { host.requestUnlock { ok -> if (ok) { locked = false; openEditor() } }; return }
+        if (locked) { authenticate { ok -> if (ok) { locked = false; openEditor() } }; return }
         openEditor()
     }
 
@@ -239,6 +241,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     override fun onClosed() {
+        pad?.let { removeView(it) }; padStatus?.let { removeView(it) }; pad = null; padStatus = null
         editor.visibility = View.GONE; list.visibility = View.VISIBLE
         com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(notifListener)
@@ -247,12 +250,12 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     }
 
     private fun updateEmpty() {
-        val shown = adapter.rows.count { it.item != null }
+        val shown = adapter.cardCount
         val total = LauncherNotificationService.notifications.size - adapter.silenced
         summary.visibility = if (total > 0) View.VISIBLE else View.GONE
         summary.text = if (total > 0) "$total Notification${if (total == 1) "" else "s"}   ·   Clear All" else ""
         if (shown < 0) return
-        emptyHint.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
+        emptyHint.visibility = if (adapter.cardCount == 0) View.VISIBLE else View.GONE
         val hidden = adapter.silenced
         emptyHint.text = when {
             !LauncherNotificationService.isEnabled(context) -> ""
@@ -276,9 +279,17 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
      */
     override fun onCloseRequested(): Boolean {
         if (!locked) return false
-        if (unlocking) { open(); return true }
+        if (unlocking || pad != null) { open(); return true }
         unlocking = true
         open()
+        if (Passcodes.lock.has) {
+            // keypad unlock: the passcode pad rises over the cover; Android's own lock (if it has one) is asked afterwards
+            authenticate { ok ->
+                unlocking = false
+                if (ok) { locked = false; Haptics.confirm(this); close() }
+            }
+            return true
+        }
         faceId.startScan()                       // scan starts the instant the swipe is released
         host.requestUnlock { ok ->
             unlocking = false
@@ -287,6 +298,39 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             faceId.finish(ok) { if (ok && !locked) close() }   // check → collapse → then slide the cover away
         }
         return true
+    }
+
+    // ------------------------------------------------------------------ keypad passcode
+    private var pad: PinPadView? = null
+    private var padStatus: StatusBarView? = null
+
+    /**
+     * Asks for whatever unlocks the phone: the keypad passcode when one is set (then Android's own PIN or pattern too, if it
+     * has one, so security is never weakened), otherwise Android's unlock directly.
+     */
+    private fun authenticate(onResult: (Boolean) -> Unit) {
+        if (!Passcodes.lock.has) { host.requestUnlock(onResult); return }
+        showPasscode { ok -> if (ok) host.requestUnlock(onResult) else onResult(false) }
+    }
+
+    private fun showPasscode(done: (Boolean) -> Unit) {
+        if (pad != null) return
+        val p = PinPadView(context, PinPadView.Mode.VERIFY) { ok -> hidePasscode(ok); done(ok) }
+        p.store = Passcodes.lock
+        p.onEmergency = { host.openOverlay("emergency") }
+        pad = p
+        addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // the clock and battery stay visible above the pad, like iOS
+        padStatus = StatusBarView(context).also { addView(it, LayoutParams(width, host.profile.statusBarH)) }
+    }
+
+    private fun hidePasscode(success: Boolean) {
+        val p = pad ?: return
+        val st = padStatus
+        pad = null; padStatus = null
+        val remove = Runnable { removeView(p); if (st != null) removeView(st) }
+        if (success) { p.animate().alpha(0f).setDuration(140).withEndAction(remove).start(); st?.animate()?.alpha(0f)?.setDuration(140)?.start() }
+        else p.animate().alpha(0f).translationY(p.height * 0.06f).setDuration(200).withEndAction(remove).start()
     }
 
     /** Face ID animation when the device wakes (tied to ACTION_USER_PRESENT / keyguard result). */
@@ -314,17 +358,22 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             if (item.clearable) LauncherNotificationService.dismiss(item)
             closeImmediately()
         }
-        if (locked) host.requestUnlock { ok -> if (ok) { locked = false; go() } } else go()
+        if (locked) authenticate { ok -> if (ok) { locked = false; go() } } else go()
     }
 
     // ------------------------------------------------------------------ notification cards
+    /**
+     * The Lock Screen list. Notifications of one app collapse into an iOS *stack*: the newest card with two layers peeking out
+     * underneath. Tapping the stack fans it out ("Show Less" and a clear button appear on top of the group), swiping the
+     * stack away clears the whole group. Rows are diffed so stacks open and close with the normal item animations.
+     */
     private inner class NotifAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        /** One list row: a notification card, or a "N more from App" stack footer. */
-        inner class Row(val item: LauncherNotificationService.Item?, val pkg: String, val more: Int = 0, val stacked: Boolean = false)
+        inner class Row(val kind: Int, val item: LauncherNotificationService.Item?, val pkg: String, val more: Int = 0, val stacked: Boolean = false)
 
         var rows: List<Row> = emptyList()
-        /** The notification cards currently shown (swipe handling / empty check). */
+        /** The Item behind each row (null for stack peeks, group headers and the "Show N more" footer). */
         val items: List<LauncherNotificationService.Item?> get() = rows.map { it.item }
+        val cardCount: Int get() = rows.count { it.kind == CARD }
         var silenced = 0
         private var all: List<LauncherNotificationService.Item> = emptyList()
         private val openGroups = HashSet<String>()
@@ -340,21 +389,58 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
 
         private fun refresh() {
+            val grouped = com.liquidos.launcher.core.Prefs.notifGrouping == 0
             val groups = LinkedHashMap<String, MutableList<LauncherNotificationService.Item>>()
             for (i in all) groups.getOrPut(i.pkg) { ArrayList() }.add(i)
             val out = ArrayList<Row>()
             for ((pkg, g) in groups) {
-                if (g.size == 1 || pkg in openGroups) g.forEach { out.add(Row(it, pkg)) }
-                else { out.add(Row(g[0], pkg, stacked = true)); out.add(Row(null, pkg, more = g.size - 1)) }
+                when {
+                    g.size == 1 || !grouped -> g.forEach { out.add(Row(CARD, it, pkg)) }
+                    pkg in openGroups -> { out.add(Row(HEADER, null, pkg, more = g.size)); g.forEach { out.add(Row(CARD, it, pkg)) } }
+                    else -> { out.add(Row(CARD, g[0], pkg, stacked = true)); out.add(Row(PEEK, null, pkg, more = g.size - 1)) }
+                }
             }
-            rows = if (expandedAll || out.size <= COLLAPSED) out else out.take(COLLAPSED)
-            hiddenRows = out.size - rows.size
-            notifyDataSetChanged()
+            var shownRows = out
+            if (!expandedAll && out.size > COLLAPSED) {
+                var cut = COLLAPSED
+                if (out[cut - 1].stacked) cut++                    // never separate a stack from its peeking layers
+                if (cut < out.size) {
+                    shownRows = ArrayList(out.take(cut))
+                    shownRows.add(Row(MORE, null, "", more = groups.values.sumOf { it.size } - shownRows.count { it.kind == CARD }))
+                }
+            }
+            apply(shownRows)
         }
-        private var hiddenRows = 0
-        private fun hasFooter() = hiddenRows > 0
 
-        inner class FooterVH(v: View) : RecyclerView.ViewHolder(v) { val label: TextView = v.findViewWithTag("label") }
+        private fun key(r: Row) = when (r.kind) { CARD -> "c:" + r.item!!.key; PEEK -> "p:" + r.pkg; HEADER -> "h:" + r.pkg; else -> "more" }
+
+        private fun apply(new: List<Row>) {
+            val old = rows
+            val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+                override fun getOldListSize() = old.size
+                override fun getNewListSize() = new.size
+                override fun areItemsTheSame(o: Int, n: Int) = key(old[o]) == key(new[n])
+                override fun areContentsTheSame(o: Int, n: Int): Boolean {
+                    val a = old[o]; val b = new[n]
+                    return a.kind == b.kind && a.stacked == b.stacked && a.more == b.more &&
+                        a.item?.title == b.item?.title && a.item?.text == b.item?.text && a.item?.time == b.item?.time
+                }
+            })
+            rows = new
+            diff.dispatchUpdatesTo(this)
+        }
+
+        fun expand(pkg: String) { openGroups.add(pkg); refresh() }
+        fun collapse(pkg: String) { openGroups.remove(pkg); refresh() }
+        fun showAll() { expandedAll = true; refresh() }
+
+        /** Swipe on a stacked card clears the whole group, like iOS. */
+        fun dismissRow(pos: Int) {
+            val r = rows.getOrNull(pos) ?: return
+            val it = r.item ?: return
+            if (r.stacked) all.filter { n -> n.pkg == r.pkg && n.clearable }.forEach { n -> LauncherNotificationService.dismiss(n) }
+            else LauncherNotificationService.dismiss(it)
+        }
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val icon: ImageView = v.findViewById(R.id.notif_icon)
@@ -363,55 +449,105 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             val title: TextView = v.findViewById(R.id.notif_title)
             val text: TextView = v.findViewById(R.id.notif_text)
         }
-
-        override fun getItemViewType(position: Int) = when {
-            position >= rows.size -> 1
-            rows[position].item == null -> 1
-            else -> 0
+        inner class PeekVH(val v: StackPeekView) : RecyclerView.ViewHolder(v)
+        inner class HeaderVH(v: View) : RecyclerView.ViewHolder(v) {
+            val showLess: TextView = v.findViewWithTag("less"); val clear: TextView = v.findViewWithTag("clear")
         }
+        inner class MoreVH(v: View) : RecyclerView.ViewHolder(v) { val label: TextView = v.findViewWithTag("label") }
+
+        override fun getItemViewType(position: Int) = rows[position].kind
+        override fun getItemCount() = rows.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            if (viewType == 1) {
-                val ctx = parent.context
-                val glass = LiquidGlassView(ctx).apply { cornerRadius = ctx.dp(16f); glassStyle = LiquidGlassView.STYLE_DARK }
-                glass.addView(TextView(ctx).apply {
-                    tag = "label"; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); textSize = 11f; typeface = Fonts.medium
-                }, android.widget.FrameLayout.LayoutParams(-1, -1))
-                glass.layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(32f)).apply { topMargin = ctx.dpi(4f); leftMargin = ctx.dpi(8f); rightMargin = ctx.dpi(8f) }
-                return FooterVH(glass)
+            val ctx = parent.context
+            return when (viewType) {
+                PEEK -> PeekVH(StackPeekView(ctx).apply { layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(20f)).apply { bottomMargin = ctx.dpi(6f) } })
+                HEADER -> {
+                    val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                    fun pill(tag: String, w: Int): TextView {
+                        val glass = LiquidGlassView(ctx).apply { cornerRadius = ctx.dp(13f); glassStyle = LiquidGlassView.STYLE_DARK }
+                        val t = TextView(ctx).apply { this.tag = tag; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); textSize = 10f; typeface = Fonts.medium }
+                        glass.addView(t, android.widget.FrameLayout.LayoutParams(-1, -1))
+                        row.addView(glass, LinearLayout.LayoutParams(w, ctx.dpi(26f)).apply { leftMargin = ctx.dpi(2f); rightMargin = ctx.dpi(2f) })
+                        return t
+                    }
+                    pill("less", ctx.dpi(84f)); row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)); pill("clear", ctx.dpi(26f))
+                    row.layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(32f)).apply { bottomMargin = ctx.dpi(2f) }
+                    HeaderVH(row)
+                }
+                MORE -> {
+                    val glass = LiquidGlassView(ctx).apply { cornerRadius = ctx.dp(16f); glassStyle = LiquidGlassView.STYLE_DARK }
+                    glass.addView(TextView(ctx).apply {
+                        tag = "label"; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); textSize = 11f; typeface = Fonts.medium
+                    }, android.widget.FrameLayout.LayoutParams(-1, -1))
+                    glass.layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(32f)).apply { topMargin = ctx.dpi(4f); leftMargin = ctx.dpi(8f); rightMargin = ctx.dpi(8f) }
+                    MoreVH(glass)
+                }
+                else -> VH(LayoutInflater.from(ctx).inflate(R.layout.item_notification, parent, false))
             }
-            return VH(LayoutInflater.from(parent.context).inflate(R.layout.item_notification, parent, false))
         }
 
-        override fun getItemCount() = rows.size + if (hasFooter()) 1 else 0
-
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, pos: Int) {
-            if (holder is FooterVH) {
-                val r = rows.getOrNull(pos)
-                val ctx = holder.itemView.context
-                if (r != null) {   // stack footer: "N more from App"
-                    val name = AppRepository.apps.values.firstOrNull { a -> a.packageName == r.pkg }?.label ?: r.pkg
-                    holder.label.text = "${r.more} more from $name"
-                    holder.itemView.setOnClickListener { openGroups.add(r.pkg); refresh() }
-                } else {
-                    holder.label.text = "Show $hiddenRows more"
-                    holder.itemView.setOnClickListener { expandedAll = true; refresh() }
-                }
-                holder.label.setCompoundDrawablesWithIntrinsicBounds(null, null, com.liquidos.launcher.ui.GlyphDrawable(com.liquidos.launcher.ui.Glyphs.G.CHEVRON_DOWN, 0xFFFFFFFF.toInt(), ctx.dpi(14f)), null)
-                holder.label.compoundDrawablePadding = ctx.dpi(2f)
-                return
-            }
-            val h = holder as VH
             val row = rows[pos]
-            val it = row.item!!
-            val app = AppRepository.apps.values.firstOrNull { a -> a.packageName == it.pkg }
-            h.icon.setImageBitmap(app?.icon)
-            h.app.text = (app?.label ?: it.pkg).uppercase()
-            h.time.text = DateUtils.getRelativeTimeSpanString(it.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-            h.title.text = it.title
-            h.text.text = it.text
-            h.itemView.setOnClickListener { _ -> openNotification(it) }
-            h.itemView.setOnLongClickListener { _ -> showQuickActions(it, row.pkg); true }
+            val ctx = holder.itemView.context
+            when (holder) {
+                is PeekVH -> {
+                    holder.v.more = row.more
+                    holder.v.setOnClickListener { expand(row.pkg); Haptics.tick(it) }
+                }
+                is HeaderVH -> {
+                    holder.showLess.text = "Show Less"
+                    holder.showLess.setOnClickListener { collapse(row.pkg); Haptics.tick(it) }
+                    holder.clear.setCompoundDrawablesWithIntrinsicBounds(com.liquidos.launcher.ui.GlyphDrawable(com.liquidos.launcher.ui.Glyphs.G.XMARK, 0xFFFFFFFF.toInt(), ctx.dpi(12f)), null, null, null)
+                    holder.clear.setPadding(ctx.dpi(7f), 0, 0, 0)
+                    holder.clear.setOnClickListener {
+                        all.filter { n -> n.pkg == row.pkg && n.clearable }.forEach { n -> LauncherNotificationService.dismiss(n) }; Haptics.tick(it)
+                    }
+                }
+                is MoreVH -> {
+                    holder.label.text = "Show ${row.more} more"
+                    holder.label.setCompoundDrawablesWithIntrinsicBounds(null, null, com.liquidos.launcher.ui.GlyphDrawable(com.liquidos.launcher.ui.Glyphs.G.CHEVRON_DOWN, 0xFFFFFFFF.toInt(), ctx.dpi(14f)), null)
+                    holder.label.compoundDrawablePadding = ctx.dpi(2f)
+                    holder.itemView.setOnClickListener { showAll() }
+                }
+                is VH -> {
+                    val n = row.item!!
+                    val app = AppRepository.apps.values.firstOrNull { a -> a.packageName == n.pkg }
+                    holder.icon.setImageBitmap(app?.icon)
+                    holder.app.text = (app?.label ?: n.pkg).uppercase()
+                    holder.time.text = DateUtils.getRelativeTimeSpanString(n.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
+                    holder.title.text = n.title
+                    holder.text.text = n.text
+                    // a stacked card sits tight on its peeking layers; every other card keeps the normal gap
+                    (holder.itemView.layoutParams as? RecyclerView.LayoutParams)?.bottomMargin = if (row.stacked) 0 else ctx.dpi(6f)
+                    holder.itemView.setOnClickListener { _ -> if (row.stacked) { expand(row.pkg); Haptics.tick(holder.itemView) } else openNotification(n) }
+                    holder.itemView.setOnLongClickListener { _ -> showQuickActions(n, row.pkg); true }
+                }
+            }
+        }
+    }
+
+    private companion object { const val CARD = 0; const val PEEK = 1; const val HEADER = 2; const val MORE = 3 }
+
+    /** The two layers that peek out beneath a collapsed stack, with a "N more" caption on the nearer one. */
+    private class StackPeekView(ctx: Context) : View(ctx) {
+        var more = 0
+            set(v) { field = v; invalidate() }
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xE6FFFFFF.toInt(); textAlign = android.graphics.Paint.Align.CENTER; typeface = Fonts.medium
+        }
+        override fun onDraw(c: android.graphics.Canvas) {
+            val w = width.toFloat(); val h = height.toFloat(); val r = dp(14f)
+            // far layer, then near layer; both extend above the view so only their lower rounded edge shows
+            p.style = android.graphics.Paint.Style.FILL
+            p.color = 0x26FFFFFF; c.drawRoundRect(dp(18f), -r, w - dp(18f), h, r, r, p)
+            p.color = 0x3DFFFFFF; c.drawRoundRect(dp(9f), -r, w - dp(9f), h - dp(6f), r, r, p)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = maxOf(1f, dp(0.5f)); p.color = 0x33FFFFFF
+            c.drawRoundRect(dp(9f), -r, w - dp(9f), h - dp(6f), r, r, p)
+            tp.textSize = dp(8f)
+            val cy = (h - dp(6f)) / 2f - (tp.fontMetrics.ascent + tp.fontMetrics.descent) / 2f
+            c.drawText(if (more == 1) "1 more notification" else "$more more notifications", w / 2f, cy, tp)
         }
     }
 

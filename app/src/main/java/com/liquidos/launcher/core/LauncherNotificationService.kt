@@ -92,6 +92,21 @@ class LauncherNotificationService : NotificationListenerService() {
             return flat.contains(ctx.packageName)
         }
 
+        /**
+         * Badge count per package for icons: honours the badge style, the per-app switches in Settings → Notifications
+         * and the active Focus (silenced apps get no badge).
+         */
+        fun badgeCounts(): Map<String, Int> {
+            if (Prefs.badgeStyle == 2) return emptyMap()
+            val off = Prefs.badgeOffApps
+            val out = HashMap<String, Int>()
+            for (n in notifications) {
+                if (n.pkg in off || !FocusManager.allows(n.pkg)) continue
+                out[n.pkg] = (out[n.pkg] ?: 0) + 1
+            }
+            return out
+        }
+
         fun dismiss(item: Item) { try { instance?.cancelNotification(item.key) } catch (_: Exception) { } }
         fun dismissAll() { try { instance?.cancelAllNotifications() } catch (_: Exception) { } }
 

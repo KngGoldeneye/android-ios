@@ -80,8 +80,7 @@ class HomePagerAdapter(
 
     /** Refresh labels/icons/badges in place (no re-layout). */
     fun refreshAll() {
-        val counts = HashMap<String, Int>()
-        LauncherNotificationService.notifications.forEach { counts[it.pkg] = (counts[it.pkg] ?: 0) + 1 }
+        val counts = LauncherNotificationService.badgeCounts()
         fun refresh(v: View) {
             if (v is IconView) {
                 v.refresh()

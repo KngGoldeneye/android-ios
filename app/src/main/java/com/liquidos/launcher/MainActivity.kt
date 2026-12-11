@@ -35,12 +35,14 @@ import com.liquidos.launcher.overlay.SiriOverlay
 import com.liquidos.launcher.overlay.AppLibraryOverlay
 import com.liquidos.launcher.overlay.AppSwitcherOverlay
 import com.liquidos.launcher.overlay.ControlCenterOverlay
+import com.liquidos.launcher.overlay.EmergencyOverlay
 import com.liquidos.launcher.overlay.FolderOverlay
 import com.liquidos.launcher.overlay.LockScreenOverlay
 import com.liquidos.launcher.overlay.OverlayHost
 import com.liquidos.launcher.overlay.SpotlightOverlay
 import com.liquidos.launcher.overlay.SystemOverlay
 import com.liquidos.launcher.ui.GestureRootLayout
+import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.HomeIndicatorView
 import com.liquidos.launcher.ui.HomePagerAdapter
 import com.liquidos.launcher.ui.HomePagerView
@@ -95,6 +97,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     private val appLibrary by lazy { addOverlay(AppLibraryOverlay(this, this) { folder }) }
     private val switcher by lazy { addOverlay(AppSwitcherOverlay(this, this)) }
     private val siri by lazy { addOverlay(SiriOverlay(this, this)) }
+    private val emergency by lazy { addOverlay(EmergencyOverlay(this, this)) }
     private val alert by lazy { addOverlay(AlertOverlay(this, this)) }
     private val sheet by lazy { addOverlay(ActionSheetOverlay(this, this)) }
 
@@ -102,7 +105,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         when (key) {
             Prefs.KEY_GRID, "labels" -> { applyProfile(); AppRepository.onGridChanged() }
             Prefs.KEY_LOCK -> setShowWhenLocked(Prefs.lockScreenEnabled)
-            Prefs.KEY_HIDDEN -> adapter.refreshAll()
+            Prefs.KEY_HIDDEN, "badge_style", "badge_off" -> adapter.refreshAll()
             "dark_mode", "auto_appearance", "home_dim", "home_blur", "parallax", "a11y_motion" -> applyAppearance()
         }
     }
@@ -193,6 +196,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         AppRepository.load(profile.iconSize.coerceAtLeast(profile.dockIconSize))
         Prefs.addListener(prefListener)
         LauncherNotificationService.add(notifListener)
+        com.liquidos.launcher.core.FocusManager.add(notifListener)
 
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
@@ -205,6 +209,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
         AppRepository.remove(controller)
         Prefs.removeListener(prefListener)
         LauncherNotificationService.remove(notifListener)
+        com.liquidos.launcher.core.FocusManager.remove(notifListener)
         super.onDestroy()
     }
 
@@ -251,6 +256,10 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (Intent.ACTION_MAIN == intent.action && intent.hasCategory(Intent.CATEGORY_HOME)) goHome(animated = hasWindowFocus())
+        when (intent.getStringExtra("open_overlay")) {
+            "sos" -> { intent.removeExtra("open_overlay"); root.post { openOverlay("sos") } }
+            "emergency" -> { intent.removeExtra("open_overlay"); root.post { openOverlay("emergency") } }
+        }
     }
 
     @Deprecated("Back is mapped to iOS dismissal semantics")
@@ -267,12 +276,24 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU) { if (!controller.jiggling) controller.enterJiggle() else controller.exitJiggle(); return true }
         if (keyCode == KeyEvent.KEYCODE_SEARCH) { spotlight.open(); return true }
+        if (event.repeatCount == 0 && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) trackSosHold(keyCode, true)
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) { adjustVolume(if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER); return true }
         if (keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) { adjustVolume(AudioManager.ADJUST_TOGGLE_MUTE); return true }
         return super.onKeyDown(keyCode, event)
     }
 
+    // Emergency SOS: hold Volume Up and Volume Down together for two seconds (while the Home Screen is in front)
+    private var volUpHeld = false
+    private var volDownHeld = false
+    private val sosHold = Runnable { if (volUpHeld && volDownHeld && Prefs.sosHoldVolume) { Haptics.heavy(root); openOverlay("sos") } }
+    private fun trackSosHold(keyCode: Int, down: Boolean) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) volUpHeld = down else volDownHeld = down
+        root.removeCallbacks(sosHold)
+        if (down && volUpHeld && volDownHeld) root.postDelayed(sosHold, 2000)
+    }
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) trackSosHold(keyCode, false)
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) return true
         return super.onKeyUp(keyCode, event)
     }
@@ -405,6 +426,8 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             "switcher" -> switcher.open()
             "siri" -> siri.listen()
             "lock" -> lockDevice()
+            "emergency" -> emergency.showDialer(fromLock = lockScreen.isOpen && lockScreen.locked)
+            "sos" -> emergency.showSos()
         }
     }
 

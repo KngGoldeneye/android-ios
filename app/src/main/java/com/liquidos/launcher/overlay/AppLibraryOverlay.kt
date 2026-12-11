@@ -127,14 +127,19 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         column.alpha = 0.3f + 0.7f * c
     }
 
-    override fun onWillOpen() { podAdapter.rebuild(); showList(false) }
+    private val usageListener: () -> Unit = { if (isOpen) podAdapter.rebuild() }
+    override fun onWillOpen() {
+        com.liquidos.launcher.core.UsageSuggestions.refresh()
+        com.liquidos.launcher.core.UsageSuggestions.addListener(usageListener)
+        podAdapter.rebuild(); showList(false)
+    }
 
     override fun onBackPressed(): Boolean { if (list.visibility == View.VISIBLE) showList(false) else close(); return true }
 
     override fun onBackgroundTap(x: Float, y: Float) { if (list.visibility == View.VISIBLE) showList(false) else close() }
 
     override fun onWillClose() { hideKeyboard(); showList(false) }
-    override fun onClosed() { hideKeyboard(); showList(false) }
+    override fun onClosed() { hideKeyboard(); showList(false); com.liquidos.launcher.core.UsageSuggestions.removeListener(usageListener) }
 
     override fun canStartDismiss(x: Float, y: Float) = true
 
@@ -146,7 +151,7 @@ class AppLibraryOverlay(context: Context, host: OverlayHost, private val folders
         fun rebuild() {
             val visible = AppRepository.visibleApps()
             val out = ArrayList<Pod>()
-            out.add(Pod(AppCategory.SUGGESTIONS.title, AppRepository.suggestedApps(4)))
+            if (com.liquidos.launcher.core.Prefs.suggestInLibrary) out.add(Pod(AppCategory.SUGGESTIONS.title, AppRepository.suggestedApps(4)))
             out.add(Pod(AppCategory.RECENT.title, visible.sortedByDescending { it.installTime }.take(8)))
             for (cat in listOf(AppCategory.SOCIAL, AppCategory.UTILITIES, AppCategory.TOOLS, AppCategory.ENTERTAINMENT, AppCategory.GAMES)) {
                 val apps = visible.filter { it.category == cat }

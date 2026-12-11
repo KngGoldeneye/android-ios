@@ -55,6 +55,33 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 - **Home Screen**: Automatic/Light/Dark/Tinted/Clear icon styles, parallax wallpaper, dim and blur, app open/close zoom, Notes / Reminders / Photos / Activity / Stocks / Month Calendar widgets.
 - **Spotlight and Siri**: iOS-style keyboard drawn by the launcher (Settings → Sounds → iOS Keyboard, with key clicks), mic button that opens Siri (edge glow, uses Android's speech recognizer; "open <app>" or web search). Text prompts use an iOS alert; Share sheet and "Share App"; Silent Mode HUD and mic/camera privacy dots.
 
+## Latest round: suggestions, badges, notification stacks, emergency, tones and a keypad unlock
+
+- **Siri Suggestions from real app usage** (Settings → Siri & Search): with *Usage Access* granted, Spotlight and the App
+  Library rank apps by how recently and at what time of day (and weekday vs weekend) you open them, from Android's own usage
+  history of the last 14 days. Without it, the launcher falls back to counting launches from its own Home Screen. Only package
+  names and open times are read; nothing leaves the phone.
+- **Notification badges** (Settings → Notifications): red number badges (with a pop-in) or small dots on Home Screen icons,
+  folders and Spotlight suggestions, off per app or globally. Apps silenced by the active Focus show no badge.
+- **Lock Screen notification stacks**: one app's notifications collapse under its newest card with two layers peeking out
+  and a "N more notifications" caption. Tap to fan out ("Show Less" and a clear button appear), swipe to clear the group.
+  Turn off with *Stack by App*.
+- **Search suggestions**: Spotlight adds web completions while you type (DuckDuckGo, switchable under Siri & Search, the only
+  thing in the launcher that sends what you type to a server) and your last searches.
+- **Emergency SOS and Medical ID** (Settings → Emergency SOS / Medical ID): an Emergency screen that only dials emergency
+  numbers, a Medical ID sheet (conditions, allergies, medications, blood type, organ donor, emergency contacts picked from your
+  contacts), and the Emergency SOS slider with a siren countdown (hold Volume Up + Down for 2 s on the Home Screen). Android
+  does not let an app place a call itself, so these open the dialer with the number filled in. They are not a replacement for
+  Android's own emergency call from its lock screen.
+- **Ringtones and alert tones** (Settings → Sounds & Haptics): a tone picker with preview. Ringtone and Text Tone list Android's
+  tones and set Android's default (needs *Modify System Settings*). Timer has 13 synthesised launcher tones plus Android alarm
+  sounds and rings in Silent Mode too.
+- **Keypad unlock** (Settings → Passcode): a 4- or 6-digit passcode with the iOS passcode screen (digits with letters, Emergency /
+  Cancel ⇄ Delete). A wrong code shakes the dots with a haptic and counts "N Failed Passcode Attempts"; after 5 the pad is
+  locked for 1, 5, 15 and then 60 minutes. Setting one slides the confirmation in from the right. If Android also has a PIN or
+  pattern, it is still asked after the passcode. This passcode guards the launcher's Lock Screen only, so keep Android's screen lock on
+  for real security.
+
 Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
 
 ## Build the APK
@@ -141,18 +168,20 @@ app/src/main/
 ├─ AndroidManifest.xml               HOME/DEFAULT launcher, Settings app, notification listener
 ├─ java/com/liquidos/launcher/
 │  ├─ MainActivity.kt                immersive host, gesture router, Home/Back interceptor, lock flow
-│  ├─ IosSettingsActivity.kt         built-in iOS Settings app
+│  ├─ IosSettingsActivity.kt         built-in iOS Settings app (SettingsExtras.kt / SettingsMore.kt: more pages)
 │  ├─ LauncherApp.kt
 │  ├─ core/                          Prefs, DeviceProfile (proportions from the iOS reference), AppRepository,
 │  │                                 IosIconPackManager, GlassEngine, BlurUtil, WallpaperFactory,
 │  │                                 Background (shared thread pool), SwitcherSnapshots (App Switcher
-│  │                                 thumbnails), SystemStateMonitor, WeatherRepository, LauncherNotificationService
+│  │                                 thumbnails), SystemStateMonitor, WeatherRepository, LauncherNotificationService,
+│  │                                 UsageSuggestions, SearchSuggest, PinStore, MedicalId, Tones
 │  ├─ ui/                            LiquidGlassView, StatusBarView, HomePagerView/Adapter, IconGridLayout,
 │  │                                 IconView, HomeScreenController (jiggle + drag + folders),
 │  │                                 GestureRootLayout, Island, VolumeHudView, Glyphs, Control/Lock views,
-│  │                                 PinPadView, widgets/
+│  │                                 PinPadView (iOS passcode pad), EmergencyViews, Badges, widgets/
 │  └─ overlay/                       ControlCenterOverlay, LockScreenOverlay, SpotlightOverlay,
-│                                    AppLibraryOverlay, FolderOverlay, AppSwitcherOverlay, ActionSheetOverlay
+│                                    AppLibraryOverlay, FolderOverlay, AppSwitcherOverlay, ActionSheetOverlay,
+│                                    EmergencyOverlay
 └─ res/                              ic_ios_* PNG icons, Inter fonts, layouts, theme (Theme.NoTitleBar.Fullscreen)
 ```
 
