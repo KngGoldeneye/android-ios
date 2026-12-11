@@ -103,6 +103,10 @@ object FocusManager {
     }
     private var lastSched: String? = null
 
+    /** Critical alerts always show; Time Sensitive ones pass a Focus unless switched off in Settings → Focus; the rest follow the Focus's app list. */
+    fun allows(item: LauncherNotificationService.Item): Boolean =
+        item.level >= 2 || (item.level == 1 && Prefs.focusTimeSensitive) || allows(item.pkg)
+
     /** True if a notification from [pkg] may be shown right now. */
     fun allows(pkg: String): Boolean {
         val a = active ?: return true

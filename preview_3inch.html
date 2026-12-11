@@ -13,6 +13,9 @@
    - iOS 27 parity round (last script block): multiple Lock Screens (long-press the Lock Screen, swipe sideways), Always-On dim after 9 s idle,
      Emergency + Medical ID, Screen Time tile/page with SAMPLE data, app tiles in "Add a Control", long-press panels for Orientation Lock,
      Silent Mode, Flashlight, Camera, Mirroring, Wi-Fi/Bluetooth lists. Not mirrored: extra Control Center grid pages (the grid is still clipped)
+   - Keyboard + notifications round (last block): an on-screen keyboard in Spotlight (Paste chip, word suggestions, emoji, auto-capitalise,
+     double-space period), Time Sensitive tag and a scheduled Notification Summary row on the Lock Screen. Not mirrored: paged folders
+     (the preview has no folders), haptics and sounds, Live Activity charging/recording cards
    - The Lock Screen depth ribbon uses 3 hand-placed ribbons (the app draws one per built-in wallpaper)
   When you change behaviour in the app, update or delete the matching part here.
 -->
@@ -1966,6 +1969,82 @@ let lp2; const LPIDS = ['rot', 'silent', 'flash', 'cam', 'mirror', 'screentime']
 ccEl.addEventListener('pointerdown', e => { if (document.body.classList.contains('ccedit')) return; const el = e.target.closest('[data-cid]'), id = el && el.dataset.cid;
   if (LPIDS.includes(id)) lp2 = setTimeout(() => { ccLPd = true; buzz(); ccPanel(id); }, 480); });
 ['pointerup', 'pointermove', 'pointerleave'].forEach(ev => ccEl.addEventListener(ev, e => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 3) clearTimeout(lp2); }));
+})();
+</script>
+<!-- ===== iOS 27 keyboard + notification round (mirrors IosKeyboardView.kt, NotificationSummary.kt) ===== -->
+<style>
+#kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: none; padding: 6px 3px 24px; background: rgba(28,28,32,.82); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+#spot.kbon #kb { display: block; } #spot.kbon .res { padding-bottom: 330px; }
+#kb .bar { display: flex; height: 40px; align-items: center; margin-bottom: 4px; } #kb .bar > div { flex: 1; text-align: center; font-size: 16px; cursor: pointer; border-left: 1px solid rgba(255,255,255,.18); padding: 8px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #kb .bar > div:first-child { border-left: 0; } #kb .bar b { font-weight: 600; }
+#kb .chip { flex: 1; margin: 0 4px; border-radius: 20px; background: rgba(255,255,255,.22); text-align: center; padding: 3px 10px; cursor: pointer; line-height: 1.15; } #kb .chip small { display: block; font-size: 12px; opacity: .7; } #kb .chip:active { background: rgba(255,255,255,.34); }
+#kb .row { display: flex; justify-content: center; gap: 5px; margin-bottom: 9px; } #kb .k { min-width: 36px; height: 44px; flex: 1; max-width: 42px; border-radius: 6px; background: rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; touch-action: manipulation; }
+#kb .k.sp { background: rgba(255,255,255,.24); font-size: 14px; max-width: 60px; } #kb .k.space { max-width: none; flex: 4; font-size: 14px; background: rgba(255,255,255,.4); } #kb .k.ret { background: #0a84ff; max-width: 84px; font-size: 14px; } #kb .k.on { background: #fff; color: #000; } #kb .k.emj { font-size: 24px; max-width: none; flex: 1; background: transparent; }
+#lnotifs .n.ts b::after { content: " · TIME SENSITIVE"; color: #ff9f0a; font-size: 11px; font-weight: 600; } #lnotifs .n.crit b::after { content: " · CRITICAL"; color: #ff453a; font-size: 11px; font-weight: 600; }
+#lnotifs .sumrow { width: 430px; height: 34px; border-radius: 17px; margin: 0 0 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; z-index: 4; cursor: pointer; }
+</style>
+<script>
+(() => {
+const spot = document.getElementById('spot'), qi = document.getElementById('q');
+for (const [k, v] of Object.entries({ predictive: true, pasteChip: true, kbOn: true, tsFocus: true, sumOn: true })) if (!(k in S)) S[k] = v;
+const kb = document.createElement('div'); kb.id = 'kb'; spot.appendChild(kb);
+const WORDS = 'the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us thanks thank please hello hey hi yes okay sorry great love home today tomorrow tonight morning night right soon later maybe really very much more here where why need send call text message meet lunch dinner coffee free busy ready going coming messages mail maps music notes weather wallet health fitness translate compass measure watch shortcuts tips magnifier'.split(' ');
+const NEXT = { i: ['am', 'have', 'will'], the: ['best', 'same', 'first'], thank: ['you', 'god', 'goodness'], good: ['morning', 'night', 'luck'], how: ['are', 'is', 'do'] };
+const EMO = [['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤩','🥳','😏','😒','😞','😔','😢'], ['👍','👎','👌','✌️','🤞','👏','🙌','🙏','💪','👋','🤝','👀','🧠','❤️','💔','💯','🔥','✨','🎉','🎂','🎁','⭐','🌈','☕'], ['🍎','🍌','🍕','🍔','🍟','🌮','🍣','🍜','🍩','🍪','🍺','🐶','🐱','🐼','🦊','🐸','🐵','🌸','🌞','🌙','⚡','🚗','✈️','🎵']];
+let page = 'abc', shift = 1, word = '', prev = null, lastSpace = false, cbs = ' ', cat = 0, pasted = '', clip = 'https://apple.com/ios';
+const ROWS = { abc: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], num: ['1234567890', '-/:;()$&@"', ".,?!'"], sym: ['[]{}#%^*+=', '_\\|~<>€£¥•', ".,?!'"] };
+const comp = p => WORDS.filter(w => w.startsWith(p.toLowerCase()) && w !== p.toLowerCase()).slice(0, 3);
+const cap = (typed, w) => typed.length > 1 && typed === typed.toUpperCase() ? w.toUpperCase() : /^[A-Z]/.test(typed) ? w[0].toUpperCase() + w.slice(1) : w;
+function ins(t) { const s = qi.selectionStart ?? qi.value.length, e = qi.selectionEnd ?? s; qi.setRangeText(t, s, e, 'end'); qi.dispatchEvent(new Event('input')); }
+function bs() { const s = qi.selectionStart, e = qi.selectionEnd; if (e > s) qi.setRangeText('', s, e, 'end'); else if (s > 0) qi.setRangeText('', s - 1, s, 'end'); qi.dispatchEvent(new Event('input')); }
+const clipLabel = t => /^https?:\/\//.test(t) ? t.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0] : t.length > 30 ? t.slice(0, 29) + '…' : t;
+function render() {
+  const ch = new Set(); let bar = '';
+  if (S.pasteChip && clip && clip !== pasted && !word && page !== 'emo') bar = `<div class="chip" data-a="paste"><span>${clipLabel(clip)}</span><small>Paste from Clipboard</small></div>`;
+  else if (S.predictive) { const sug = word ? ['“' + word + '”'].concat(comp(word).map(w => cap(word, w))) : (NEXT[(prev || '').toLowerCase()] || ['I', 'The', "I'm"]).map(w => shift ? w[0].toUpperCase() + w.slice(1) : w);
+    bar = [0, 1, 2].map(i => sug[i] ? `<div data-a="sug" data-i="${i}">${i === 1 && word ? '<b>' + sug[i] + '</b>' : sug[i]}</div>` : '<div></div>').join(''); }
+  let rows = '';
+  if (page === 'emo') rows = [0, 1, 2].map(r => `<div class="row">${EMO[cat].slice(r * 8, r * 8 + 8).map(e => `<div class="k emj" data-a="ch" data-c="${e}">${e}</div>`).join('')}</div>`).join('')
+    + `<div class="row"><div class="k sp" data-a="page" data-p="abc" style="max-width:70px">ABC</div>${['😀', '👍', '🍎'].map((e, i) => `<div class="k sp ${cat === i ? 'on' : ''}" data-a="cat" data-i="${i}">${e}</div>`).join('')}<div class="k sp" data-a="bs">⌫</div></div>`;
+  else { const R = ROWS[page]; const up = page === 'abc' && shift;
+    rows = `<div class="row">${R[0].split('').map(c => `<div class="k" data-a="ch" data-c="${c}">${up ? c.toUpperCase() : c}</div>`).join('')}</div><div class="row" style="padding:0 18px">${R[1].split('').map(c => `<div class="k" data-a="ch" data-c="${c}">${up ? c.toUpperCase() : c}</div>`).join('')}</div>
+     <div class="row"><div class="k sp ${page === 'abc' && shift ? 'on' : ''}" data-a="${page === 'abc' ? 'shift' : 'page'}" data-p="${page === 'num' ? 'sym' : 'num'}">${page === 'abc' ? '⇧' : page === 'num' ? '#+=' : '123'}</div>${R[2].split('').map(c => `<div class="k" data-a="ch" data-c="${c}">${up ? c.toUpperCase() : c}</div>`).join('')}<div class="k sp" data-a="bs">⌫</div></div>
+     <div class="row"><div class="k sp" data-a="page" data-p="${page === 'abc' ? 'num' : 'abc'}">${page === 'abc' ? '123' : 'ABC'}</div><div class="k sp" data-a="page" data-p="emo">😊</div><div class="k space" data-a="space">space</div><div class="k sp" data-a="mic">🎤</div><div class="k ret" data-a="ret">search</div></div>`; }
+  kb.innerHTML = `<div class="bar">${bar}</div>${rows}`; }
+function sug(i) { const el = kb.querySelector(`[data-a=sug][data-i="${i}"]`); if (!el) return; let t = el.textContent.replace(/[“”]/g, '');
+  if (word) { for (let n = 0; n < word.length; n++) bs(); ins((i === 0 ? word : t) + ' '); prev = i === 0 ? word : t; } else { ins(t + ' '); prev = t; }
+  word = ''; lastSpace = true; cbs = 'a'; shift = 0; render(); }
+kb.addEventListener('pointerdown', e => { e.preventDefault(); const el = e.target.closest('[data-a]'); if (!el) return; buzz();
+  const a = el.dataset.a;
+  if (a === 'paste') { ins(clip); pasted = clip; word = ''; shift = 0; }
+  else if (a === 'sug') { sug(+el.dataset.i); return; }
+  else if (a === 'ch') { let c = el.dataset.c; if (page === 'abc' && shift) c = c.toUpperCase(); ins(c); if (shift === 1) shift = 0; if (page === 'emo') lastSpace = false; else if (/[a-z']/i.test(c)) { word += c; lastSpace = false; } else { if (word) prev = word; word = ''; lastSpace = false; } }
+  else if (a === 'space') { if (S.predictive && lastSpace && /[a-z0-9]/i.test(cbs)) { bs(); ins('. '); shift = 1; lastSpace = false; word = ''; prev = null; } else { ins(' '); lastSpace = true; if (word) { cbs = word.slice(-1); prev = word; } word = ''; if ('.?!'.includes(cbs)) shift = 1; } }
+  else if (a === 'bs') { bs(); word = word.slice(0, -1); lastSpace = false; }
+  else if (a === 'shift') { const now = Date.now(); shift = shift === 2 ? 0 : shift === 1 && now - (window._st || 0) < 400 ? 2 : shift === 1 ? 0 : 1; window._st = now; }
+  else if (a === 'page') page = el.dataset.p;
+  else if (a === 'cat') cat = +el.dataset.i;
+  else if (a === 'mic') toast('Dictation uses Android\'s speech recognizer on the phone');
+  else if (a === 'ret') { qi.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); return; }
+  render(); });
+new MutationObserver(() => { const on = !spot.classList.contains('hidden-fade'); spot.classList.toggle('kbon', on && S.kbOn); if (on && S.kbOn) { word = ''; prev = null; lastSpace = false; page = 'abc'; shift = 1; render(); try { navigator.clipboard.readText().then(t => { if (t && t.trim()) { clip = t.trim(); render(); } }).catch(() => {}); } catch (e) {} } })
+  .observe(spot, { attributes: true, attributeFilter: ['class'] });
+qi.setAttribute('inputmode', 'none'); qi.addEventListener('keydown', e => { if (S.kbOn && e.key.length === 1) { e.preventDefault(); } });
+// Settings rows
+window._main1 = sPages.main;
+sPages.main = () => window._main1().replace('<div class="foot">', `<div class="grp">${sw('iOS Keyboard', '', '', 'kbOn')}${sw('Predictive Text', '', '', 'predictive')}${sw('Paste Suggestion (iOS 27)', '', '', 'pasteChip')}${sw('Time Sensitive in Focus', '', '', 'tsFocus')}${sw('Scheduled Notification Summary', '', '', 'sumOn', "S.sumOn=!S.sumOn;save();buildNotifs()")}</div><div class="foot">`);
+
+// ---- Lock Screen notifications: Time Sensitive / Critical tags and the scheduled summary
+const ln = document.getElementById('lnotifs');
+function buildNotifs() { ln.querySelectorAll('.sumrow').forEach(x => x.remove());
+  const cards = [...ln.querySelectorAll('.n')];
+  cards.forEach(c => { const t = (c.querySelector('b') || {}).textContent || ''; c.classList.toggle('ts', /^Calendar/.test(t)); c.style.display = ''; });
+  const mail = cards.find(c => /^Mail/.test((c.querySelector('b') || {}).textContent || ''));
+  if (S.sumOn && mail && !ln.dataset.peek) { mail.style.display = 'none'; const r = document.createElement('div'); r.className = 'sumrow glass'; r.textContent = 'Notification Summary · 1 from Mail · next 18:00';
+    r.onclick = e => { e.stopPropagation(); ln.dataset.peek = 1; buildNotifs(); }; ln.insertBefore(r, ln.firstChild); }
+  else if (ln.dataset.peek && S.sumOn) { const r = document.createElement('div'); r.className = 'sumrow glass'; r.textContent = 'Summary · 1 held · hide'; r.onclick = e => { e.stopPropagation(); delete ln.dataset.peek; buildNotifs(); }; ln.insertBefore(r, ln.firstChild); }
+  // Critical and Time Sensitive come first
+  [...ln.querySelectorAll('.n.ts')].forEach(c => ln.insertBefore(c, ln.querySelector('.n:not(.ts)'))); }
+window.buildNotifs = buildNotifs; buildNotifs();
 })();
 </script>
 </body>

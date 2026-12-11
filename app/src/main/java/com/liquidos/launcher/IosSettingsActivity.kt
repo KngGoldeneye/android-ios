@@ -694,6 +694,9 @@ class IosSettingsActivity : Activity() {
             switchRow("Lock Sound", Glyphs.G.LOCK, 0xFF8E8E93.toInt(), Prefs.lockSound) { Prefs.lockSound = it; if (it) com.liquidos.launcher.core.Sounds.lock() }
             switchRow("iOS Keyboard", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.iosKeyboard) { Prefs.iosKeyboard = it }
             switchRow("Keyboard Clicks", Glyphs.G.HAND, 0xFF8E8E93.toInt(), Prefs.keyClicks) { Prefs.keyClicks = it; if (it) com.liquidos.launcher.core.Sounds.keyClick() }
+            switchRow("Keyboard Haptics", Glyphs.G.HAPTICS, 0xFFFF2D55.toInt(), Prefs.keyHaptics) { Prefs.keyHaptics = it }
+            switchRow("Predictive Text & Auto-Capitalisation", Glyphs.G.PENCIL, 0xFF8E8E93.toInt(), Prefs.predictiveText) { Prefs.predictiveText = it }
+            switchRow("Paste Suggestion (iOS 27)", Glyphs.G.SHARE, 0xFF007AFF.toInt(), Prefs.pasteChip) { Prefs.pasteChip = it }
             row("More Sound Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_SOUND_SETTINGS)) })
         }
     }

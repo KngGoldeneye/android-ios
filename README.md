@@ -91,7 +91,15 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 - **Control Center**: controls overflow onto extra pages automatically, edit mode works on every page, apps can be added as tiles from the gallery's *Apps* section (scrolling list), long-press panels for Orientation Lock, Silent Mode (Ring / Vibrate / Silent), Flashlight (auto-off), Camera (photo / selfie / video), Screen Mirroring, and a Wi-Fi networks / Bluetooth devices list from the connectivity panel.
 - **Screen Time**: a Control Center tile and *Settings → Screen Time* (today's total, 7-day chart, most-used apps) from Android's usage stats. Needs *Usage access* for Liquid Home.
 
-Not done yet from the same list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
+## Keyboard, notifications, folders, haptics
+
+- **Keyboard** (the launcher's own, in Spotlight and text prompts): iOS 27's **one-tap Paste chip** above the keys while the clipboard holds text (shows the domain for links); word suggestions with the typed word quoted; emoji page with three categories; dictation (mic key → Android's recognizer, asks for the microphone once); auto-capitalisation, double-space → ". "; optional key haptics. Long-press the emoji key to switch to Android's keyboard. Android can't tell which app a clip came from, so the chip says "Paste from Clipboard", not "Paste from Safari". The word list is a small built-in one, not a language model. Settings → Sounds → iOS Keyboard has the switches.
+- **Notifications**: *Time Sensitive* (reminders, events, high-importance) and *Critical* (alarms, calls, full-screen alerts) are tagged on the Lock Screen and sorted first. Time Sensitive ones pass a Focus (switch in Settings → Focus), Critical ones always show. **Notification Summary** (Settings → Focus → Notification Summary) holds chosen apps' normal notifications until 2 set times a day and shows one "Notification Summary" row you can tap to peek. Live Activity cards for **Charging** and **Screen Recording** join music and timers.
+- **Paged folders**: 3×3 pages with page dots; swipe sideways, long-press to reorder within a page. Dragging a tile across pages isn't supported yet.
+- **Haptics**: Taptic-style patterns (select, soft, rigid, success, error) on slider detents, page changes, wrong passcode and unlock. They need a vibrator with amplitude control; otherwise the system tick is used.
+- **Not done**: animation timings (they need side-by-side comparison with a real iPhone), new sound effects, a Share-sheet actions row.
+
+Not done yet from the earlier list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
 
 Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
 

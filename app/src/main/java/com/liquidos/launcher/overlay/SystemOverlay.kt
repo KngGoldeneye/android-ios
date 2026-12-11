@@ -207,3 +207,17 @@ abstract class SystemOverlay(context: Context, val host: OverlayHost) : FrameLay
     private var longPressed = false
     private val longPressRun = Runnable { longPressed = true; onBackgroundLongPress(downX, downY) }
 }
+
+/** Dictation for the launcher's keyboard: the mic key starts/stops Android's recognizer and inserts what it hears. */
+fun com.liquidos.launcher.ui.IosKeyboardView.bindDictation(host: OverlayHost, insert: (String) -> Unit) {
+    onDictate = {
+        val ctx = context
+        if (com.liquidos.launcher.core.Dictation.listening) com.liquidos.launcher.core.Dictation.stop()
+        else if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            host.requestPermission(android.Manifest.permission.RECORD_AUDIO)
+            android.widget.Toast.makeText(ctx, "Allow the microphone, then tap the mic again", android.widget.Toast.LENGTH_LONG).show()
+        } else if (!com.liquidos.launcher.core.Dictation.available(ctx)) {
+            android.widget.Toast.makeText(ctx, "Speech recognition isn't available on this phone", android.widget.Toast.LENGTH_SHORT).show()
+        } else com.liquidos.launcher.core.Dictation.start(ctx, { t -> insert(t) }, { on -> dictating = on })
+    }
+}

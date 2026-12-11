@@ -397,7 +397,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         host.requestUnlock { ok ->
             unlocking = false
             if (ok) locked = false
-            if (ok) Haptics.confirm(this)
+            if (ok) Haptics.success(this)
             faceId.finish(ok) { if (ok && !locked) close() }   // check → collapse → then slide the cover away
         }
         return true
@@ -482,11 +482,18 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         private val openGroups = HashSet<String>()
         private var expandedAll = false
         private val COLLAPSED = 4
+        /** Notifications held back by Notification Summary until its next scheduled delivery. */
+        private var held: List<LauncherNotificationService.Item> = emptyList()
+        private var summaryOpen = false
 
         fun submit(list: List<LauncherNotificationService.Item>) {
-            val shown = list.filter { com.liquidos.launcher.core.FocusManager.allows(it.pkg) }
-            silenced = list.size - shown.size
-            all = shown
+            val allowed = list.filter { com.liquidos.launcher.core.FocusManager.allows(it) }
+            silenced = list.size - allowed.size
+            val NS = com.liquidos.launcher.core.NotificationSummary
+            held = allowed.filter { NS.held(it) }
+            val shown = if (summaryOpen) allowed else allowed.filter { !NS.held(it) }
+            // Critical first, then Time Sensitive, then by time (the service already sorts by time)
+            all = shown.sortedByDescending { it.level }
             openGroups.retainAll(shown.map { it.pkg }.toSet())
             refresh()
         }
@@ -512,10 +519,11 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
                     shownRows.add(Row(MORE, null, "", more = groups.values.sumOf { it.size } - shownRows.count { it.kind == CARD }))
                 }
             }
+            if (held.isNotEmpty()) { shownRows = ArrayList(shownRows); shownRows.add(Row(SUMMARY, null, "", more = held.size, stacked = summaryOpen)) }
             apply(shownRows)
         }
 
-        private fun key(r: Row) = when (r.kind) { CARD -> "c:" + r.item!!.key; PEEK -> "p:" + r.pkg; HEADER -> "h:" + r.pkg; else -> "more" }
+        private fun key(r: Row) = when (r.kind) { CARD -> "c:" + r.item!!.key; PEEK -> "p:" + r.pkg; HEADER -> "h:" + r.pkg; SUMMARY -> "summary"; else -> "more" }
 
         private fun apply(new: List<Row>) {
             val old = rows
@@ -578,7 +586,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
                     row.layoutParams = RecyclerView.LayoutParams(-1, ctx.dpi(32f)).apply { bottomMargin = ctx.dpi(2f) }
                     HeaderVH(row)
                 }
-                MORE -> {
+                MORE, SUMMARY -> {
                     val glass = LiquidGlassView(ctx).apply { cornerRadius = ctx.dp(16f); glassStyle = LiquidGlassView.STYLE_DARK }
                     glass.addView(TextView(ctx).apply {
                         tag = "label"; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); textSize = 11f; typeface = Fonts.medium
@@ -607,7 +615,12 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
                         all.filter { n -> n.pkg == row.pkg && n.clearable }.forEach { n -> LauncherNotificationService.dismiss(n) }; Haptics.tick(it)
                     }
                 }
-                is MoreVH -> {
+                is MoreVH -> if (row.kind == SUMMARY) {
+                    val names = held.map { h -> AppRepository.apps.values.firstOrNull { a -> a.packageName == h.pkg }?.label ?: h.pkg }.distinct().take(3).joinToString(", ")
+                    holder.label.text = if (summaryOpen) "Summary · ${row.more} held · hide" else "Notification Summary · ${row.more} from $names · next ${com.liquidos.launcher.core.NotificationSummary.nextText()}"
+                    holder.label.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
+                    holder.itemView.setOnClickListener { summaryOpen = !summaryOpen; submit(LauncherNotificationService.notifications) }
+                } else {
                     holder.label.text = "Show ${row.more} more"
                     holder.label.setCompoundDrawablesWithIntrinsicBounds(null, null, com.liquidos.launcher.ui.GlyphDrawable(com.liquidos.launcher.ui.Glyphs.G.CHEVRON_DOWN, 0xFFFFFFFF.toInt(), ctx.dpi(14f)), null)
                     holder.label.compoundDrawablePadding = ctx.dpi(2f)
@@ -617,7 +630,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
                     val n = row.item!!
                     val app = AppRepository.apps.values.firstOrNull { a -> a.packageName == n.pkg }
                     holder.icon.setImageBitmap(app?.icon)
-                    holder.app.text = (app?.label ?: n.pkg).uppercase()
+                    holder.app.text = ((app?.label ?: n.pkg) + when (n.level) { 2 -> " · CRITICAL"; 1 -> " · TIME SENSITIVE"; else -> "" }).uppercase()
+                    holder.app.setTextColor(when (n.level) { 2 -> 0xFFFF453A.toInt(); 1 -> 0xFFFF9F0A.toInt(); else -> 0x80000000.toInt() })
                     holder.time.text = DateUtils.getRelativeTimeSpanString(n.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
                     holder.title.text = n.title
                     holder.text.text = n.text
@@ -630,7 +644,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         }
     }
 
-    private companion object { const val CARD = 0; const val PEEK = 1; const val HEADER = 2; const val MORE = 3 }
+    private companion object { const val CARD = 0; const val PEEK = 1; const val HEADER = 2; const val MORE = 3; const val SUMMARY = 4 }
 
     /** The two layers that peek out beneath a collapsed stack, with a "N more" caption on the nearer one. */
     private class StackPeekView(ctx: Context) : View(ctx) {

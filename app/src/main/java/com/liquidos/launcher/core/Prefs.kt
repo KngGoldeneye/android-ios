@@ -174,6 +174,22 @@ object Prefs {
     var iosKeyboard: Boolean
         get() = sp.getBoolean("ios_keyboard", true)
         set(v) = sp.edit().putBoolean("ios_keyboard", v).apply()
+    /** Taptic tick on every key (iOS: Settings → Sounds & Haptics → Keyboard Feedback → Haptic). */
+    var keyHaptics: Boolean
+        get() = sp.getBoolean("key_haptics", false)
+        set(v) = sp.edit().putBoolean("key_haptics", v).apply()
+    /** Word suggestions above the keys, auto-capitalisation and ". " after a double space. */
+    var predictiveText: Boolean
+        get() = sp.getBoolean("predictive", true)
+        set(v) = sp.edit().putBoolean("predictive", v).apply()
+    /** iOS 27: a one-tap Paste chip above the keys while the clipboard holds text. */
+    var pasteChip: Boolean
+        get() = sp.getBoolean("paste_chip", true)
+        set(v) = sp.edit().putBoolean("paste_chip", v).apply()
+    /** Time Sensitive notifications break through a Focus (iOS default). */
+    var focusTimeSensitive: Boolean
+        get() = sp.getBoolean("focus_ts", true)
+        set(v) = sp.edit().putBoolean("focus_ts", v).apply()
     var keyClicks: Boolean
         get() = sp.getBoolean("snd_keys", true)
         set(v) = sp.edit().putBoolean("snd_keys", v).apply()

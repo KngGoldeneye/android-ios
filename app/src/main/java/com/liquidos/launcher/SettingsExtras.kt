@@ -56,6 +56,13 @@ internal fun IosSettingsActivity.buildFocusList(): View = scrollPage {
             row(f.name, com.liquidos.launcher.ui.focusGlyph(f.glyph), f.color, value = status, onClick = { push(f.name, buildFocusDetail(f)) })
         }
     }
+    section(footer = "Time Sensitive notifications (reminders, events and high-priority alerts) can still appear while a Focus is on. Critical alerts such as alarms and calls always do.") {
+        switchRow("Time Sensitive Notifications", Glyphs.G.BELL, 0xFFFF9F0A.toInt(), Prefs.focusTimeSensitive) { Prefs.focusTimeSensitive = it }
+    }
+    section(footer = "Hold notifications from chosen apps and get them together at set times.") {
+        row("Notification Summary", Glyphs.G.CALENDAR, 0xFF5E5CE6.toInt(), value = if (com.liquidos.launcher.core.NotificationSummary.enabled) "On" else "Off",
+            onClick = { push("Notification Summary", buildNotificationSummary()) })
+    }
     section(footer = "Allows the launcher to switch Android's Do Not Disturb together with a Focus. Without it, Focus only filters inside the launcher.") {
         row("Do Not Disturb Access", Glyphs.G.BELL, 0xFFFF3B30.toInt(),
             value = if (com.liquidos.launcher.core.FocusManager.hasPolicyAccess()) "On" else "Off",
@@ -205,6 +212,37 @@ internal fun IosSettingsActivity.buildScreenTime(): View {
                     }
                 }
             }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------- Notification Summary
+
+internal fun IosSettingsActivity.buildNotificationSummary(): View = scrollPage {
+    val ns = com.liquidos.launcher.core.NotificationSummary
+    section(footer = "Notifications from the apps below wait for the next delivery time and then show together on the Lock Screen. Time Sensitive and Critical notifications are never held.") {
+        switchRow("Scheduled Summary", Glyphs.G.CALENDAR, 0xFF5E5CE6.toInt(), ns.enabled) { ns.enabled = it }
+    }
+    section("Delivery Times") {
+        for (i in 0 until 2) {
+            val v = row(if (i == 0) "First Summary" else "Second Summary", value = com.liquidos.launcher.core.FocusManager.format(ns.times.getOrElse(i) { if (i == 0) 480 else 1080 }), chevron = false, onClick = null)
+            (v.parent as View).setOnClickListener {
+                val cur = ns.times.getOrElse(i) { if (i == 0) 480 else 1080 }
+                android.app.TimePickerDialog(this@buildNotificationSummary, { _, h, m ->
+                    val t = ns.times.toMutableList(); while (t.size < 2) t.add(if (t.size == 0) 480 else 1080); t[i] = h * 60 + m
+                    ns.times = t; v.text = com.liquidos.launcher.core.FocusManager.format(h * 60 + m)
+                }, cur / 60, cur % 60, true).show()
+            }
+        }
+    }
+    section("Apps in Summary") {
+        for (app in com.liquidos.launcher.core.AppRepository.visibleApps()) {
+            val sw = com.liquidos.launcher.ui.IosSwitch(context).apply {
+                setCheckedImmediate(app.packageName in ns.apps)
+                onChange = { on -> ns.apps = if (on) ns.apps + app.packageName else ns.apps - app.packageName }
+            }
+            row(app.label, bitmap = app.icon, chevron = false, accessory = sw)
         }
     }
 }

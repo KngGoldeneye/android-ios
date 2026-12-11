@@ -81,7 +81,7 @@ class HomePagerView(context: Context) : ViewGroup(context) {
         currentPage = target
         if (!animate || width == 0) { spring.cancel(); scrollTo(target * width, 0) }
         else { spring.spring = Springs.force(Springs.Preset(Springs.PAGE_STIFFNESS, Springs.PAGE_DAMPING)); spring.setStartVelocity(-velocityX); spring.animateToFinalPosition((target * width).toFloat()) }
-        if (changed) listener?.onPageSelected(target)
+        if (changed) { Haptics.select(this); listener?.onPageSelected(target) }
     }
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {

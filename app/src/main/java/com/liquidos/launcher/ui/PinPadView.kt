@@ -203,8 +203,7 @@ class PinPadView(context: Context, private val mode: Mode, private val onDone: (
 
     /** iOS's rejection: the dots swing side to side with a damped sine, three and a bit swings in half a second. */
     private fun shake(then: () -> Unit) {
-        Haptics.heavy(this)
-        if (Prefs.hapticsEnabled) try { (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)?.vibrate(android.os.VibrationEffect.createOneShot(120, 200)) } catch (_: Throwable) { }
+        Haptics.error(this)      // the three-pulse "wrong" pattern
         if (Prefs.reduceMotion) { then(); return }
         val amp = width * 0.05f
         ValueAnimator.ofFloat(0f, 1f).apply {

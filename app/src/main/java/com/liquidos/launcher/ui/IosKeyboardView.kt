@@ -7,17 +7,29 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.content.ClipboardManager
+import android.content.Context.CLIPBOARD_SERVICE
+import com.liquidos.launcher.core.Predictor
+import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.Sounds
 
 /**
- * iOS-style dark keyboard drawn on a Canvas: QWERTY / 123 / #+= pages, shift (tap = once, double-tap = caps lock),
- * backspace with auto-repeat, space, and a return key labelled "search" / "done" / "return".
- * It only produces text: [onText] gets characters, [onBackspace] and [onReturn] the special keys.
+ * iOS 27-style dark keyboard drawn on a Canvas: QWERTY / 123 / #+= / emoji pages, shift (tap = once, double-tap = caps lock),
+ * backspace with auto-repeat, space, dictation, and a return key labelled "search" / "done" / "return".
+ * Above the keys sits the QuickType bar: word completions, or — new in iOS 27 — a one-tap Paste chip while the clipboard
+ * holds text. Auto-capitalisation and double-space-to-period follow iOS. It only produces text: [onText] gets characters,
+ * [onBackspace] and [onReturn] the special keys.
  */
 class IosKeyboardView(context: Context) : View(context), GlassSampler {
     var onText: (String) -> Unit = {}
     var onBackspace: () -> Unit = {}
     var onReturn: () -> Unit = {}
+    /** The mic key: callers start [com.liquidos.launcher.core.Dictation] and insert the result with their own [onText]. */
+    var onDictate: () -> Unit = {}
+    /** Long-press on the emoji key (iOS: the globe menu): switch to Android's own keyboard. */
+    var onGlobe: () -> Unit = {}
+    var dictating = false
+        set(v) { field = v; invalidate() }
     var returnLabel = "search"
         set(v) { field = v; invalidate() }
 
@@ -26,21 +38,72 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
-    private enum class Page { LETTERS, NUMBERS, SYMBOLS }
+    private enum class Page { LETTERS, NUMBERS, SYMBOLS, EMOJI }
     private var page = Page.LETTERS
     private var shift = 0              // 0 off, 1 once, 2 caps lock
     private var lastShiftTap = 0L
 
     private class Key(val label: String, val r: RectF, val kind: Kind, val special: Boolean = false)
-    private enum class Kind { CHAR, SHIFT, BACK, PAGE, SPACE, RETURN }
+    private enum class Kind { CHAR, SHIFT, BACK, PAGE, SPACE, RETURN, EMOJI_KEY, MIC, CAT }
     private val keys = ArrayList<Key>()
     private var pressed: Key? = null
 
+    // QuickType state
+    private var word = ""                       // letters typed since the last space
+    private var prevWord: String? = null
+    private var lastWasSpace = false
+    private var charBeforeSpace = ' '
+    private var clip: String? = null
+    private var clipSig = 0
+    private var pastedSig = 0
+    private var suggestions: List<String> = emptyList()
+    private val sugRects = ArrayList<RectF>()
+    private val chipRect = RectF()
+    private var emojiCat = 0
+    private var longFired = false
+    private val globeLong = Runnable { longFired = true; pressed = null; onGlobe(); invalidate() }
+
+    private val EMOJI = listOf(
+        "😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😎🤩🥳😏😒😞😔😢" ,
+        "👍👎👌✌️🤞👏🙌🙏💪👋🤝👀🧠❤️💔💯🔥✨🎉🎂🎁⭐🌈",
+        "🍎🍌🍕🍔🍟🌮🍣🍜🍩🍪☕🍺🐶🐱🐼🦊🐸🐵🌸🌞🌙⚡🚗✈️"
+    ).map { it.codePointsList() }
+    private fun String.codePointsList(): List<String> {
+        val out = ArrayList<String>(); var i = 0
+        while (i < length) {
+            var j = i + Character.charCount(codePointAt(i))
+            while (j < length && (codePointAt(j) == 0xFE0F || codePointAt(j) == 0x200D)) j += Character.charCount(codePointAt(j))
+            out.add(substring(i, j)); i = j
+        }
+        return out
+    }
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { readClip(); invalidate() }
+    private val clipboard get() = context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); try { clipboard.addPrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; readClip(); reset() }
+    override fun onDetachedFromWindow() { try { clipboard.removePrimaryClipChangedListener(clipListener) } catch (_: Exception) { }; super.onDetachedFromWindow() }
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) { super.onWindowFocusChanged(hasWindowFocus); if (hasWindowFocus) { readClip(); invalidate() } }
+
+    private fun readClip() {
+        val t = try { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim() } catch (_: Exception) { null }
+        clip = t?.takeIf { it.isNotEmpty() && it.length <= 2000 }
+        clipSig = clip?.hashCode() ?: 0
+    }
+
+    /** Called when the field is (re)opened: empty field, so the first letter is capital and nothing is half-typed. */
+    fun reset() {
+        word = ""; prevWord = null; lastWasSpace = false; page = Page.LETTERS
+        shift = if (Prefs.predictiveText) 1 else 0
+        updateSuggestions(); layoutKeys(); invalidate()
+    }
+
+    private fun barH() = width * 0.115f
     private val rowsLetters = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val rowsNumbers = listOf("1234567890", "-/:;()$&@\"", ".,?!'")
     private val rowsSymbols = listOf("[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'")
 
-    fun desiredHeight(width: Int) = (width * 0.60f + 10 * d).toInt()
+    fun desiredHeight(width: Int) = (width * 0.60f + 10 * d + width * 0.115f).toInt()
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { layoutKeys(); super.onSizeChanged(w, h, ow, oh) }
 
@@ -48,19 +111,33 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         keys.clear()
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0f) return
+        val top = barH()
         val pad = 3 * d; val gap = 5 * d
-        val rowH = (h - 2 * pad - 3 * gap) / 4f
+        val rowH = (h - top - 2 * pad - 3 * gap) / 4f
         val kw = (w - 2 * pad - 9 * gap) / 10f
-        val rows = when (page) { Page.LETTERS -> rowsLetters; Page.NUMBERS -> rowsNumbers; Page.SYMBOLS -> rowsSymbols }
-        // row 1 & 2 (centred)
+        if (page == Page.EMOJI) {
+            val cols = 8; val ew = (w - 2 * pad - (cols - 1) * gap) / cols
+            val list = EMOJI[emojiCat]
+            for ((i, e) in list.withIndex()) {
+                val r = i / cols; val c = i % cols
+                val x = pad + c * (ew + gap); val y = top + pad + r * (rowH + gap)
+                keys.add(Key(e, RectF(x, y, x + ew, y + rowH), Kind.CHAR))
+            }
+            val y4 = top + pad + 3 * (rowH + gap); val bw = kw * 1.6f
+            keys.add(Key("ABC", RectF(pad, y4, pad + bw, y4 + rowH), Kind.PAGE, true))
+            val cats = listOf("😀", "👍", "🍎"); val cw = kw * 1.5f; var cx = pad + bw + gap * 3
+            for ((i, e) in cats.withIndex()) { keys.add(Key(e + i, RectF(cx, y4, cx + cw, y4 + rowH), Kind.CAT, true)); cx += cw + gap }
+            keys.add(Key("back", RectF(w - pad - bw, y4, w - pad, y4 + rowH), Kind.BACK, true))
+            return
+        }
+        val rows = when (page) { Page.LETTERS -> rowsLetters; Page.NUMBERS -> rowsNumbers; else -> rowsSymbols }
         for (ri in 0..1) {
-            val row = rows[ri]; val y = pad + ri * (rowH + gap)
+            val row = rows[ri]; val y = top + pad + ri * (rowH + gap)
             val total = row.length * kw + (row.length - 1) * gap
             var x = (w - total) / 2f
             for (ch in row) { keys.add(Key(ch.toString(), RectF(x, y, x + kw, y + rowH), Kind.CHAR)); x += kw + gap }
         }
-        // row 3: shift/page key + 5-7 chars + backspace
-        val y3 = pad + 2 * (rowH + gap)
+        val y3 = top + pad + 2 * (rowH + gap)
         val row3 = rows[2]
         val sideW = kw * 1.4f
         keys.add(Key(if (page == Page.LETTERS) "shift" else if (page == Page.NUMBERS) "#+=" else "123", RectF(pad, y3, pad + sideW, y3 + rowH),
@@ -70,19 +147,68 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         var x = pad + sideW + gap * 1.5f
         for (ch in row3) { keys.add(Key(ch.toString(), RectF(x, y3, x + kw3, y3 + rowH), Kind.CHAR)); x += kw3 + gap }
         keys.add(Key("back", RectF(w - pad - sideW, y3, w - pad, y3 + rowH), Kind.BACK, true))
-        // row 4: 123 / space / return
-        val y4 = pad + 3 * (rowH + gap)
-        val bw = kw * 2.3f
-        keys.add(Key(if (page == Page.LETTERS) "123" else "ABC", RectF(pad, y4, pad + bw, y4 + rowH), Kind.PAGE, true))
-        keys.add(Key("space", RectF(pad + bw + gap, y4, w - pad - bw - gap, y4 + rowH), Kind.SPACE))
-        keys.add(Key("return", RectF(w - pad - bw, y4, w - pad, y4 + rowH), Kind.RETURN, true))
+        // row 4: 123 | emoji | space | mic | return
+        val y4 = top + pad + 3 * (rowH + gap)
+        val b123 = kw * 1.5f; val bem = kw * 1.2f; val bmic = kw * 1.2f; val bret = kw * 2.0f
+        var xx = pad
+        keys.add(Key(if (page == Page.LETTERS) "123" else "ABC", RectF(xx, y4, xx + b123, y4 + rowH), Kind.PAGE, true)); xx += b123 + gap
+        keys.add(Key("emoji", RectF(xx, y4, xx + bem, y4 + rowH), Kind.EMOJI_KEY, true)); xx += bem + gap
+        val spaceR = w - pad - bret - gap - bmic - gap
+        keys.add(Key("space", RectF(xx, y4, spaceR, y4 + rowH), Kind.SPACE))
+        keys.add(Key("mic", RectF(spaceR + gap, y4, spaceR + gap + bmic, y4 + rowH), Kind.MIC, true))
+        keys.add(Key("return", RectF(w - pad - bret, y4, w - pad, y4 + rowH), Kind.RETURN, true))
     }
 
     override fun onDraw(c: Canvas) {
         if (keys.isEmpty()) layoutKeys()
         path.reset(); path.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
         glass.draw(c, path, height.toFloat(), dark = true, extraTint = 0.35f)
+        drawBar(c)
         for (k in keys) drawKey(c, k)
+    }
+
+    // ---- QuickType bar: Paste chip (iOS 27) or word suggestions
+    private fun pasteVisible() = Prefs.pasteChip && clip != null && clipSig != pastedSig && word.isEmpty() && page != Page.EMOJI
+    private fun clipPreview(t: String): String {
+        val m = Regex("^(?:https?://)?(?:www\\.)?([^/\\s?#]+)").find(t)
+        val oneLine = t.replace(Regex("\\s+"), " ")
+        return if (t.startsWith("http") && m != null) m.groupValues[1] else if (oneLine.length > 34) oneLine.take(33) + "…" else oneLine
+    }
+
+    private fun drawBar(c: Canvas) {
+        val w = width.toFloat(); val bh = barH()
+        sugRects.clear(); chipRect.setEmpty()
+        if (pasteVisible()) {
+            val m = 6 * d
+            chipRect.set(m, 4 * d, w - m, bh - 3 * d)
+            p.style = Paint.Style.FILL; p.color = if (pressedChip) 0x66FFFFFF else 0x40FFFFFF
+            c.drawRoundRect(chipRect, chipRect.height() / 2f, chipRect.height() / 2f, p)
+            p.textAlign = Paint.Align.CENTER; p.color = 0xFFFFFFFF.toInt(); p.typeface = Fonts.medium; p.textSize = chipRect.height() * 0.36f
+            c.drawText(android.text.TextUtils.ellipsize(clipPreview(clip!!), android.text.TextPaint(p), chipRect.width() - 24 * d, android.text.TextUtils.TruncateAt.END).toString(), chipRect.centerX(), chipRect.top + chipRect.height() * 0.42f, p)
+            p.typeface = Fonts.regular; p.color = 0xB3FFFFFF.toInt(); p.textSize = chipRect.height() * 0.28f
+            c.drawText("Paste from Clipboard", chipRect.centerX(), chipRect.top + chipRect.height() * 0.80f, p)
+            return
+        }
+        if (!Prefs.predictiveText) return
+        val n = 3; val sw = w / n
+        p.textAlign = Paint.Align.CENTER
+        for (i in 0 until n) {
+            val r = RectF(i * sw, 0f, (i + 1) * sw, bh); sugRects.add(r)
+            val t = suggestions.getOrNull(i) ?: continue
+            if (i == pressedSug) { p.style = Paint.Style.FILL; p.color = 0x33FFFFFF; c.drawRoundRect(RectF(r.left + 3 * d, 3 * d, r.right - 3 * d, bh - 2 * d), 8 * d, 8 * d, p) }
+            p.color = 0xFFFFFFFF.toInt(); p.typeface = if (i == 1 && word.isNotEmpty()) Fonts.bold else Fonts.regular; p.textSize = bh * 0.38f
+            c.drawText(android.text.TextUtils.ellipsize(t, android.text.TextPaint(p), sw - 12 * d, android.text.TextUtils.TruncateAt.END).toString(), r.centerX(), bh * 0.64f, p)
+            if (i > 0) { p.color = 0x33FFFFFF; c.drawRect(r.left, bh * 0.22f, r.left + 1f, bh * 0.78f, p) }
+        }
+    }
+    private var pressedChip = false
+    private var pressedSug = -1
+
+    private fun updateSuggestions() {
+        suggestions = if (!Prefs.predictiveText) emptyList() else if (word.isNotEmpty()) {
+            val comp = Predictor.complete(word).map { Predictor.matchCase(word, it) }
+            listOf("\u201C$word\u201D") + comp
+        } else Predictor.after(prevWord).map { if (shift > 0) it.replaceFirstChar { c -> c.uppercase() } else it }
     }
 
     private fun drawKey(c: Canvas, k: Key) {
@@ -91,6 +217,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         val special = k.special || k.kind == Kind.SPACE && false
         p.style = Paint.Style.FILL
         p.color = when {
+            page == Page.EMOJI && k.kind == Kind.CHAR -> if (isP) 0x44FFFFFF else 0x00FFFFFF
             k.kind == Kind.RETURN -> if (isP) 0xFF0A6FE0.toInt() else 0xFF0A84FF.toInt()
             k.kind == Kind.SHIFT && shift > 0 -> 0xFFFFFFFF.toInt()
             isP -> if (special) 0x66FFFFFF else 0x44FFFFFF
@@ -104,15 +231,19 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         when (k.kind) {
             Kind.CHAR -> {
                 val t = if (page == Page.LETTERS && shift > 0) k.label.uppercase() else k.label
-                p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.5f
+                p.typeface = if (page == Page.EMOJI) android.graphics.Typeface.DEFAULT else Fonts.regular; p.color = fg; p.textSize = k.r.height() * (if (page == Page.EMOJI) 0.55f else 0.5f)
                 c.drawText(t, cx, cy + p.textSize * 0.35f, p)
-                if (isP && k.kind == Kind.CHAR) drawPopup(c, k, t)
+                if (isP && k.kind == Kind.CHAR && page != Page.EMOJI) drawPopup(c, k, t)
             }
             Kind.SPACE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.3f; c.drawText("space", cx, cy + p.textSize * 0.35f, p) }
             Kind.RETURN -> { p.typeface = Fonts.medium; p.color = 0xFFFFFFFF.toInt(); p.textSize = k.r.height() * 0.32f; c.drawText(returnLabel, cx, cy + p.textSize * 0.35f, p) }
             Kind.PAGE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.32f; c.drawText(k.label, cx, cy + p.textSize * 0.35f, p) }
             Kind.SHIFT -> drawShift(c, cx, cy, k.r.height() * 0.42f, fg)
             Kind.BACK -> drawBack(c, cx, cy, k.r.height() * 0.46f, fg)
+            Kind.EMOJI_KEY -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText("\uD83D\uDE0A", cx, cy + p.textSize * 0.35f, p) }
+            Kind.CAT -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText(k.label.dropLast(1), cx, cy + p.textSize * 0.35f, p)
+                if (k.label.last() - '0' == emojiCat) { p.color = 0xFFFFFFFF.toInt(); c.drawRect(cx - k.r.width() * 0.2f, k.r.bottom - 5 * d, cx + k.r.width() * 0.2f, k.r.bottom - 3 * d, p) } }
+            Kind.MIC -> Glyphs.draw(c, Glyphs.G.MIC, cx, cy, k.r.height() * 0.5f, if (dictating) 0xFFFF453A.toInt() else fg)
         }
     }
 
@@ -146,44 +277,101 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         p.style = Paint.Style.FILL
     }
 
-    private val repeat = object : Runnable { override fun run() { if (pressed?.kind == Kind.BACK) { onBackspace(); Sounds.keyTock(); postDelayed(this, 60) } } }
+    private val repeat = object : Runnable { override fun run() { if (pressed?.kind == Kind.BACK) { onBackspace(); backspaceWord(); Sounds.keyTock(); postDelayed(this, 60) } } }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                if (e.y < barH()) {
+                    if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                        pressedChip = pasteVisible() && chipRect.contains(e.x, e.y)
+                        pressedSug = if (pressedChip) -1 else sugRects.indexOfFirst { it.contains(e.x, e.y) && suggestions.getOrNull(sugRects.indexOf(it)) != null }
+                        invalidate()
+                    }
+                    return true
+                }
                 val k = keys.firstOrNull { it.r.contains(e.x, e.y) }
                 if (k !== pressed) {
-                    removeCallbacks(repeat)
+                    removeCallbacks(repeat); removeCallbacks(globeLong); longFired = false
                     pressed = k; invalidate()
                     if (k != null) {
                         if (k.kind == Kind.CHAR || k.kind == Kind.SPACE) Sounds.keyClick() else Sounds.keyTock()
-                        if (k.kind == Kind.BACK) { onBackspace(); postDelayed(repeat, 400) }
+                        if (Prefs.keyHaptics) Haptics.tick(this)
+                        if (k.kind == Kind.BACK) { onBackspace(); backspaceWord(); postDelayed(repeat, 400) }
+                        if (k.kind == Kind.EMOJI_KEY) postDelayed(globeLong, 550)
                     }
                 }
             }
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(repeat)
+                removeCallbacks(repeat); removeCallbacks(globeLong)
+                if (e.y < barH()) {
+                    if (pressedChip && chipRect.contains(e.x, e.y)) pasteClip()
+                    else if (pressedSug >= 0 && sugRects.getOrNull(pressedSug)?.contains(e.x, e.y) == true) pickSuggestion(pressedSug)
+                    pressedChip = false; pressedSug = -1; invalidate(); return true
+                }
                 val k = pressed; pressed = null
-                if (k != null) commit(k)
+                if (k != null && !longFired) commit(k)
                 invalidate()
             }
-            MotionEvent.ACTION_CANCEL -> { removeCallbacks(repeat); pressed = null; invalidate() }
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(repeat); removeCallbacks(globeLong); pressed = null; pressedChip = false; pressedSug = -1; invalidate() }
         }
         return true
+    }
+
+    // ---- text bookkeeping for QuickType
+    private fun backspaceWord() { if (word.isNotEmpty()) word = word.dropLast(1); lastWasSpace = false; updateSuggestions() }
+
+    private fun pasteClip() {
+        val t = clip ?: return
+        onText(t); pastedSig = clipSig; word = ""; lastWasSpace = false
+        Sounds.keyClick(); Haptics.confirm(this)
+        if (shift == 1) shift = 0
+        updateSuggestions()
+    }
+
+    private fun pickSuggestion(i: Int) {
+        val t = suggestions.getOrNull(i) ?: return
+        if (word.isNotEmpty()) {
+            repeat(word.length) { onBackspace() }
+            val text = if (i == 0) word else t           // the quoted literal keeps what was typed
+            onText("$text "); prevWord = text
+        } else { onText("$t "); prevWord = t }
+        word = ""; lastWasSpace = true; charBeforeSpace = 'a'
+        if (shift == 1) shift = 0
+        Sounds.keyClick(); if (Prefs.keyHaptics) Haptics.tick(this)
+        updateSuggestions()
     }
 
     private fun commit(k: Key) {
         when (k.kind) {
             Kind.CHAR -> {
-                onText(if (page == Page.LETTERS && shift > 0) k.label.uppercase() else k.label)
+                val up = page == Page.LETTERS && shift > 0
+                val ch = if (up) k.label.uppercase() else k.label
+                onText(ch)
                 if (shift == 1) { shift = 0 }
+                if (page == Page.EMOJI) { lastWasSpace = false }
+                else if (ch.length == 1 && (ch[0].isLetter() || ch[0] == '\'')) { word += ch; lastWasSpace = false }
+                else { if (word.isNotEmpty()) prevWord = word; word = ""; lastWasSpace = false }
+                updateSuggestions()
             }
-            Kind.SPACE -> onText(" ")
-            Kind.RETURN -> onReturn()
+            Kind.SPACE -> {
+                if (Prefs.predictiveText && lastWasSpace && charBeforeSpace.isLetterOrDigit()) {
+                    // iOS: two spaces after a word become ". " and the next letter is a capital
+                    onBackspace(); onText(". "); shift = 1; lastWasSpace = false; word = ""; prevWord = null
+                } else {
+                    val typed = word
+                    onText(" "); lastWasSpace = true; charBeforeSpace = if (typed.isNotEmpty()) typed.last() else charBeforeSpace
+                    if (typed.isNotEmpty()) prevWord = typed
+                    word = ""
+                    if (Prefs.predictiveText && charBeforeSpace in ".?!") shift = 1
+                }
+                updateSuggestions()
+            }
+            Kind.RETURN -> { onReturn(); word = ""; prevWord = null; lastWasSpace = false; updateSuggestions() }
             Kind.SHIFT -> {
                 val now = System.currentTimeMillis()
                 shift = if (shift == 2) 0 else if (shift == 1 && now - lastShiftTap < 400) 2 else if (shift == 1) 0 else 1
-                lastShiftTap = now
+                lastShiftTap = now; updateSuggestions()
             }
             Kind.PAGE -> {
                 page = when {
@@ -192,8 +380,11 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
                     k.label == "#+=" -> Page.SYMBOLS
                     else -> Page.NUMBERS
                 }
-                layoutKeys()
+                layoutKeys(); updateSuggestions()
             }
+            Kind.EMOJI_KEY -> { page = Page.EMOJI; layoutKeys(); updateSuggestions() }
+            Kind.CAT -> { emojiCat = k.label.last() - '0'; layoutKeys() }
+            Kind.MIC -> onDictate()
             Kind.BACK -> {}
         }
     }
