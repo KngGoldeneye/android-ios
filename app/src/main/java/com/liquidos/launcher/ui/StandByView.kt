@@ -32,6 +32,10 @@ class StandByView(context: Context) : View(context), SensorEventListener {
     private val tick = object : Runnable { override fun run() { invalidate(); if (running) postDelayed(this, 1000) } }
     private val stateListener = object : SystemStateMonitor.Listener { override fun onSystemStateChanged() = evaluate() }
     private var gx = 0f
+    /** The user tapped StandBy away: it stays away until the phone is lifted off its side or unplugged. */
+    private var dismissed = false
+    private var sideSince = 0L
+    private val recheck = Runnable { evaluate() }
 
     init { visibility = GONE; setBackgroundColor(0xFF000000.toInt()); elevation = 80f * resources.displayMetrics.density; isClickable = true }
 
@@ -46,12 +50,21 @@ class StandByView(context: Context) : View(context), SensorEventListener {
             evaluate()
         } else {
             sm.unregisterListener(this); SystemStateMonitor.remove(stateListener)
-            removeCallbacks(tick); visibility = GONE
+            removeCallbacks(tick); removeCallbacks(recheck); visibility = GONE; sideSince = 0L
         }
     }
 
     private fun evaluate() {
-        val show = Prefs.standBy && SystemStateMonitor.charging && abs(gx) > 6.5f
+        val sideways = abs(gx) > 6.5f
+        val ready = Prefs.standBy && SystemStateMonitor.charging && sideways
+        if (!sideways || !SystemStateMonitor.charging) dismissed = false     // re-arm once the phone is moved or unplugged
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!ready) sideSince = 0L else if (sideSince == 0L) sideSince = now
+        // it has to stay on its side for a moment, so brushing past the position (or opening the launcher on a
+        // phone that is propped up) doesn't throw a black clock over the Home Screen
+        val settled = ready && now - sideSince >= 2000L
+        if (ready && !settled && !dismissed) { removeCallbacks(recheck); postDelayed(recheck, 2050L - (now - sideSince)) }
+        val show = settled && !dismissed
         if (show && visibility != VISIBLE) { visibility = VISIBLE; removeCallbacks(tick); post(tick); keepScreenOn = true }
         if (!show && visibility == VISIBLE) { visibility = GONE; removeCallbacks(tick); keepScreenOn = false }
     }
@@ -67,7 +80,11 @@ class StandByView(context: Context) : View(context), SensorEventListener {
         }
     }
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
-    override fun onTouchEvent(e: MotionEvent) = true   // swallow touches while shown
+    /** A tap puts the Home Screen back (StandBy returns after the phone is moved and laid down again). */
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_UP && visibility == VISIBLE) { dismissed = true; evaluate() }
+        return true
+    }
 
     override fun onDraw(c: Canvas) {
         val night = Prefs.standByNight && dark
