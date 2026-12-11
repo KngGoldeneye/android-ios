@@ -8,6 +8,8 @@ import android.provider.MediaStore
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import kotlin.math.abs
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -18,6 +20,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.liquidos.launcher.R
 import com.liquidos.launcher.core.AppRepository
+import com.liquidos.launcher.core.LockScreens
+import com.liquidos.launcher.core.Prefs
 import com.liquidos.launcher.core.LauncherNotificationService
 import com.liquidos.launcher.core.SystemStateMonitor
 import com.liquidos.launcher.ui.CcButton
@@ -72,6 +76,12 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     private val hint = TextView(context)
     private val faceId = FaceIdPillView(context)
     private val adapter = NotifAdapter()
+    private val screensListener: () -> Unit = { applyScreen(animatedDir = 0); editor.invalidate() }
+    private var dimAmt = 0f
+    private var dimAnim: android.animation.ValueAnimator? = null
+    private var swallow = false
+    private var swipeX = 0f; private var swipeY = 0f; private var swipeOnList = false
+    private val dimRun = Runnable { setDim(true, 700) }
     private val notifListener: () -> Unit = { adapter.submit(LauncherNotificationService.notifications); updateEmpty() }
     private val stateListener = object : SystemStateMonitor.Listener {
         override fun onSystemStateChanged() { torch.active = SystemStateMonitor.torchOn }
@@ -83,7 +93,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         elevation = 32f * context.resources.displayMetrics.density
         translationZ = 32f * context.resources.displayMetrics.density
         hint.gravity = Gravity.CENTER
-        hint.visibility = View.GONE        // iOS 27 shows no "Swipe up to open" text, only the home indicator
+        hint.visibility = View.GONE        // shown only as the "Emergency" label while locked
         widgets.visibility = View.GONE
         padlock.visibility = View.GONE
         torch.glyphScale = 0.5f; camera.glyphScale = 0.5f
@@ -96,6 +106,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         addView(editor, LayoutParams(0, 0))
         editor.onChange = { clock.invalidate(); widgets.invalidate(); if (width > 0) onSizeChanged(width, height, width, height) }
         editor.onDone = { closeEditor() }
+        editor.onScreensChanged = { applyScreen(animatedDir = 0) }
         addView(faceId, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         torch.circle = true; camera.circle = true
         list.layoutManager = LinearLayoutManager(context)
@@ -124,7 +135,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
             if (n > 0) { LauncherNotificationService.dismissAll(); Haptics.tick(this) }
         }
         emptyHint.setTextColor(0xB3FFFFFF.toInt()); emptyHint.textSize = 11f; emptyHint.gravity = Gravity.CENTER
-        hint.setTextColor(0xCCFFFFFF.toInt()); hint.textSize = 10f; hint.typeface = Fonts.medium
+        hint.setTextColor(0xCCFFFFFF.toInt()); hint.textSize = 11f; hint.typeface = Fonts.medium
+        hint.setOnClickListener { showEmergency() }
         torch.setOnClickListener { toggleTorch() }
         camera.setOnClickListener { openCamera() }
     }
@@ -160,6 +172,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         lp(camera, w - side - btn, bottomBtnTop, btn, btn)
         val hintW = w - 2 * (side + btn + dp(8f))
         lp(hint, side + btn + dp(8f), bottomBtnTop, hintW, btn)
+        hint.text = if (locked && Prefs.emergencyButton) "Emergency" else ""
+        hint.visibility = if (locked && Prefs.emergencyButton) View.VISIBLE else View.GONE
         // MIDDLE: empty wallpaper, or notification cards between widgets and buttons
         val actH = activity.desiredHeight(w - dp(24f))
         lp(activity, dp(12f), wTop + dp(10f), w - dp(24f), actH)
@@ -194,11 +208,13 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         (editor.layoutParams as LayoutParams).apply { width = this@LockScreenOverlay.width - 2 * m; height = h; leftMargin = m; topMargin = this@LockScreenOverlay.height - h - m; gravity = Gravity.TOP or Gravity.START }
         editor.visibility = View.VISIBLE; editor.alpha = 0f; editor.translationY = h * 0.3f
         editor.requestLayout()
+        removeCallbacks(dimRun)
         editor.animate().alpha(1f).translationY(0f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 280).start()
         list.visibility = View.INVISIBLE
     }
 
     private fun closeEditor() {
+        scheduleDim()
         editor.animate().alpha(0f).translationY(editor.height * 0.3f).setDuration(if (com.liquidos.launcher.ui.A11y.reduceMotion) 0 else 200).withEndAction { editor.visibility = View.GONE; list.visibility = View.VISIBLE }.start()
     }
 
@@ -206,8 +222,94 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
     fun lock() {
         locked = true
         padlock.open = false; padlock.invalidate()
-        hint.text = ""
         openImmediately()
+        if (width > 0) onSizeChanged(width, height, width, height)
+        // the screen is off now: start in the dimmed state so it wakes with a transition when the user presses power
+        if (Prefs.lockAod) setDim(true, 0)
+    }
+
+    /** Screen turned back on while locked: brighten the dimmed Lock Screen, then start the idle timer again. */
+    fun onScreenOn() {
+        if (!locked) return
+        setDim(false, 450)
+        scheduleDim()
+    }
+
+    private fun scheduleDim() {
+        removeCallbacks(dimRun)
+        if (locked && Prefs.lockAod && editor.visibility != View.VISIBLE) postDelayed(dimRun, 9000)
+    }
+
+    /** Always-On style dim: notifications, buttons and indicators fade out, the clock stays at half strength, the wallpaper darkens and the panel brightness drops. */
+    private fun setDim(on: Boolean, ms: Int) {
+        if (on && !locked) return
+        val to = if (on) 1f else 0f
+        dimAnim?.cancel()
+        if (ms <= 0 || com.liquidos.launcher.ui.A11y.reduceMotion) { applyDim(to); return }
+        dimAnim = android.animation.ValueAnimator.ofFloat(dimAmt, to).apply {
+            duration = ms.toLong(); addUpdateListener { applyDim(it.animatedValue as Float) }; start()
+        }
+    }
+
+    private fun applyDim(a: Float) {
+        dimAmt = a
+        val rest = 1f - a
+        for (v in listOf(list, summary, emptyHint, torch, camera, hint, indicator, widgets, activity, focusPill, status)) v.alpha = rest
+        clock.alpha = 1f - 0.45f * a
+        wallpaper.dim = maxOf(Prefs.lockDim, 0.6f * a)
+        host.setWindowBrightness(if (a > 0.95f) 0.02f else -1f)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                removeCallbacks(dimRun)
+                swipeX = ev.x; swipeY = ev.y
+                swipeOnList = ev.y > list.top && ev.y < list.bottom && list.visibility == View.VISIBLE
+                if (dimAmt > 0.3f) { swallow = true; setDim(false, 280); scheduleDim(); return true }   // first touch only wakes
+                swallow = false
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { scheduleDim(); if (swallow) { swallow = false; return true } }
+        }
+        if (swallow) return true
+        val handled = super.dispatchTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_UP && !swipeOnList && editor.visibility != View.VISIBLE && LockScreens.list.size > 1) {
+            val dx = ev.x - swipeX; val dy = ev.y - swipeY
+            if (abs(dx) > width * 0.28f && abs(dx) > abs(dy) * 2f) stepScreen(if (dx < 0) 1 else -1)
+        }
+        return handled
+    }
+
+    private fun stepScreen(dir: Int) {
+        val l = LockScreens.list
+        val i = l.indexOfFirst { it.id == LockScreens.activeId }.coerceAtLeast(0)
+        val next = l[(i + dir + l.size) % l.size]
+        pendingDir = dir
+        LockScreens.select(next.id)
+    }
+    private var pendingDir = 0
+
+    /** Shows the active Lock Screen's wallpaper; slides the content in from the side when swiped to (like the iOS carousel). */
+    private fun applyScreen(animatedDir: Int) {
+        val dir = if (pendingDir != 0) pendingDir else animatedDir
+        pendingDir = 0
+        val s = LockScreens.active
+        LockScreens.wallpaperFor(s, host.profile.screenW, host.profile.screenH) { b ->
+            wallpaper.source = b
+            depthView.visibility = if (b == null) View.VISIBLE else View.INVISIBLE
+        }
+        if (dir != 0 && width > 0 && !com.liquidos.launcher.ui.A11y.reduceMotion) {
+            content.translationX = dir * width * 0.35f; content.alpha = 0.2f
+            content.animate().translationX(0f).alpha(1f).setDuration(260).start()
+        }
+    }
+
+    private fun showEmergency() {
+        lateinit var v: com.liquidos.launcher.ui.EmergencyView
+        v = com.liquidos.launcher.ui.EmergencyView(context, { n ->
+            host.startIntentSafely(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$n")))
+        }, { removeView(v) })
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     override fun applyProgress(p: Float) {
@@ -227,6 +329,8 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     override fun onWillOpen() {
         com.liquidos.launcher.core.FocusManager.add(focusListener)
+        LockScreens.add(screensListener)
+        applyScreen(animatedDir = 0)
         wallpaper.parallax = true
         wallpaper.dim = com.liquidos.launcher.core.Prefs.lockDim
         if (width > 0) onSizeChanged(width, height, width, height)   // clock style / size may have changed in Settings
@@ -235,10 +339,13 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
         torch.active = SystemStateMonitor.torchOn
         adapter.submit(LauncherNotificationService.notifications)
         updateEmpty()
-        if (!locked) hint.text = ""
+        if (!locked) { hint.text = ""; hint.visibility = View.GONE }
+        scheduleDim()
     }
 
     override fun onClosed() {
+        removeCallbacks(dimRun); dimAnim?.cancel(); applyDim(0f); content.animate().cancel(); content.translationX = 0f
+        LockScreens.remove(screensListener)
         editor.visibility = View.GONE; list.visibility = View.VISIBLE
         com.liquidos.launcher.core.FocusManager.remove(focusListener)
         LauncherNotificationService.remove(notifListener)

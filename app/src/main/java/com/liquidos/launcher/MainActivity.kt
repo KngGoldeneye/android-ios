@@ -113,7 +113,10 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> onScreenOff()
                 Intent.ACTION_USER_PRESENT -> if (lockScreen.isOpen && lockScreen.locked) lockScreen.playFaceId(true)
-                Intent.ACTION_SCREEN_ON -> if (lockScreen.isOpen && lockScreen.locked && !isKeyguardSecure()) lockScreen.playFaceId(true)
+                Intent.ACTION_SCREEN_ON -> if (lockScreen.isOpen && lockScreen.locked) {
+                    lockScreen.onScreenOn()
+                    if (!isKeyguardSecure()) lockScreen.playFaceId(true)
+                }
             }
         }
     }

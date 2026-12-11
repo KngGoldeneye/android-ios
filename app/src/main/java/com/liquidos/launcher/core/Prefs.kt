@@ -118,6 +118,15 @@ object Prefs {
         get() = sp.getString("cc_controls", null)
         set(v) = sp.edit().putString("cc_controls", v).apply()
 
+    /** Lock Screen dims after a few idle seconds (an Always-On look) and wakes with a transition on touch / screen-on. */
+    var lockAod: Boolean
+        get() = sp.getBoolean("lock_aod", true)
+        set(v) = sp.edit().putBoolean("lock_aod", v).apply()
+    /** Emergency + Medical ID button on the locked Lock Screen and the passcode pad. */
+    var emergencyButton: Boolean
+        get() = sp.getBoolean("emergency_btn", true)
+        set(v) = sp.edit().putBoolean("emergency_btn", v).apply()
+
     /** Lock-screen clock slides behind the foreground ribbon of the built-in wallpapers. */
     var depthEffect: Boolean
         get() = sp.getBoolean("depth_effect", true)

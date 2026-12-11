@@ -17,6 +17,9 @@ import com.liquidos.launcher.core.Prefs
 class LockEditorView(context: Context) : View(context), GlassSampler {
     var onChange: () -> Unit = {}
     var onDone: () -> Unit = {}
+    var onScreensChanged: () -> Unit = {}
+    /** 0 = clock font & colour, 1 = Lock Screens (wallpaper, linked Focus, Always-On). */
+    private var mode = 0
 
     private val glass = GlassPainter(this)
     private val path = Path()
@@ -38,13 +41,25 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
         glass.draw(c, path, h, dark = true)
         val m = 14 * d
         p.textAlign = Paint.Align.LEFT; p.typeface = Fonts.medium; p.textSize = 12 * d; p.color = 0xCCFFFFFF.toInt()
-        c.drawText("Font & Colour", m, 24 * d, p)
+        // tabs: Clock | Screens
+        fun tab(x: Float, label: String, sel: Boolean, to: Int): Float {
+            p.typeface = Fonts.medium; p.textSize = 12 * d; p.textAlign = Paint.Align.CENTER
+            val tw = p.measureText(label) + 22 * d
+            val r = RectF(x, 8 * d, x + tw, 32 * d)
+            p.style = Paint.Style.FILL; p.color = if (sel) 0x66FFFFFF else 0x22FFFFFF
+            c.drawRoundRect(r, 12 * d, 12 * d, p)
+            p.color = Color_WHITE; c.drawText(label, r.centerX(), r.centerY() + 4 * d, p)
+            hits.add(r to { mode = to; invalidate() })
+            return x + tw + 6 * d
+        }
+        tab(tab(m, "Clock", mode == 0, 0), "Screens", mode == 1, 1)
         // Done
         val done = RectF(w - m - 54 * d, 8 * d, w - m, 32 * d)
         p.color = 0x33FFFFFF; c.drawRoundRect(done, 12 * d, 12 * d, p)
         p.color = Color_WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.bold; p.textSize = 12 * d
         c.drawText("Done", done.centerX(), done.centerY() + 4 * d, p)
         hits.add(done to { onDone() })
+        if (mode == 1) { drawScreens(c, w, m); return }
 
         // weights: "12" in each weight
         var y = 40 * d
@@ -103,6 +118,42 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
         y += 34 * d + 8 * d
         val link = Prefs.getBool("clock_focus", false)
         seg2(m, w - 2 * m, "Match Focus Colour: " + (if (link) "On" else "Off"), link) { set { Prefs.putBool("clock_focus", !link) } }
+    }
+
+    /** Lock Screens tab: chips for each screen (+ new), wallpaper and linked-Focus pickers, Always-On and delete. */
+    private fun drawScreens(c: Canvas, w: Float, m: Float) {
+        val L = com.liquidos.launcher.core.LockScreens
+        var y = 44 * d
+        fun pill(r: RectF, label: String, sel: Boolean, run: () -> Unit) {
+            p.style = Paint.Style.FILL; p.color = if (sel) 0x66FFFFFF else 0x26FFFFFF
+            c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p)
+            if (sel) { p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = Color_WHITE; c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p); p.style = Paint.Style.FILL }
+            p.typeface = Fonts.medium; p.textSize = 12 * d; p.color = Color_WHITE; p.textAlign = Paint.Align.CENTER
+            val lab = android.text.TextUtils.ellipsize(label, android.text.TextPaint(p), r.width() - 10 * d, android.text.TextUtils.TruncateAt.END).toString()
+            c.drawText(lab, r.centerX(), r.centerY() + 4.2f * d, p)
+            hits.add(r to run)
+        }
+        // chips (scrolls off the right edge only visually: at most 3 fit, "+" always last)
+        val chipW = (w - 2 * m - 6 * d * 3) / 4f
+        val shown = L.list.take(3)
+        shown.forEachIndexed { i, s -> pill(RectF(m + i * (chipW + 6 * d), y, m + i * (chipW + 6 * d) + chipW, y + 40 * d), (i + 1).toString() + " " + s.name.removePrefix("Lock Screen ").ifEmpty { s.name },
+            s.id == L.activeId) { L.select(s.id); onScreensChanged(); invalidate() } }
+        val plusX = m + shown.size * (chipW + 6 * d)
+        pill(RectF(plusX, y, plusX + chipW, y + 40 * d), "+ New", false) { L.create(); onScreensChanged(); invalidate() }
+        y += 40 * d + 12 * d
+        val a = L.active
+        val ww = w - 2 * m
+        pill(RectF(m, y, m + ww, y + 34 * d), "Wallpaper: " + L.wallpaperName(a), false) { L.cycleWallpaper(a); onScreensChanged(); invalidate() }
+        y += 34 * d + 8 * d
+        pill(RectF(m, y, m + ww, y + 34 * d), "Linked Focus: " + L.focusName(a), a.focusId != null) { L.cycleFocus(a); onScreensChanged(); invalidate() }
+        y += 34 * d + 8 * d
+        val half = (ww - 8 * d) / 2f
+        pill(RectF(m, y, m + half, y + 34 * d), "Always-On: " + (if (Prefs.lockAod) "On" else "Off"), Prefs.lockAod) { Prefs.lockAod = !Prefs.lockAod; invalidate() }
+        pill(RectF(m + half + 8 * d, y, m + ww, y + 34 * d), "Emergency: " + (if (Prefs.emergencyButton) "On" else "Off"), Prefs.emergencyButton) { Prefs.emergencyButton = !Prefs.emergencyButton; onChange(); invalidate() }
+        y += 34 * d + 8 * d
+        if (L.list.size > 1) pill(RectF(m, y, m + ww, y + 34 * d), "Delete This Lock Screen", false) { L.delete(a.id); onScreensChanged(); invalidate() }
+        p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.regular; p.textSize = 10.5f * d; p.color = 0x99FFFFFF.toInt()
+        c.drawText("Swipe sideways on the Lock Screen to switch. A linked Focus picks its screen automatically.", w / 2, height - 12 * d, p)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

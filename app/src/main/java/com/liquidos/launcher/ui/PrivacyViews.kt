@@ -151,7 +151,8 @@ class SideTabsView(context: Context) : View(context) {
     var pos = 0f
         set(v) { field = v; invalidate() }
     var onSelect: (Int) -> Unit = {}
-    private val glyphs = listOf(Glyphs.G.HEART, Glyphs.G.PLAY, Glyphs.G.CELLULAR)
+    var glyphs: List<Glyphs.G> = listOf(Glyphs.G.HEART, Glyphs.G.PLAY, Glyphs.G.CELLULAR)
+        set(v) { field = v; invalidate() }
     override fun onDraw(c: Canvas) {
         val cell = height / glyphs.size.toFloat()
         glyphs.forEachIndexed { i, g ->

@@ -48,7 +48,10 @@ class PinPadView(context: Context, private val mode: Mode, private val onDone: (
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             for (c in 0 until 3) {
                 val k = keys[r * 3 + c]
-                val key: View = if (k.isEmpty()) View(context) else if (k == "⌫") TextView(context).apply {
+                val key: View = if (k.isEmpty()) (if (Prefs.emergencyButton) TextView(context).apply {
+                    text = "Emergency"; setTextColor(0xFFFFFFFF.toInt()); textSize = 12f; gravity = Gravity.CENTER
+                    setOnClickListener { showEmergency() }
+                } else View(context)) else if (k == "⌫") TextView(context).apply {
                     text = "Delete"; setTextColor(0xFFFFFFFF.toInt()); textSize = 13f; gravity = Gravity.CENTER
                     setOnClickListener { if (entry.isNotEmpty()) { entry = entry.dropLast(1); dots.invalidate() } else onDone(false) }
                 } else KeyView(context, k)
@@ -57,6 +60,14 @@ class PinPadView(context: Context, private val mode: Mode, private val onDone: (
             col.addView(row)
         }
         addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }
+
+    private fun showEmergency() {
+        lateinit var v: EmergencyView
+        v = EmergencyView(context, { n ->
+            try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + n)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+        }, { removeView(v) })
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     private fun press(d: String) {
