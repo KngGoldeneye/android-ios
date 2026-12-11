@@ -111,7 +111,9 @@ class GlassSlider(context: Context, val glyph: Glyphs.G, val accent: Int = 0xFF8
         canvas.drawRect(0f, h * (1f - value), w, h, p)
         canvas.restore()
         val gy = h - w * 0.5f
-        Glyphs.draw(canvas, if (value <= 0.001f) zeroGlyph ?: glyph else glyph, w / 2, gy, w * 0.38f, if (value * h > h - gy + w * 0.2f) accent else 0xFFFFFFFF.toInt())
+        val gc = if (value * h > h - gy + w * 0.2f) accent else 0xFFFFFFFF.toInt()
+        if (glyph == Glyphs.G.SPEAKER) Glyphs.speaker(canvas, w / 2, gy, w * 0.42f, gc, value)     // sound curves follow the level
+        else Glyphs.draw(canvas, if (value <= 0.001f) zeroGlyph ?: glyph else glyph, w / 2, gy, w * 0.38f, gc)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

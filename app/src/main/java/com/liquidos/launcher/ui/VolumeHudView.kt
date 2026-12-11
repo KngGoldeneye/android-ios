@@ -61,10 +61,7 @@ class VolumeHudView(context: Context) : LiquidGlassView(context) {
         c.restore()
         val gy = h - w * 0.62f
         val over = level * h > h - gy + w * 0.3f
-        Glyphs.draw(c, Glyphs.G.SPEAKER, w / 2, gy, w * 0.5f, if (over) 0xFF6D6D72.toInt() else 0xFFFFFFFF.toInt())
-        if (level <= 0.001f) {
-            p.color = if (over) 0xFF6D6D72.toInt() else 0xFFFFFFFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = w * 0.06f; p.strokeCap = Paint.Cap.ROUND
-            c.drawLine(w * 0.3f, gy - w * 0.28f, w * 0.7f, gy + w * 0.28f, p); p.style = Paint.Style.FILL
-        }
+        // the speaker grows sound curves as the level rises: none when muted (cross), then 1, 2, 3
+        Glyphs.speaker(c, w / 2, gy, w * 0.5f, if (over) 0xFF6D6D72.toInt() else 0xFFFFFFFF.toInt(), level)
     }
 }

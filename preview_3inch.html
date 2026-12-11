@@ -2125,5 +2125,22 @@ document.getElementById('lkfc').addEventListener('click', e => { if (e.target.id
 applyOp();
 })();
 </script>
+<!-- ===== speaker icon grows sound curves with the volume (mirrors Glyphs.speaker in the app) ===== -->
+<style>
+.spk .w { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: opacity .15s; } .spk .cone { stroke: none; } .spk .x { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: opacity .15s; }
+</style>
+<script>
+(() => {
+const SPK = '<path class="cone" d="M3 9.2h3.4L11 5.5v13L6.4 14.8H3z" fill="currentColor"/><path class="w" data-w="1" d="M13.6 9.6a3.2 3.2 0 010 4.8"/><path class="w" data-w="2" d="M16.2 7.2a6.6 6.6 0 010 9.6"/><path class="w" data-w="3" d="M18.8 4.8a10 10 0 010 14.4"/><path class="x" data-w="0" d="M14 9.5l5 5M19 9.5l-5 5"/>';
+const waves = v => v <= 0 ? 0 : v < 34 ? 1 : v < 67 ? 2 : 3;
+function setup(svg) { if (svg.dataset.spk) return; svg.dataset.spk = 1; svg.classList.add('spk'); svg.setAttribute('fill', 'none'); svg.removeAttribute('stroke'); svg.innerHTML = SPK; }
+function sync() { const n = waves(S.vol);
+  const hud = document.getElementById('volico'), cc = document.querySelectorAll('[data-s]')[1] && document.querySelectorAll('[data-s]')[1].querySelector('svg');
+  [[hud, S.vol > 14 ? '#6d6d72' : '#fff'], [cc, '#0a84ff']].forEach(([svg, col]) => { if (!svg) return; setup(svg); svg.style.color = col;
+    svg.querySelectorAll('[data-w]').forEach(p => { const k = +p.dataset.w; p.style.opacity = k === 0 ? (n === 0 ? 1 : 0) : (k <= n ? 1 : 0); }); }); }
+const _apply = apply; apply = function () { _apply.apply(this, arguments); sync(); };
+sync();
+})();
+</script>
 </body>
 </html>

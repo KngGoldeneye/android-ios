@@ -19,11 +19,27 @@ object Glyphs {
         // weather
         CLOUD, RAIN, SNOW, BOLT, WIND,
         // settings pages
-        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET, HOURGLASS, MIC }
+        DISPLAY, HAPTICS, STORAGE, PRIVACY, VPN, NFC, WALLET, HOURGLASS, MIC, SPEAKER_CONE }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val r = RectF()
+
+    /** Number of sound arcs for a volume [level] 0..1: none (muted: drawn with a cross), then 1, 2 and 3 as it gets louder. */
+    fun speakerWaves(level: Float) = when { level <= 0.001f -> 0; level < 0.34f -> 1; level < 0.67f -> 2; else -> 3 }
+
+    /** The iOS volume speaker: a cone plus one, two or three sound curves depending on [level] (a cross when muted). */
+    fun speaker(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, level: Float) {
+        val x = cx - s * 0.06f                       // keep the wider three-arc form centred
+        draw(c, G.SPEAKER_CONE, x, cy, s, color)
+        val n = speakerWaves(level)
+        p.reset(); p.isAntiAlias = true; p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.068f
+        p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+        if (n == 0) {
+            c.drawLine(x + s * 0.12f, cy - s * 0.15f, x + s * 0.42f, cy + s * 0.15f, p); c.drawLine(x + s * 0.42f, cy - s * 0.15f, x + s * 0.12f, cy + s * 0.15f, p)
+        } else for (i in 1..n) { val rr = s * 0.15f * i; r.set(x + s * 0.02f - rr, cy - rr, x + s * 0.02f + rr, cy + rr); c.drawArc(r, -45f, 90f, false, p) }
+        p.style = Paint.Style.FILL
+    }
 
     fun draw(c: Canvas, g: G, cx: Float, cy: Float, s: Float, color: Int) {
         p.reset(); p.isAntiAlias = true; p.color = color
@@ -132,6 +148,12 @@ object Glyphs {
                 c.drawPath(path, p)
                 p.style = Paint.Style.STROKE; p.strokeWidth = sw * 0.75f
                 for (i in 1..2) { val rr = s * 0.14f * i; r.set(cx + s * 0.02f - rr, cy - rr, cx + s * 0.02f + rr, cy + rr); c.drawArc(r, -45f, 90f, false, p) }
+            }
+            G.SPEAKER_CONE -> {
+                p.style = Paint.Style.FILL
+                path.moveTo(cx - s * 0.4f, cy - s * 0.12f); path.lineTo(cx - s * 0.24f, cy - s * 0.12f); path.lineTo(cx - s * 0.02f, cy - s * 0.32f)
+                path.lineTo(cx - s * 0.02f, cy + s * 0.32f); path.lineTo(cx - s * 0.24f, cy + s * 0.12f); path.lineTo(cx - s * 0.4f, cy + s * 0.12f); path.close()
+                c.drawPath(path, p)
             }
             G.PLAY -> {
                 p.style = Paint.Style.FILL
