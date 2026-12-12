@@ -64,15 +64,25 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
     private val globeLong = Runnable { longFired = true; pressed = null; onGlobe(); invalidate() }
 
     private val EMOJI = listOf(
-        "😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😎🤩🥳😏😒😞😔😢" ,
-        "👍👎👌✌️🤞👏🙌🙏💪👋🤝👀🧠❤️💔💯🔥✨🎉🎂🎁⭐🌈",
-        "🍎🍌🍕🍔🍟🌮🍣🍜🍩🍪☕🍺🐶🐱🐼🦊🐸🐵🌸🌞🌙⚡🚗✈️"
-    ).map { it.codePointsList() }
+        "😂😭🥺😍🥰😘😊😁😅🤣😎🤔🙄😴😡😱👍👎👏🙏💪🔥✨💯❤️💔🎉🎂🍕🍔☕🌈",
+        "😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😎🤩🥳😏😒😞😔😢😭😤😡🤯😱😴🤔🙄",
+        "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦆🦉🐺🐴🦄🐝🦋🐢🐍🐙🐬🐳🌸🌻",
+        "🍎🍊🍋🍌🍉🍇🍓🍒🥭🍍🥑🍅🥕🌽🍞🧀🍗🍔🍟🍕🌮🍣🍜🍩🍪🎂🍫🍿☕🍺🍷🥤",
+        "⚽🏀🏈⚾🎾🏐🏓🎱🥊🎯🎳⛳🏹🎣🎮🎲🎸🎹🥁🎤🎧🎬🎨🏆🥇🏅🧩♟️🪁🛹🏄🚴",
+        "🚗🚕🚌🚓🚑🚒🚜🏍️🚲🚂✈️🚀🛸🚁⛵🚢🏠🏢🏰🗼🗽⛰️🌋🏖️🏝️🌃🌉🎡🎢⛺🌍🗺️",
+        "⌚📱💻⌨️📷🎥📺📻⏰💡🔦🔋🔌💰💳🔑🔨🔧🧲💊🧴🧻🎁📦✉️📌📎✂️🔒📚✏️",
+        "❤️🧡💛💚💙💜🖤💔💯✔️❌⭕❗❓➕➖➡️⬅️⬆️⬇️🔄♻️⚠️🚫✅💲♾️🔔🎵💬💭🔥",
+        "🏁🚩🎌🏴🏳️🏳️‍🌈🇺🇸🇬🇧🇨🇦🇦🇺🇩🇪🇫🇷🇪🇸🇮🇹🇯🇵🇰🇷🇨🇳🇮🇳🇧🇷🇲🇽🇷🇺🇹🇷🇸🇦🇦🇪🇪🇬🇿🇦🇳🇬🇰🇪🇳🇱🇸🇪"
+    ).map { it.codePointsList().take(32) }
     private fun String.codePointsList(): List<String> {
         val out = ArrayList<String>(); var i = 0
         while (i < length) {
-            var j = i + Character.charCount(codePointAt(i))
-            while (j < length && (codePointAt(j) == 0xFE0F || codePointAt(j) == 0x200D)) j += Character.charCount(codePointAt(j))
+            var cp = codePointAt(i); var j = i + Character.charCount(cp)
+            if (cp in 0x1F1E6..0x1F1FF && j < length) j += Character.charCount(codePointAt(j))      // flag = two regional indicators
+            while (j < length && (codePointAt(j) == 0xFE0F || codePointAt(j) == 0x200D)) {
+                val zwj = codePointAt(j) == 0x200D; j += Character.charCount(codePointAt(j))
+                if (zwj && j < length) j += Character.charCount(codePointAt(j))                          // joiner pulls in the next emoji
+            }
             out.add(substring(i, j)); i = j
         }
         return out
@@ -117,18 +127,15 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         val foot = footH(); val rowH = (h - top - foot - 2 * pad - 3 * gap) / 4f
         val kw = (w - 2 * pad - 9 * gap) / 10f
         if (page == Page.EMOJI) {
-            val cols = 8; val ew = (w - 2 * pad - (cols - 1) * gap) / cols
-            val list = EMOJI[emojiCat]
-            for ((i, e) in list.withIndex()) {
-                val r = i / cols; val c = i % cols
-                val x = pad + c * (ew + gap); val y = top + pad + r * (rowH + gap)
-                keys.add(Key(e, RectF(x, y, x + ew, y + rowH), Kind.CHAR))
+            val cols = 8; val ew = (w - 2 * pad) / cols
+            val avail = h - top - foot - pad; val strip = avail * 0.17f; val er = (avail - strip) / 4f
+            for ((n, e) in EMOJI[emojiCat].withIndex()) {
+                val r = n / cols; val cc = n % cols
+                keys.add(Key(e, RectF(pad + cc * ew, top + r * er, pad + (cc + 1) * ew, top + (r + 1) * er), Kind.CHAR))
             }
-            val y4 = top + pad + 3 * (rowH + gap); val bw = kw * 1.6f
-            keys.add(Key("ABC", RectF(pad, y4, pad + bw, y4 + rowH), Kind.PAGE, true))
-            val cats = listOf("😀", "👍", "🍎"); val cw = kw * 1.5f; var cx = pad + bw + gap * 3
-            for ((i, e) in cats.withIndex()) { keys.add(Key(e + i, RectF(cx, y4, cx + cw, y4 + rowH), Kind.CAT, true)); cx += cw + gap }
-            keys.add(Key("back", RectF(w - pad - bw, y4, w - pad, y4 + rowH), Kind.BACK, true))
+            val y4 = top + 4 * er + 2 * d; val sw = (w - 2 * pad) / 10f
+            for (n in 0 until 9) keys.add(Key("c$n", RectF(pad + n * sw, y4, pad + (n + 1) * sw, y4 + strip - 2 * d), Kind.CAT, true))
+            keys.add(Key("back", RectF(pad + 9 * sw, y4, w - pad, y4 + strip - 2 * d), Kind.BACK, true))
             addFooter(w, h)
             return
         }
@@ -163,7 +170,8 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
 
     private fun addFooter(w: Float, h: Float) {
         val fh = footH(); val y = h - fh - 2 * d; val s = fh * 1.1f
-        keys.add(Key("globe", RectF(18 * d, y, 18 * d + s, y + fh), Kind.GLOBE, true))
+        if (page == Page.EMOJI) keys.add(Key("ABC", RectF(14 * d, y, 14 * d + s * 1.6f, y + fh), Kind.PAGE, true))
+        else keys.add(Key("globe", RectF(18 * d, y, 18 * d + s, y + fh), Kind.GLOBE, true))
         keys.add(Key("mic", RectF(w - 18 * d - s, y, w - 18 * d, y + fh), Kind.MIC, true))
     }
 
@@ -188,6 +196,16 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
     private fun drawBar(c: Canvas) {
         val w = width.toFloat(); val bh = barH()
         sugRects.clear(); chipRect.setEmpty()
+        if (page == Page.EMOJI) {
+            val r = RectF(8 * d, 4 * d, w - 8 * d, bh - 3 * d)
+            p.style = Paint.Style.FILL; p.color = 0xFF2C2C2E.toInt(); c.drawRoundRect(r, 10 * d, 10 * d, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = 0x80FFFFFF.toInt()
+            val mx = r.left + 14 * d; val my = r.centerY() - 1 * d; val mr = r.height() * 0.2f
+            c.drawCircle(mx, my, mr, p); c.drawLine(mx + mr * 0.7f, my + mr * 0.7f, mx + mr * 1.5f, my + mr * 1.5f, p)
+            p.style = Paint.Style.FILL; p.textAlign = Paint.Align.LEFT; p.typeface = Fonts.regular; p.textSize = r.height() * 0.46f
+            c.drawText("Search Emoji", mx + mr * 2.6f, r.centerY() + p.textSize * 0.35f, p)
+            return
+        }
         if (pasteVisible()) {
             val m = 8 * d
             chipRect.set(m, 3 * d, w - m, bh - 2 * d)
@@ -235,6 +253,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         p.style = Paint.Style.FILL
         p.color = when {
             k.kind == Kind.GLOBE || k.kind == Kind.MIC -> 0x00000000
+            page == Page.EMOJI && (k.kind == Kind.CAT || k.kind == Kind.BACK || k.kind == Kind.PAGE) -> 0x00000000
             page == Page.EMOJI && k.kind == Kind.CHAR -> if (isP) 0x44FFFFFF else 0x00FFFFFF
             k.kind == Kind.RETURN -> if (isP) 0xFF0A6FE0.toInt() else 0xFF0A84FF.toInt()
             k.kind == Kind.SHIFT && shift > 0 -> 0xFFFFFFFF.toInt()
@@ -260,8 +279,9 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             Kind.SHIFT -> drawShift(c, cx, cy, k.r.height() * 0.42f, fg)
             Kind.BACK -> drawBack(c, cx, cy, k.r.height() * 0.46f, fg)
             Kind.EMOJI_KEY -> drawSmiley(c, cx, cy, k.r.height() * 0.27f, fg, true)
-            Kind.CAT -> { val i = k.label.last() - '0'; val on = i == emojiCat; val col = if (on) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt(); val sz = k.r.height() * 0.26f
-                when (i) { 0 -> drawSmiley(c, cx, cy, sz, col, false); 1 -> drawHeart(c, cx, cy, sz, col); else -> drawStar(c, cx, cy, sz, col) } }
+            Kind.CAT -> { val i = k.label.substring(1).toInt(); val on = i == emojiCat; val col = if (on) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt(); val sz = k.r.height() * 0.27f
+                if (on) { p.style = Paint.Style.FILL; p.color = 0x2EFFFFFF; c.drawRoundRect(RectF(k.r.centerX() - k.r.height() * 0.62f, k.r.top, k.r.centerX() + k.r.height() * 0.62f, k.r.bottom), k.r.height() / 2f, k.r.height() / 2f, p) }
+                drawCat(c, i, cx, cy, sz, col) }
             Kind.GLOBE -> drawGlobe(c, cx, cy, k.r.height() * 0.5f, if (isP) 0xB3FFFFFF.toInt() else fg)
             Kind.MIC -> Glyphs.draw(c, Glyphs.G.MIC, cx, cy, k.r.height() * 0.5f, if (dictating) 0xFFFF453A.toInt() else fg)
         }
@@ -275,6 +295,31 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         c.drawCircle(cx - r * 0.35f, cy - r * 0.3f, r * 0.12f, p); c.drawCircle(cx + r * 0.35f, cy - r * 0.3f, r * 0.12f, p)
         p.strokeCap = Paint.Cap.BUTT
     }
+    private fun drawCat(c: Canvas, i: Int, cx: Float, cy: Float, r: Float, color: Int) {
+        when (i) {
+            1 -> drawSmiley(c, cx, cy, r, color, false)
+            7 -> drawHeart(c, cx, cy, r, color)
+            else -> {
+                p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
+                when (i) {
+                    0 -> { c.drawCircle(cx, cy, r, p); c.drawLine(cx, cy - r * 0.55f, cx, cy, p); c.drawLine(cx, cy, cx + r * 0.4f, cy + r * 0.3f, p) }
+                    2 -> { c.drawOval(RectF(cx - r * 0.85f, cy - r * 0.6f, cx + r * 0.85f, cy + r * 0.95f), p)
+                        c.drawLine(cx - r * 0.85f, cy - r * 0.2f, cx - r * 0.7f, cy - r * 1.0f, p); c.drawLine(cx + r * 0.85f, cy - r * 0.2f, cx + r * 0.7f, cy - r * 1.0f, p)
+                        p.style = Paint.Style.FILL; c.drawCircle(cx - r * 0.3f, cy + r * 0.05f, r * 0.1f, p); c.drawCircle(cx + r * 0.3f, cy + r * 0.05f, r * 0.1f, p) }
+                    3 -> { c.drawOval(RectF(cx - r * 0.9f, cy - r * 0.55f, cx + r * 0.9f, cy + r * 0.95f), p); c.drawLine(cx, cy - r * 0.5f, cx + r * 0.3f, cy - r * 1.1f, p) }
+                    4 -> { c.drawCircle(cx, cy, r, p); c.drawLine(cx, cy - r, cx, cy + r, p); c.drawLine(cx - r, cy, cx + r, cy, p) }
+                    5 -> { c.drawRoundRect(RectF(cx - r * 1.05f, cy - r * 0.35f, cx + r * 1.05f, cy + r * 0.5f), r * 0.3f, r * 0.3f, p)
+                        c.drawLine(cx - r * 0.6f, cy - r * 0.35f, cx - r * 0.35f, cy - r * 0.85f, p); c.drawLine(cx - r * 0.35f, cy - r * 0.85f, cx + r * 0.4f, cy - r * 0.85f, p); c.drawLine(cx + r * 0.4f, cy - r * 0.85f, cx + r * 0.65f, cy - r * 0.35f, p)
+                        p.style = Paint.Style.FILL; c.drawCircle(cx - r * 0.55f, cy + r * 0.55f, r * 0.18f, p); c.drawCircle(cx + r * 0.55f, cy + r * 0.55f, r * 0.18f, p) }
+                    6 -> { c.drawCircle(cx, cy - r * 0.2f, r * 0.7f, p); c.drawLine(cx - r * 0.35f, cy + r * 0.75f, cx + r * 0.35f, cy + r * 0.75f, p); c.drawLine(cx - r * 0.25f, cy + r * 1.0f, cx + r * 0.25f, cy + r * 1.0f, p) }
+                    else -> { c.drawLine(cx - r * 0.8f, cy + r, cx - r * 0.8f, cy - r, p)
+                        path.reset(); path.moveTo(cx - r * 0.8f, cy - r); path.lineTo(cx + r * 0.9f, cy - r); path.lineTo(cx + r * 0.45f, cy - r * 0.45f); path.lineTo(cx + r * 0.9f, cy + r * 0.1f); path.lineTo(cx - r * 0.8f, cy + r * 0.1f); c.drawPath(path, p) }
+                }
+                p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+            }
+        }
+    }
+
     private fun drawHeart(c: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
         p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.strokeJoin = Paint.Join.ROUND
         path.reset()
@@ -437,7 +482,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
                 layoutKeys(); updateSuggestions()
             }
             Kind.EMOJI_KEY -> { page = Page.EMOJI; layoutKeys(); updateSuggestions() }
-            Kind.CAT -> { emojiCat = k.label.last() - '0'; layoutKeys() }
+            Kind.CAT -> { emojiCat = k.label.substring(1).toInt(); layoutKeys() }
             Kind.MIC -> onDictate()
             Kind.GLOBE -> onGlobe()
             Kind.BACK -> {}
