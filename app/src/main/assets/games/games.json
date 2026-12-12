@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseUrl": "",
+  "baseUrl": "https://knggoldeneye.github.io/liquid-games/",
   "games": [
     {
       "id": "snake",

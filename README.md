@@ -114,8 +114,12 @@ the screen width, so it looks the same on the 3" phone as on a big one.
 - **Built in or downloaded.** Snake, Tiles and Memory ship in the APK. The others are *packs* (a small zip each) fetched when you tap Get
   and deleted when you tap Remove, so they use no space until you want them. A download must match the size and sha256 in the catalog, is
   unpacked only into the app's own games folder (no `..`, only allowed file types, size limits, atomic replace), and a failed update keeps
-  the old copy (see `PackInstallerTest`). Until the games repo is public, `baseUrl` in `games.json` is empty and the launcher installs
-  from test copies bundled in `assets/packs`; once it is public, set `baseUrl` and delete `assets/packs` to shrink the APK.
+  the old copy (see `PackInstallerTest`). Downloads come from `baseUrl` in `games.json` (the games site, https only); if it can't be reached the
+  launcher falls back to a copy bundled in `assets/packs`, if there is one. Once the site is live, sync with `--no-bundle-packs` to leave those
+  copies out of the APK, which is what actually saves the space.
+- **New games without a new APK.** When the Games app opens (at most every 6 hours, or *Check for new games* in its settings) it reads the published
+  `games.json`. That catalog can only add or update downloadable games: built-in games and `baseUrl` always come from the APK, and every entry
+  is validated and needs a real size and sha256 (see `GameCatalogTest`).
 - **16 games.** Built in: Snake, Tiles, Memory. Downloads: Minesweeper, Sudoku, Lights Out, Slide 15, Breakout (solo) and the games below.
 - **2, 3 and 4 players.** Tic-Tac-Toe, Connect Four, Reversi and Mancala (2), Dots & Boxes and Snakes & Ladders (2 to 4) work on one phone or online;
   Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo): create a

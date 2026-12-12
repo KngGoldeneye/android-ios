@@ -101,6 +101,7 @@ class GamesActivity : Activity() {
             true
         }
         render()
+        GameStore.refreshCatalog { if (!isFinishing) render() }      // new and updated games from the games site (at most every 6 hours)
     }
 
     private fun px(v: Float) = (v * u + 0.5f).toInt()
@@ -349,6 +350,9 @@ class GamesActivity : Activity() {
             if (v.isNotEmpty() && !GameStore.validRelay(v)) Toast.makeText(this, "That should start with wss:// (or ws:// on your own network)", Toast.LENGTH_LONG).show()
             else { GameStore.relay = v; closeSheet() }
         }, lp().apply { topMargin = px(14f) })
+        b.addView(big("Check for new games", 0x1FFFFFFF, 0xFF0A84FF.toInt()) {
+            GameStore.refreshCatalog(force = true) { m -> if (m != null) Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); if (!isFinishing) render() }
+        }, lp())
         val n = GameStore.downloaded().size
         b.addView(big("Remove all downloads" + if (n > 0) " ($n)" else "", 0x1FFFFFFF, if (n > 0) 0xFFFF453A.toInt() else 0x66FF453A) { if (n > 0) { GameStore.removeAll(); closeSheet(); render() } }, lp())
         b.addView(big("Done", 0x1FFFFFFF, 0xFFFFFFFF.toInt()) { closeSheet() }, lp())
