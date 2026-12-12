@@ -217,11 +217,11 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
         if (glassy && !hi) {
-            // the soft glow just inside the edges: nested strokes clipped to the numerals, so it is strongest at the edge and fades inwards (no crisp line)
+            // no bright border: just a faint darker edge just inside the outline, so the clear glass has some thickness (nested strokes clipped to the numerals, strongest at the edge)
             c.save(); c.clipPath(g.path)
-            glow.style = Paint.Style.STROKE; glow.strokeJoin = Paint.Join.ROUND; glow.color = 0xFFFFF4E0.toInt(); glow.alpha = 30
+            glow.style = Paint.Style.STROKE; glow.strokeJoin = Paint.Join.ROUND; glow.color = 0xFF2A1E12.toInt(); glow.alpha = 14
             val stem = w * 0.062f
-            for (i in 1..6) { glow.strokeWidth = 2f * i * 0.04f * stem; c.drawPath(g.path, glow) }
+            for (i in 1..4) { glow.strokeWidth = 2f * i * 0.035f * stem; c.drawPath(g.path, glow) }
             c.restore()
         }
         // the thin bright rim around the numerals (Settings > Lock Screen Clock > Highlights; off by default)
