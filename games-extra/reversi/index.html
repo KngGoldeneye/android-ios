@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Reversi</title>
+<style>
+  :root{--a:#30d158}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#0c1a12}
+  #score{display:flex;gap:10px}.pl{min-width:92px;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.08);display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;border:2px solid transparent}
+  .pl.cur{border-color:#fff}.dot{width:18px;height:18px;border-radius:50%}.dot.k{background:#111;box-shadow:0 0 0 1px #555}.dot.w{background:#f2f2f7}
+  #board{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:6px;background:#12442a;border-radius:14px;width:min(94vw,calc(100vh - 270px),420px);aspect-ratio:1}
+  .c{background:#1b6b3f;border-radius:5px;position:relative;cursor:pointer}
+  .d{position:absolute;inset:9%;border-radius:50%;transition:background .25s,transform .25s}
+  .k{background:#111}.w{background:#f2f2f7}.flip{animation:flip .3s}@keyframes flip{50%{transform:scaleX(.1)}}
+  .hint::after{content:"";position:absolute;inset:38%;border-radius:50%;background:rgba(255,255,255,.35)}
+  #row{display:flex;gap:10px}
+</style></head><body>
+<div id="app"><div id="score"><div class="pl" id="p0"><span class="dot k"></span><b id="n0">2</b></div><div class="pl" id="p1"><span class="dot w"></span><b id="n1">2</b></div></div>
+<div id="board"></div><div id="status"></div><div id="row"><button class="b pri" id="again" style="display:none">Play again</button><button class="b" id="quit">Menu</button></div></div>
+<script src="net.js"></script><script src="lobby.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), N=8, DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+let g, turn, over, mode='local', room=null, me=0, active=false;
+for(let i=0;i<N*N;i++){ const d=document.createElement('div'); d.className='c'; d.onclick=()=>tap(i); $('board').appendChild(d); }
+function newGame(){ g=Array(N*N).fill(-1); g[27]=1; g[28]=0; g[35]=0; g[36]=1; turn=0; over=false; active=true; $('again').style.display='none'; draw(); }
+function flips(i,p,board){ board=board||g; if(board[i]!==-1)return []; const r=Math.floor(i/N), c=i%N, out=[];
+  for(const [dy,dx] of DIRS){ const line=[]; let y=r+dy,x=c+dx; while(y>=0&&y<N&&x>=0&&x<N&&board[y*N+x]===1-p){ line.push(y*N+x); y+=dy; x+=dx; } if(line.length&&y>=0&&y<N&&x>=0&&x<N&&board[y*N+x]===p)out.push(...line); } return out; }
+const moves=p=>g.map((_,i)=>i).filter(i=>flips(i,p).length);
+function draw(changed){
+  const mv=over?[]:moves(turn), show=mode==='local'||turn===me;
+  [...$('board').children].forEach((c,i)=>{ c.className='c'+(show&&mv.includes(i)?' hint':''); c.innerHTML=g[i]<0?'':'<div class="d '+(g[i]?'w':'k')+(changed&&changed.includes(i)?' flip':'')+'"></div>'; });
+  const k=g.filter(v=>v===0).length, w=g.filter(v=>v===1).length; $('n0').textContent=k; $('n1').textContent=w;
+  $('p0').classList.toggle('cur',!over&&turn===0); $('p1').classList.toggle('cur',!over&&turn===1);
+  const who=p=>mode==='online'?(p===me?'You':'Opponent'):(p?'White':'Black');
+  $('status').textContent=over?(k===w?'A draw':(k>w?who(0):who(1))+' wins'+(mode==='online'&&((k>w?0:1)===me)?'!':'')):(mode==='online'&&turn!==me?'Waiting for your friend…':who(turn)+(mode==='online'?', your move':"'s move"));
+  if(over)$('again').style.display='';
+}
+function tap(i){ if(!active||over)return; if(mode==='online'&&turn!==me)return; if(play(i)&&mode==='online')room.send({c:i}); }
+function play(i){
+  const f=flips(i,turn); if(!f.length)return false;
+  g[i]=turn; f.forEach(k=>g[k]=turn); if(navigator.vibrate)navigator.vibrate(8);
+  turn=1-turn;
+  if(!moves(turn).length){ turn=1-turn; if(!moves(turn).length)over=true; }     // a player with no move is skipped; if neither can move the game ends
+  draw(f); return true;
+}
+$('again').onclick=()=>{ newGame(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ active=false; Lobby.menu(); };
+Lobby.mount({title:'Reversi',subtitle:'Surround your opponent\'s discs to flip them.',players:[2,2],accent:'#30d158',bg:'#0c1a12',
+  onLocal(){ mode='local'; newGame(); },
+  onOnline(r){ mode='online'; room=r; me=r.id; newGame();
+    r.on('msg',(from,d)=>{ if(d.n)newGame(); else if(typeof d.c==='number'&&from===turn&&!over)play(d.c); });
+    r.on('closed',()=>{ if(!over){ over=true; $('status').textContent='Connection lost'; } }); }});
+window.__rev={get g(){return g},get over(){return over},get turn(){return turn},play,moves,newGame};
+})();
+</script></body></html>

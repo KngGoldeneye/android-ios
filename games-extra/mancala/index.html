@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mancala</title>
+<style>
+  :root{--a:#ff9f0a}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#1d1308}
+  #board{display:grid;grid-template-columns:1.15fr repeat(6,1fr) 1.15fr;grid-template-rows:1fr 1fr;gap:6px;padding:10px;background:#5b3a17;border-radius:22px;width:min(96vw,440px);aspect-ratio:8/3.4}
+  .pit{background:#3a230c;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,5vw,24px);font-weight:700;color:#ffd9a0;cursor:default;aspect-ratio:1;align-self:center;justify-self:center;width:100%;transition:background .15s}
+  .pit.me{cursor:pointer;background:#4d3010;box-shadow:inset 0 0 0 2px rgba(255,159,10,.7)}
+  .pit.hot{background:#8a5a1c}
+  .store{grid-row:1/3;border-radius:28px;aspect-ratio:auto;height:100%;font-size:clamp(18px,6vw,30px)}
+  .lab{font-size:14px;opacity:.7;min-height:18px}
+  #row{display:flex;gap:10px}
+</style></head><body>
+<div id="app"><div class="lab" id="top"></div><div id="board"></div><div class="lab" id="bot"></div><div id="status"></div><div id="row"><button class="b pri" id="again" style="display:none">Play again</button><button class="b" id="quit">Menu</button></div></div>
+<script src="net.js"></script><script src="lobby.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+// pits 0-5: player 0 (bottom, left to right), 6: player 0's store (right), 7-12: player 1 (top, right to left), 13: player 1's store (left)
+let p, turn, over, busy, mode='local', room=null, me=0, active=false, timers=[], fast=false;
+const cells=[]; const B=$('board');
+function mk(i,cls,col,row){ const d=document.createElement('div'); d.className='pit '+cls; d.style.gridColumn=col; d.style.gridRow=row; d.onclick=()=>tap(i); B.appendChild(d); cells[i]=d; }
+mk(13,'store',1,'1 / 3'); for(let k=0;k<6;k++){ mk(12-k,'',k+2,1); mk(k,'',k+2,2); } mk(6,'store',8,'1 / 3');
+function newGame(){ timers.forEach(clearTimeout); timers=[]; p=[4,4,4,4,4,4,0,4,4,4,4,4,4,0]; turn=0; over=false; busy=false; active=true; $('again').style.display='none'; draw(); }
+const own=(i,t)=>t===0?i<6:(i>=7&&i<13);
+const name=t=>mode==='online'?(t===me?'You':'Friend'):(t?'Player 2 (top)':'Player 1 (bottom)');
+function draw(hot){
+  p.forEach((v,i)=>{ const c=cells[i]; c.textContent=v; c.className='pit'+(i===6||i===13?' store':'')+(!over&&!busy&&own(i,turn)&&v>0&&(mode==='local'||turn===me)?' me':'')+(hot===i?' hot':''); });
+  $('top').textContent=name(1); $('bot').textContent=name(0);
+  $('status').textContent=over?(p[6]===p[13]?'A draw':(p[6]>p[13]?name(0):name(1))+' wins!'):(mode==='online'&&turn!==me?'Waiting for your friend…':name(turn)+(mode==='online'?', your move':', your move'));
+}
+function tap(i){ if(!active||over||busy)return; if(mode==='online'&&turn!==me)return; if(!own(i,turn)||!p[i])return; if(mode==='online')room.send({i}); sow(i); }
+function sow(i){
+  busy=true; let n=p[i], at=i; p[i]=0; const skip=turn===0?13:6, store=turn===0?6:13;
+  const step=()=>{
+    if(n===0){ finish(at); return; }
+    at=(at+1)%14; if(at===skip)at=(at+1)%14; p[at]++; n--; draw(at); if(navigator.vibrate)navigator.vibrate(4); timers.push(setTimeout(step,fast?0:110));
+  };
+  timers.push(setTimeout(step,fast?0:60));
+  function finish(last){
+    const opp=12-last;
+    if(own(last,turn)&&p[last]===1&&p[opp]>0&&last!==store){ p[store]+=p[opp]+1; p[opp]=0; p[last]=0; }        // capture
+    const side0=p.slice(0,6).every(v=>!v), side1=p.slice(7,13).every(v=>!v);
+    if(side0||side1){ for(let k=0;k<6;k++){ p[6]+=p[k]; p[k]=0; p[13]+=p[7+k]; p[7+k]=0; } over=true; }
+    else if(last!==store)turn=1-turn;                                                                           // landing in your own store: go again
+    busy=false; draw(); if(over)$('again').style.display='';
+  }
+}
+$('again').onclick=()=>{ newGame(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ active=false; timers.forEach(clearTimeout); Lobby.menu(); };
+Lobby.mount({title:'Mancala',subtitle:'Sow seeds, capture, and fill your store.',players:[2,2],accent:'#ff9f0a',bg:'#1d1308',
+  onLocal(){ mode='local'; newGame(); },
+  onOnline(r){ mode='online'; room=r; me=r.id; newGame();
+    r.on('msg',(from,d)=>{ if(d.n)newGame(); else if(typeof d.i==='number'&&from===turn&&!over&&!busy&&own(d.i,turn)&&p[d.i])sow(d.i); });
+    r.on('closed',()=>{ if(!over){ over=true; $('status').textContent='Connection lost'; } }); }});
+window.__man={set fast(v){fast=v},get p(){return p},get turn(){return turn},get over(){return over},get busy(){return busy},tap,newGame};
+})();
+</script></body></html>

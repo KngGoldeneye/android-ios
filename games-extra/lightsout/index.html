@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Lights Out</title>
+<style>
+  :root{--a:#ffd60a}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#14110a}
+
+  #top{width:min(94vw,420px);display:flex;justify-content:space-between;align-items:center}#top h1{font-size:30px;letter-spacing:-.5px}
+  .box{background:rgba(255,255,255,.08);border-radius:12px;padding:6px 12px;text-align:center;min-width:64px}.box small{display:block;font-size:10px;letter-spacing:1px;opacity:.6}.box b{font-size:20px}
+  #row0{display:flex;gap:8px}
+  #board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(92vw,calc(100vh - 260px),400px);aspect-ratio:1}
+  .c{border-radius:14px;background:#2a2410;transition:background .12s,box-shadow .12s;cursor:pointer}
+  .c.on{background:#ffd60a;box-shadow:0 0 18px rgba(255,214,10,.55)}
+</style></head><body>
+<div id="app"><div id="top"><h1>Lights Out</h1><div id="row0"><div class="box"><small>MOVES</small><b id="mv">0</b></div><div class="box"><small>BEST</small><b id="best">-</b></div></div></div>
+<div id="board"></div><div id="status">Turn every light off.</div><div><button class="b pri" id="new">New puzzle</button></div></div>
+<script>
+
+(()=>{
+const $=id=>document.getElementById(id), N=5; let g, moves, over, best=0;
+try{best=+localStorage.getItem('lights.best')||0}catch(e){} if(best)$('best').textContent=best;
+for(let i=0;i<N*N;i++){ const d=document.createElement('div'); d.className='c'; d.onclick=()=>press(i,true); $('board').appendChild(d); }
+function toggle(i){ const r=Math.floor(i/N), c=i%N; for(const [y,x] of [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]]) if(y>=0&&y<N&&x>=0&&x<N) g[y*N+x]^=1; }
+function newGame(){ g=Array(N*N).fill(0); const order=[...g.keys()].sort(()=>Math.random()-.5).slice(0,8+Math.floor(Math.random()*5)); order.forEach(toggle); if(!g.some(Boolean))toggle(12); moves=0; over=false; draw(); $('status').textContent='Turn every light off.'; }
+function draw(){ [...$('board').children].forEach((c,i)=>c.classList.toggle('on',!!g[i])); $('mv').textContent=moves; }
+function press(i,user){ if(over)return; toggle(i); moves++; if(navigator.vibrate)navigator.vibrate(6); draw();
+  if(!g.some(Boolean)){ over=true; $('status').textContent='Solved in '+moves+' moves!'; if(!best||moves<best){ best=moves; try{localStorage.setItem('lights.best',best)}catch(e){} $('best').textContent=best; $('status').textContent+=' New best!'; } } }
+$('new').onclick=newGame; newGame();
+window.__lo={get g(){return g},get over(){return over},get moves(){return moves},press,set grid(v){g=v;draw()},newGame};
+})();
+</script></body></html>
