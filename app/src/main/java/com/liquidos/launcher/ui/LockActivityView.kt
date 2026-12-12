@@ -31,8 +31,9 @@ class LockActivityView(context: Context) : View(context), GlassSampler {
     var onHeightChanged: () -> Unit = {}
     private var lastCards = -1
     private val listener: () -> Unit = { update() }
-    private val tick = object : Runnable { override fun run() { if (cards() > 0) { invalidate(); postDelayed(this, 500) } } }
+    private val tick = object : Runnable { override fun run() { if (windowVisibility != VISIBLE) return; if (cards() > 0) { invalidate(); postDelayed(this, 500) } } }
 
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); removeCallbacks(tick); if (visibility == VISIBLE && cards() > 0) post(tick) }
     private fun music() = Prefs.liveActivities && LauncherNotificationService.mediaTitle != null && LauncherNotificationService.isPlaying
     private fun timer() = Prefs.liveActivities && LiveActivities.timerActive
     private fun watch() = Prefs.liveActivities && Stopwatch.running && !timer()

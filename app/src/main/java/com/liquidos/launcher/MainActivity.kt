@@ -219,6 +219,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onPause() {
         super.onPause()
         if (Prefs.standBy) standBy.setActive(false)
+        controller.setBackground(true)
         zoomView.hideNow()      // the app's window now covers us; nothing of the launch zoom should linger
     }
 
@@ -237,6 +238,7 @@ class MainActivity : Activity(), OverlayHost, GestureRootLayout.Router, WidgetAc
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        controller.setBackground(false)
         if (Prefs.standBy) standBy.setActive(true)
         playZoomBack()
         applyAppearance()

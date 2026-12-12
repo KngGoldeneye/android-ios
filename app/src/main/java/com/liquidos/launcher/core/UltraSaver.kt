@@ -1,5 +1,7 @@
 package com.liquidos.launcher.core
 
+import android.provider.Settings
+
 /** When the launcher's own Ultra Saver should switch itself on or off. Plain Kotlin, so it is unit-tested. */
 object SaverRule {
     const val DEFAULT_ON_AT = 20     // turn on at or below this charge (when not charging)
@@ -9,6 +11,16 @@ object SaverRule {
 
     /** The next value in [choices] after [cur] (back to the first at the end). */
     fun cycle(choices: List<Int>, cur: Int): Int = choices.firstOrNull { it > cur } ?: choices.first()
+
+    const val BRIGHTNESS_CAP = 89        // 35% of 255
+    const val TIMEOUT_MS = 15_000
+
+    /** The brightness to set while saving: the cap, or null when the screen is already at or below it. */
+    fun brightnessTarget(current: Int, cap: Int = BRIGHTNESS_CAP): Int? = if (current > cap) cap else null
+    /** The screen timeout to set while saving, or null when it is already that short. */
+    fun timeoutTarget(currentMs: Int, wantMs: Int = TIMEOUT_MS): Int? = if (currentMs > wantMs) wantMs else null
+    /** Put a system value back only if it is still the one Ultra Saver set (you may have changed it since). */
+    fun shouldRestore(current: Int, setByUs: Int): Boolean = setByUs >= 0 && current == setByUs
 
     /** The off level must always be above the on level. */
     fun fixOff(onAt: Int, offAt: Int): Int = if (offAt > onAt) offAt else OFF_CHOICES.firstOrNull { it > onAt } ?: 100
@@ -46,7 +58,39 @@ object UltraSaver {
             Prefs.reduceTransparency = Prefs.saverPrevTransparency; Prefs.reduceMotion = Prefs.saverPrevMotion; Prefs.saverByAuto = false
         }
         Prefs.saverActive = on
+        applySystem(on)
         GlassEngine.notifyChanged()
+    }
+
+    /** Lowers the system brightness and screen timeout while Ultra Saver is on, and puts them back. Needs Modify System Settings; does nothing without it. */
+    private fun applySystem(on: Boolean) {
+        val ctx = Prefs.context() ?: return
+        try {
+            if (!Settings.System.canWrite(ctx)) return
+            val cr = ctx.contentResolver
+            if (on) {
+                Prefs.saverSetBrightness = -1; Prefs.saverSetTimeout = -1
+                if (Prefs.saverDimScreen) {
+                    val cur = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128)
+                    SaverRule.brightnessTarget(cur)?.let {
+                        Prefs.saverPrevBrightness = cur; Prefs.saverPrevBrightMode = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+                        Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                        Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, it); Prefs.saverSetBrightness = it
+                    }
+                }
+                if (Prefs.saverShortTimeout) {
+                    val cur = Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, 30000)
+                    SaverRule.timeoutTarget(cur)?.let { Prefs.saverPrevTimeout = cur; Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, it); Prefs.saverSetTimeout = it }
+                }
+            } else {
+                if (SaverRule.shouldRestore(Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, -2), Prefs.saverSetBrightness)) {
+                    Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, Prefs.saverPrevBrightness)
+                    Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Prefs.saverPrevBrightMode)
+                }
+                if (SaverRule.shouldRestore(Settings.System.getInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, -2), Prefs.saverSetTimeout)) Settings.System.putInt(cr, Settings.System.SCREEN_OFF_TIMEOUT, Prefs.saverPrevTimeout)
+                Prefs.saverSetBrightness = -1; Prefs.saverSetTimeout = -1
+            }
+        } catch (_: Exception) {}
     }
 
     /** Next "turn on at" level; keeps the off level above it. */

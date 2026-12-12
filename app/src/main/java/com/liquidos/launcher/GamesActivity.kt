@@ -434,7 +434,7 @@ class GamesActivity : Activity() {
         /** The room server address for online games (empty if none is set). */
         @JavascriptInterface fun relay(): String = GameStore.relay
         /** True while Android's battery saver is on: games lower their frame rate. */
-        @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave
+        @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave || com.liquidos.launcher.core.UltraSaver.active
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -464,6 +464,8 @@ class GamesActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 private fun ok(url: String) = allowed.any { url.startsWith(it) }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !ok(r.url.toString())
+                // in battery saver / Ultra Saver, any game that animates with requestAnimationFrame is held to about 20 frames a second
+                override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) { v.evaluateJavascript(RAF_CAP, null) }
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
                     if (ok(r.url.toString())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
             }
@@ -499,6 +501,12 @@ class GamesActivity : Activity() {
         override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST)) }
     }
 
-    private companion object { const val SETTINGS = "__settings" }
+    private companion object {
+        const val SETTINGS = "__settings"
+        const val RAF_CAP = "(function(){if(window.__rafCap)return;window.__rafCap=1;var raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),m={},n=0,t=0,v=false;" +
+            "function low(){var x=Date.now();if(x-t>1000){t=x;try{v=!!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){v=false;}}return v;}" +
+            "window.requestAnimationFrame=function(cb){if(!low())return raf(cb);var id=--n;m[id]=setTimeout(function(){delete m[id];cb(performance.now());},50);return id;};" +
+            "window.cancelAnimationFrame=function(id){if(id<0){clearTimeout(m[id]);delete m[id];}else caf(id);};})();"
+    }
 
 }

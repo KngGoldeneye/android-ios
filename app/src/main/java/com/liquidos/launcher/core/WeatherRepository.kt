@@ -35,11 +35,16 @@ object WeatherRepository {
     fun hasPermission(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    private fun dataSaverOn(ctx: Context) = try {
+        (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).restrictBackgroundStatus == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    } catch (_: Exception) { false }
+
     @SuppressLint("MissingPermission")
     fun refresh(ctx: Context, force: Boolean = false) {
         if (current == null) Prefs.weatherCache?.let { parseCache(it) }
         val c = current
-        if (!force && c != null && System.currentTimeMillis() - c.time < 30 * 60_000L) return
+        val saving = (SystemStateMonitor.batteryLevel <= 20 && !SystemStateMonitor.charging) || UltraSaver.active || dataSaverOn(ctx)
+        if (!WeatherPolicy.shouldFetch(c?.let { System.currentTimeMillis() - it.time }, force, saving)) return
         if (loading || !hasPermission(ctx)) return
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val loc = try {

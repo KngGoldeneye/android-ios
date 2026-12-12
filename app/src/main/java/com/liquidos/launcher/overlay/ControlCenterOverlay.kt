@@ -340,7 +340,9 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
             DetailPanelView.Row("Turn on automatically", checked = { Prefs.saverAuto }) { Prefs.saverAuto = !Prefs.saverAuto; UltraSaver.recheck() },
             DetailPanelView.Row("Turn on at", value = { Prefs.saverOnAt.toString() + "%" }) { UltraSaver.cycleOnAt() },
             DetailPanelView.Row("Turn off at", value = { Prefs.saverOffAt.toString() + "%" }) { UltraSaver.cycleOffAt() },
-            DetailPanelView.Row("Turn off when charging", checked = { Prefs.saverOffOnCharge }) { Prefs.saverOffOnCharge = !Prefs.saverOffOnCharge; UltraSaver.recheck() }); true }
+            DetailPanelView.Row("Turn off when charging", checked = { Prefs.saverOffOnCharge }) { Prefs.saverOffOnCharge = !Prefs.saverOffOnCharge; UltraSaver.recheck() },
+            DetailPanelView.Row("Lower brightness to 35%", checked = { Prefs.saverDimScreen }) { Prefs.saverDimScreen = !Prefs.saverDimScreen },
+            DetailPanelView.Row("Screen timeout 15 seconds", checked = { Prefs.saverShortTimeout }) { Prefs.saverShortTimeout = !Prefs.saverShortTimeout }); true }
         lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
         gear.setOnClickListener {
             close()

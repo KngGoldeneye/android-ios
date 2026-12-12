@@ -20,4 +20,12 @@ class SaverRuleTest {
     @Test fun anOffLevelAtOrBelowTheOnLevelIsMovedUp() { assertEquals(25, SaverRule.fixOff(20, 15)); assertEquals(25, SaverRule.fixOff(20, 20)); assertEquals(40, SaverRule.fixOff(30, 30)); assertEquals(100, SaverRule.fixOff(100, 50)); assertEquals(60, SaverRule.fixOff(20, 60)) }
     @Test fun turnOffWhenChargingCanBeSwitchedOff() { assertNull(d(40, charging = true, active = true, byAuto = true, off = 80, offCharge = false)); assertEquals(false, d(80, charging = true, active = true, byAuto = true, off = 80, offCharge = false)) }
     @Test fun cyclingWrapsAround() { assertEquals(10, SaverRule.cycle(SaverRule.ON_CHOICES, 5)); assertEquals(5, SaverRule.cycle(SaverRule.ON_CHOICES, 50)); assertEquals(30, SaverRule.cycle(SaverRule.ON_CHOICES, 25)) }
+
+    @Test fun brightnessAndTimeoutAreOnlyLoweredWhenHigher() {
+        assertEquals(89, SaverRule.brightnessTarget(200)); assertNull(SaverRule.brightnessTarget(89)); assertNull(SaverRule.brightnessTarget(40))
+        assertEquals(15_000, SaverRule.timeoutTarget(60_000)); assertNull(SaverRule.timeoutTarget(15_000)); assertNull(SaverRule.timeoutTarget(10_000))
+    }
+    @Test fun systemValuesAreOnlyPutBackIfStillOurs() {
+        assertEquals(true, SaverRule.shouldRestore(89, 89)); assertEquals(false, SaverRule.shouldRestore(120, 89)); assertEquals(false, SaverRule.shouldRestore(89, -1))
+    }
 }

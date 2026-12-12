@@ -43,6 +43,8 @@ class HomeScreenController(
 
     lateinit var adapter: HomePagerAdapter
     var jiggling = false; private set
+    /** The edit-mode wobble pauses while the launcher is not on screen. */
+    fun setBackground(bg: Boolean) { jiggleAnim?.let { if (bg) it.pause() else if (it.isPaused) it.resume() } }
     private var jiggleAnim: ValueAnimator? = null
     private val main = Handler(Looper.getMainLooper())
 
