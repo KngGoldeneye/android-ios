@@ -31,7 +31,7 @@ object TallDigits {
         '1' to "M1,-.049 L1,1.049",      // the stem only; the flag is a thinner polygon added in build()
         '2' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 C1,.34 .3,.66 0,1 L1,1",
         '3' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 L1,.31 C1,.4 .85,.46 .42,.46 C.88,.46 1,.54 1,.65 L1,.875 C1,.965 .78,1 .5,1 C.22,1 0,.965 0,.875",
-        '4' to "M.64,1.049 L.64,-.049 L0,.78 L1,.78",
+        '4' to "M.66,1.049 L.66,-.049 L0,.78 L.96,.78",
         '5' to "M1,0 L.05,0 L.05,.44 C.22,.405 .4,.39 .55,.39 C.85,.39 1,.5 1,.68 L1,.875 C1,.965 .78,1 .5,1 C.22,1 0,.965 0,.875",
         '6' to "M.94,.12 C.94,.035 .76,0 .5,0 C.22,0 0,.035 0,.125 L0,.875 C0,.965 .22,1 .5,1 C.78,1 1,.965 1,.875 L1,.5 C1,.41 .8,.38 .5,.38 C.2,.38 0,.41 0,.5",
         '7' to "M0,0 L1,0 L.47,.8 C.42,.93 .4,.94 .4,1.049",
@@ -45,8 +45,9 @@ object TallDigits {
     fun build(text: String, w: Float): Result {
         val sw = w * 0.062f; val ch = w * 0.70f
         val cw = w * 0.21f; val c1 = w * 0.14f; val cc = w * 0.07f; val gap = w * 0.028f
-        val cells = text.map { it to (if (it == ':') cc else if (it == '1') c1 else if (it == '4') w * 0.235f else cw) }
-        var total = cells.sumOf { it.second.toDouble() }.toFloat() + gap * (cells.size - 1)
+        val cells = text.map { it to (if (it == ':') cc else if (it == '1') c1 else if (it == '4') w * 0.20f else cw) }
+        val oneExtra = w * 0.014f      // a little more room after each 1, so the 1s are not tighter than the 4s
+        var total = cells.sumOf { it.second.toDouble() }.toFloat() + gap * (cells.size - 1) + oneExtra * text.count { it == '1' }
         val k = minOf(1f, 0.78f * w / total); total *= k
         var x = -total / 2f
         val centre = Path(); val dots = Path()      // dots also carries the colons' circles and the 1's flag (filled shapes)
@@ -67,7 +68,7 @@ object TallDigits {
                     dots.moveTo(xl, yT); dots.lineTo(xl - len, yT + drop); dots.lineTo(xl - len, yT + drop + tv); dots.lineTo(xl, yT + tv); dots.close()
                 }
             }
-            x += cwK + gap * k
+            x += cwK + gap * k + (if (c == '1') oneExtra * k else 0f)
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER; strokeMiter = 1.6f }
         val out = Path(); stroke.getFillPath(centre, out); out.addPath(dots)
