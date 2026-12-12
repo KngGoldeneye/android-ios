@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mini Golf</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="menu"><h1 id="mt">Mini Golf</h1><p id="ms">One to four players, one phone.<br>Drag back from anywhere to aim and set power, then let go. Fewest strokes over nine holes wins.</p><div id="mx"><div class="seg" id="np"></div></div><button id="go">Tee off</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+const cv=$('#c'),ctx=cv.getContext('2d');
+const CW=100,CH=160,BR=1.8,CUP=3.4,MAXS=8;
+// each hole: tee, cup, par, walls (solid rectangles x,y,w,h), sand (slow rectangles)
+const HOLES=[
+ {par:2,tee:[50,140],cup:[50,24],walls:[],sand:[]},
+ {par:3,tee:[28,140],cup:[28,24],walls:[[0,72,68,8]],sand:[]},
+ {par:4,tee:[20,142],cup:[50,18],walls:[[0,100,72,8],[28,56,72,8]],sand:[]},
+ {par:3,tee:[50,142],cup:[50,20],walls:[[22,60,10,10],[68,60,10,10],[45,92,10,10]],sand:[]},
+ {par:3,tee:[50,142],cup:[50,24],walls:[],sand:[[0,62,100,34]]},
+ {par:3,tee:[50,142],cup:[50,20],walls:[[0,74,40,6],[60,74,40,6],[46,104,8,8]],sand:[]},
+ {par:3,tee:[50,142],cup:[50,40],walls:[[20,20,60,6],[20,20,6,44],[74,20,6,44]],sand:[[30,90,40,14]]},
+ {par:4,tee:[22,142],cup:[72,20],walls:[[10,98,48,6],[44,56,48,6],[78,104,10,10]],sand:[]},
+ {par:4,tee:[50,146],cup:[50,14],walls:[[20,104,8,8],[46,104,8,8],[72,104,8,8],[33,74,8,8],[59,74,8,8],[20,44,8,8],[46,44,8,8],[72,44,8,8]],sand:[]}];
+let W,H,dpr,s,ox,oy,np=2,hole=0,turn=0,strokes=[],tot=[],ball={x:0,y:0,vx:0,vy:0},st=0,state='menu',drag=null,msg='',flash='';
+const loop=Loop(tick);
+seg($('#np'),[1,2,3,4],np,v=>np=+v);
+function size(){const o=fitCanvas(cv);W=o.W;H=o.H;dpr=o.dpr;s=Math.min(W/CW,(H-52-6)/CH);ox=(W-CW*s)/2;oy=52;draw();}
+function start(){strokes=[];for(let i=0;i<np;i++)strokes.push([]);hole=0;turn=0;begin();}
+function begin(){const h=HOLES[hole];ball.x=h.tee[0];ball.y=h.tee[1];ball.vx=ball.vy=0;st=0;state='aim';msg='';draw();}
+function shoot(dx,dy,p){const m=Math.hypot(dx,dy);if(!m)return;ball.vx=dx/m*p*150;ball.vy=dy/m*p*150;st++;state='roll';loop.start();buzz(8);}
+function inSand(h){return h.sand.some(r=>ball.x>r[0]&&ball.x<r[0]+r[2]&&ball.y>r[1]&&ball.y<r[1]+r[3]);}
+function tick(dt){const h=HOLES[hole],n=Math.max(1,Math.ceil(150*dt/(BR*.6))),d=dt/n;
+  for(let i=0;i<n;i++){
+    ball.x+=ball.vx*d;ball.y+=ball.vy*d;
+    let sp=Math.hypot(ball.vx,ball.vy);
+    if(sp){const dec=(inSand(h)?230:55)*d,k=Math.max(0,sp-dec)/sp*Math.pow(.7,d);ball.vx*=k;ball.vy*=k;sp=Math.hypot(ball.vx,ball.vy);}
+    if(ball.x<BR){ball.x=BR;ball.vx=Math.abs(ball.vx)*.8;}if(ball.x>CW-BR){ball.x=CW-BR;ball.vx=-Math.abs(ball.vx)*.8;}
+    if(ball.y<BR){ball.y=BR;ball.vy=Math.abs(ball.vy)*.8;}if(ball.y>CH-BR){ball.y=CH-BR;ball.vy=-Math.abs(ball.vy)*.8;}
+    for(const r of h.walls){const cx=Math.max(r[0],Math.min(ball.x,r[0]+r[2])),cy=Math.max(r[1],Math.min(ball.y,r[1]+r[3])),dx=ball.x-cx,dy=ball.y-cy,dd=Math.hypot(dx,dy);
+      if(dd<BR&&dd>0){const nx=dx/dd,ny=dy/dd;ball.x=cx+nx*BR;ball.y=cy+ny*BR;const v=ball.vx*nx+ball.vy*ny;if(v<0){ball.vx-=1.8*v*nx;ball.vy-=1.8*v*ny;}}
+      else if(dd===0){ball.y=r[1]-BR;ball.vy=-Math.abs(ball.vy);}}
+    const cd=Math.hypot(ball.x-h.cup[0],ball.y-h.cup[1]);
+    if(cd<CUP&&(sp<95||cd<CUP*.45)){holed();return;}
+    if(sp<1.5){ball.vx=ball.vy=0;}
+  }
+  draw();
+  if(!ball.vx&&!ball.vy){loop.stop();if(st>=MAXS){holed(true);return;}state='aim';draw();}
+}
+function holed(gaveUp){loop.stop();state='wait';const h=HOLES[hole];if(!gaveUp){ball.x=h.cup[0];ball.y=h.cup[1];}ball.vx=ball.vy=0;strokes[turn][hole]=st;
+  flash=gaveUp?'Pick up — '+st+' strokes':st===1?'Hole in one!':st<=h.par-2?'Eagle!':st===h.par-1?'Birdie!':st===h.par?'Par':st===h.par+1?'Bogey':st+' strokes';buzz(20);draw();
+  setTimeout(next,1100);}
+function next(){flash='';turn++;if(turn>=np){turn=0;hole++;}
+  if(hole>=HOLES.length){state='menu';const t=strokes.map(a=>a.reduce((x,y)=>x+y,0)),par=HOLES.reduce((x,h)=>x+h.par,0),best=Math.min(...t);
+    showMenu(np===1?'Round complete':'Player '+(t.indexOf(best)+1)+' wins!',t.map((v,i)=>'Player '+(i+1)+': '+v+' strokes ('+(v-par>=0?'+':'')+(v-par)+')').join('<br>'),'Play again');draw();return;}
+  begin();}
+const COLS=['#f472b6','#38bdf8','#facc15','#4ade80'];
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#08210f';ctx.fillRect(0,0,W,H);
+  const h=HOLES[hole]||HOLES[0];ctx.fillStyle='#2e9b4a';ctx.fillRect(ox,oy,CW*s,CH*s);
+  ctx.fillStyle='#e0c47a';for(const r of h.sand)ctx.fillRect(ox+r[0]*s,oy+r[1]*s,r[2]*s,r[3]*s);
+  ctx.fillStyle='#fff';ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(ox+h.tee[0]*s,oy+h.tee[1]*s,3*s,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(ox+h.cup[0]*s,oy+h.cup[1]*s,CUP*s,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ox+h.cup[0]*s,oy+h.cup[1]*s);ctx.lineTo(ox+h.cup[0]*s,oy+(h.cup[1]-14)*s);ctx.stroke();ctx.fillStyle='#ff453a';ctx.beginPath();ctx.moveTo(ox+h.cup[0]*s,oy+(h.cup[1]-14)*s);ctx.lineTo(ox+(h.cup[0]+7)*s,oy+(h.cup[1]-11)*s);ctx.lineTo(ox+h.cup[0]*s,oy+(h.cup[1]-8)*s);ctx.fill();
+  ctx.fillStyle='#8b5a2b';for(const r of h.walls){rrect(ctx,ox+r[0]*s,oy+r[1]*s,r[2]*s,r[3]*s,3);ctx.fill();}
+  ctx.strokeStyle='#8b5a2b';ctx.lineWidth=4;ctx.strokeRect(ox-2,oy-2,CW*s+4,CH*s+4);
+  if(state!=='menu'||strokes.length){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ox+ball.x*s,oy+ball.y*s,BR*s,0,7);ctx.fill();ctx.strokeStyle=COLS[turn%4];ctx.lineWidth=2;ctx.stroke();}
+  if(drag&&state==='aim'){const dx=drag.x0-drag.x,dy=drag.y0-drag.y,m=Math.hypot(dx,dy),p=Math.min(1,m/(H*.22));if(m>1){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.setLineDash([5,6]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ox+ball.x*s,oy+ball.y*s);ctx.lineTo(ox+ball.x*s+dx/m*p*60*s,oy+ball.y*s+dy/m*p*60*s);ctx.stroke();ctx.setLineDash([]);}
+    ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(W*.1,H-12,W*.8,6);ctx.fillStyle=p>.75?'#ff453a':p>.4?'#ffd60a':'#30d158';ctx.fillRect(W*.1,H-12,W*.8*p,6);}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.font='600 14px -apple-system,Roboto,sans-serif';
+  if(state!=='menu')ctx.fillText('Hole '+(hole+1)+' of 9 · Par '+h.par+(np>1?' · Player '+(turn+1):'')+' · Strokes '+st,W/2,22);
+  if(flash){ctx.font='700 '+Math.round(W*.09)+'px -apple-system,Roboto,sans-serif';ctx.fillStyle='rgba(255,255,255,.95)';ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.fillText(flash,W/2,H/2);ctx.shadowBlur=0;}
+}
+addEventListener('pointerdown',e=>{if(menu.classList.contains('hide')&&state==='aim'){drag={x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY};draw();}});
+addEventListener('pointermove',e=>{if(drag){drag.x=e.clientX;drag.y=e.clientY;draw();}});
+addEventListener('pointerup',()=>{if(!drag)return;const dx=drag.x0-drag.x,dy=drag.y0-drag.y,m=Math.hypot(dx,dy);drag=null;if(m>12&&state==='aim')shoot(dx,dy,Math.min(1,m/(H*.22)));else draw();});
+addEventListener('pointercancel',()=>{drag=null;draw();});
+addEventListener('resize',size);size();
+window.__golf={get state(){return state},get hole(){return hole},get turn(){return turn},get strokes(){return strokes},get ball(){return ball},shoot,tick,get loop(){return loop.on},HOLES,set np(v){np=v},next,get st(){return st}};
+
+})();
+</script></body></html>

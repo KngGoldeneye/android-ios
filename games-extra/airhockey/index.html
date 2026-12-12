@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Air Hockey</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="menu"><h1 id="mt">Air Hockey</h1><p id="ms">Two players, one phone.<br>Slide your thumb on your own half and hit the puck into the other goal.<br>First to 7 wins.</p><div id="mx"></div><button id="go">Start</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+const cv=$('#c'),ctx=cv.getContext('2d');
+let W,H,dpr,R,PR,goalW,mal=[{x:0,y:0,vx:0,vy:0},{x:0,y:0,vx:0,vy:0}],puck={x:0,y:0,vx:0,vy:0},score=[0,0],state='menu',serve=1;
+const WIN=7,loop=Loop(tick),owner={};
+function size(){const o=fitCanvas(cv);W=o.W;H=o.H;dpr=o.dpr;R=W*.085;PR=W*.055;goalW=W*.4;reset();draw();}
+function reset(){mal[0].x=mal[1].x=W/2;mal[0].y=H*.16;mal[1].y=H*.84;mal[0].vx=mal[0].vy=mal[1].vx=mal[1].vy=0;puck.x=W/2;puck.y=serve>0?H*.62:H*.38;puck.vx=puck.vy=0;}
+function start(){score=[0,0];serve=1;reset();state='wait';draw();}
+function go(){if(state!=='wait')return;state='play';loop.start();}
+function tick(dt){
+  const sub=3,h=dt/sub;
+  for(let s=0;s<sub;s++){
+    puck.x+=puck.vx*h;puck.y+=puck.vy*h;
+    const k=Math.pow(.62,h);puck.vx*=k;puck.vy*=k;                 // friction on the table
+    if(puck.x<PR){puck.x=PR;puck.vx=Math.abs(puck.vx)*.92;}
+    if(puck.x>W-PR){puck.x=W-PR;puck.vx=-Math.abs(puck.vx)*.92;}
+    const inGoal=Math.abs(puck.x-W/2)<goalW/2-PR*.2;
+    if(puck.y<PR&&!inGoal){puck.y=PR;puck.vy=Math.abs(puck.vy)*.92;}
+    if(puck.y>H-PR&&!inGoal){puck.y=H-PR;puck.vy=-Math.abs(puck.vy)*.92;}
+    for(const m of mal){const dx=puck.x-m.x,dy=puck.y-m.y,d=Math.hypot(dx,dy),min=R+PR;
+      if(d<min&&d>0){const nx=dx/d,ny=dy/d;puck.x=m.x+nx*min;puck.y=m.y+ny*min;
+        const rv=(puck.vx-m.vx)*nx+(puck.vy-m.vy)*ny;
+        if(rv<0){puck.vx-=1.9*rv*nx;puck.vy-=1.9*rv*ny;}
+        const sp=Math.hypot(puck.vx,puck.vy),mx=W*2.6;if(sp>mx){puck.vx*=mx/sp;puck.vy*=mx/sp;}buzz(5);}}
+  }
+  for(const m of mal){m.vx*=.5;m.vy*=.5;}                           // a mallet that is not being dragged has stopped
+  if(puck.y<-PR){goal(1);return;} if(puck.y>H+PR){goal(0);return;}
+  draw();
+  if(Math.hypot(puck.vx,puck.vy)<4&&!Object.keys(owner).length){puck.vx=puck.vy=0;loop.stop();}   // nothing is moving: stop the loop until someone touches the screen
+}
+function goal(who){loop.stop();score[who]++;serve=who===0?-1:1;state='wait';buzz(25);reset();draw();
+  if(score[who]>=WIN){state='menu';showMenu((who===0?'Top':'Bottom')+' player wins!',score[0]+' – '+score[1],'Play again');}}
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#0b1b33';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(125,211,252,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();
+  ctx.beginPath();ctx.arc(W/2,H/2,W*.17,0,7);ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(W/2-goalW/2,0,goalW,6);ctx.fillRect(W/2-goalW/2,H-6,goalW,6);
+  ctx.font='700 '+Math.round(W*.2)+'px -apple-system,Roboto,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(255,255,255,.12)';
+  ctx.save();ctx.translate(W*.82,H*.34);ctx.rotate(Math.PI);ctx.fillText(score[0],0,0);ctx.restore();ctx.fillText(score[1],W*.82,H*.66);
+  [['#f472b6',0],['#38bdf8',1]].forEach(([c,i])=>{const m=mal[i];ctx.fillStyle=c;ctx.beginPath();ctx.arc(m.x,m.y,R,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(m.x,m.y,R*.45,0,7);ctx.fill();});
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(puck.x,puck.y,PR,0,7);ctx.fill();
+  if(state==='wait'){ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='600 '+Math.round(W*.045)+'px -apple-system,Roboto,sans-serif';ctx.fillText('Touch to start',W/2,H/2+PR*3.2);}
+}
+function mv(e){const i=owner[e.pointerId];if(i==null)return;const m=mal[i];
+  const nx=Math.max(R,Math.min(W-R,e.clientX)),ny=i===0?Math.max(R,Math.min(H/2-R,e.clientY)):Math.max(H/2+R,Math.min(H-R,e.clientY));
+  m.vx=(nx-m.x)*18;m.vy=(ny-m.y)*18;m.x=nx;m.y=ny;if(state==='play'&&!loop.on)loop.start();else if(state!=='play')draw();}
+addEventListener('pointerdown',e=>{if(!menu.classList.contains('hide'))return;owner[e.pointerId]=e.clientY<H/2?0:1;go();mv(e);});
+addEventListener('pointermove',mv);addEventListener('pointerup',e=>{delete owner[e.pointerId];});addEventListener('pointercancel',e=>{delete owner[e.pointerId];});
+addEventListener('resize',size);size();
+window.__air={get state(){return state},get score(){return score},get loop(){return loop.on},tick,puck,mal,goalW:()=>goalW,W:()=>W,H:()=>H,go};
+
+})();
+</script></body></html>

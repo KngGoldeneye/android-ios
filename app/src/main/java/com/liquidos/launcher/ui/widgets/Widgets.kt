@@ -227,8 +227,12 @@ abstract class BaseWidget(ctx: Context) : LiquidGlassView(ctx), SystemStateMonit
 }
 
 class ClockWidget(ctx: Context) : BaseWidget(ctx) {
-    private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 1000 - System.currentTimeMillis() % 1000) } }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); post(tick) }
+    // ticks only while the window is visible (not when another app or the screen-off is in front), and once a minute when there is no second hand to move
+    private val tick = object : Runnable { override fun run() { if (windowVisibility != VISIBLE) return; invalidate(); postDelayed(this, nextTickMs()) } }
+    private fun showSeconds() = options["seconds"] != "off" && !com.liquidos.launcher.core.UltraSaver.active
+    private fun nextTickMs(): Long { val now = System.currentTimeMillis(); return if (showSeconds()) 1000 - now % 1000 else 60_000 - now % 60_000 }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); removeCallbacks(tick); if (visibility == VISIBLE) post(tick) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(tick); post(tick) }
     override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
     override fun onTap() { actions?.openClock() }
 
@@ -261,7 +265,7 @@ class ClockWidget(ctx: Context) : BaseWidget(ctx) {
         p.strokeCap = Paint.Cap.ROUND
         hand(c, cx, cy, (hr + min / 60f) * 30f, r * 0.5f, r * 0.07f, ink)
         hand(c, cx, cy, (min + sec / 60f) * 6f, r * 0.78f, r * 0.05f, ink)
-        if (options["seconds"] != "off") hand(c, cx, cy, sec * 6f, r * 0.86f, r * 0.02f, 0xFFFF9500.toInt(), tail = r * 0.18f)
+        if (showSeconds()) hand(c, cx, cy, sec * 6f, r * 0.86f, r * 0.02f, 0xFFFF9500.toInt(), tail = r * 0.18f)
         p.color = 0xFFFF9500.toInt(); c.drawCircle(cx, cy, r * 0.05f, p)
         p.color = Color.WHITE; c.drawCircle(cx, cy, r * 0.02f, p)
     }

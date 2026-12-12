@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Solitaire</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+#bar{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+#t{position:absolute;left:0;right:0;top:44px;bottom:60px}
+.c{position:absolute;border-radius:6px;background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.55);font-weight:700;overflow:hidden;touch-action:manipulation}
+.c.red{color:#d70015}.c.dn{background:linear-gradient(135deg,#1d4ed8,#1e3a8a);box-shadow:inset 0 0 0 3px #fff,0 1px 3px rgba(0,0,0,.55)}
+.c .a{position:absolute;left:5%;top:2%;line-height:1}.c .m{position:absolute;right:8%;bottom:6%;line-height:1;opacity:.85}
+.c.sel{outline:3px solid #ffd60a;z-index:50}
+.slot{position:absolute;border-radius:6px;border:2px dashed rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.3)}
+#row{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;gap:10px;align-items:center;justify-content:center}#row button{padding:10px 18px;min-height:42px;font-size:16px}
+#row button:disabled{opacity:.35}
+body{background:#0b5d3b}
+</style></head><body>
+<div id="bar">Solitaire</div><div id="t"></div>
+<div id="row"><button id="undo" class="alt">Undo</button><button id="auto" class="alt" disabled>Auto-finish</button><button id="new" class="alt">New</button></div>
+<div id="menu"><h1 id="mt">Solitaire</h1><p id="ms">Classic Klondike. Tap a card, then tap where it goes.<br>Tap a selected card again to send it up to the foundations. Build all four suits from Ace to King.</p><div id="mx"></div><button id="go">Deal</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+const SU=['♠','♥','♦','♣'],RK=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'],isRed=s=>s===1||s===2;
+let G,hist,sel=null,moves=0,won=false;const T=$('#t');
+function deal(){const d=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)d.push({s,r,up:false});
+  for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}
+  const tab=[];for(let c=0;c<7;c++){tab.push(d.splice(0,c+1));tab[c][c].up=true;}
+  G={stock:d,waste:[],found:[[],[],[],[]],tab};hist=[];sel=null;moves=0;won=false;}
+const snap=()=>hist.push(JSON.stringify({G,moves}));
+function undo(){if(!hist.length)return;const o=JSON.parse(hist.pop());G=o.G;moves=o.moves;sel=null;won=false;render();}
+let cw,ch,gap,x0;
+function layout(){const W=T.clientWidth||innerWidth;gap=Math.max(3,W*.014);cw=(W-gap*8)/7;ch=cw*1.38;x0=gap;}
+const colX=c=>x0+c*(cw+gap);
+function el(card,x,y,z,key,extra){const d=document.createElement('div');d.className='c'+(card.up?(isRed(card.s)?' red':''):' dn')+(extra||'');d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+cw+'px;height:'+ch+'px;z-index:'+z;d.dataset.k=key;
+  if(card.up){d.innerHTML='<span class="a" style="font-size:'+cw*.3+'px">'+RK[card.r]+SU[card.s]+'</span><span class="m" style="font-size:'+cw*.52+'px">'+SU[card.s]+'</span>';}return d;}
+function slot(x,y,key,txt){const d=document.createElement('div');d.className='slot';d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+cw+'px;height:'+ch+'px;font-size:'+cw*.5+'px';d.dataset.k=key;d.textContent=txt||'';return d;}
+function render(){layout();T.innerHTML='';
+  T.appendChild(slot(colX(0),4,'stock','↺'));G.stock.length&&T.appendChild(el({up:false},colX(0),4,1,'stock'));
+  T.appendChild(slot(colX(1),4,'waste'));if(G.waste.length){const c=G.waste[G.waste.length-1];T.appendChild(el(c,colX(1),4,2,'w',sel&&sel.from==='w'?' sel':''));}
+  for(let f=0;f<4;f++){T.appendChild(slot(colX(3+f),4,'f'+f,SU[f]));const p=G.found[f];if(p.length)T.appendChild(el(p[p.length-1],colX(3+f),4,2,'f'+f,sel&&sel.from==='f'&&sel.f===f?' sel':''));}
+  const top=ch+14,avail=T.clientHeight-top-6;
+  for(let c=0;c<7;c++){const col=G.tab[c];T.appendChild(slot(colX(c),top,'t'+c));
+    let ups=col.filter(x=>x.up).length,dns=col.length-ups,dd=ch*.14,du=ch*.3;const need=dns*dd+Math.max(0,ups-1)*du+ch;if(need>avail){const k=(avail-ch)/(need-ch);dd*=k;du*=k;}
+    let y=top;col.forEach((card,i)=>{const issel=sel&&sel.from==='t'&&sel.c===c&&i>=sel.i;T.appendChild(el(card,colX(c),y,10+i,'t'+c+'.'+i,issel?' sel':''));y+=card.up?du:dd;});}
+  $('#bar').textContent='Moves '+moves+(won?' — you win!':'');
+  $('#auto').disabled=!canAuto()||won;$('#undo').disabled=!hist.length;}
+const topOf=f=>G.found[f][G.found[f].length-1];
+function canFound(card){const p=G.found[card.s];return card.r===p.length+1;}
+function canTab(card,c){const col=G.tab[c];if(!col.length)return card.r===13;const t=col[col.length-1];return t.up&&isRed(t.s)!==isRed(card.s)&&t.r===card.r+1;}
+function cardsOf(s){if(s.from==='w')return[G.waste[G.waste.length-1]];if(s.from==='f')return[topOf(s.f)];return G.tab[s.c].slice(s.i);}
+function take(s){if(s.from==='w')return[G.waste.pop()];if(s.from==='f')return[G.found[s.f].pop()];return G.tab[s.c].splice(s.i);}
+function after(){G.tab.forEach(col=>{if(col.length&&!col[col.length-1].up)col[col.length-1].up=true;});moves++;sel=null;
+  if(G.found.every(p=>p.length===13)){won=true;buzz([20,40,20]);render();setTimeout(()=>showMenu('You win!','Solved in '+moves+' moves','Deal again'),700);return;}render();}
+function toFound(s){const cs=cardsOf(s);if(cs.length!==1||!cs[0].up||!canFound(cs[0]))return false;snap();const c=take(s)[0];G.found[c.s].push(c);after();return true;}
+function toTab(s,c){const cs=cardsOf(s);if(!cs[0].up||!canTab(cs[0],c)||(s.from==='t'&&s.c===c))return false;snap();const m=take(s);G.tab[c].push(...m);after();return true;}
+function tap(k){if(won||!menu.classList.contains('hide'))return;
+  if(k==='stock'){snap();if(G.stock.length){const c=G.stock.pop();c.up=true;G.waste.push(c);}else{while(G.waste.length){const c=G.waste.pop();c.up=false;G.stock.push(c);}}sel=null;moves++;render();return;}
+  let t=null;
+  if(k==='w'){if(G.waste.length)t={from:'w'};}
+  else if(k[0]==='f'&&k.length===2){const f=+k[1];if(sel&&sel.from!=='f'){if(toFound(sel))return;}if(G.found[f].length)t={from:'f',f};}
+  else if(k[0]==='t'){const[cs,is]=k.slice(1).split('.'),c=+cs;
+    if(sel&&toTab(sel,c))return;
+    if(is!==undefined){const i=+is;if(G.tab[c][i].up)t={from:'t',c,i};}}
+  if(t&&sel&&JSON.stringify(sel)===JSON.stringify(t)){if(!toFound(t))for(let c=0;c<7;c++)if(!(t.from==='t'&&t.c===c)&&cardsOf(t)[0].up&&canTab(cardsOf(t)[0],c)&&(G.tab[c].length||t.from!=='t'||t.i>0)){toTab(t,c);return;}sel=null;render();return;}
+  sel=t;render();}
+function canAuto(){return!G.stock.length&&!G.waste.length&&G.tab.every(c=>c.every(x=>x.up));}
+function auto(){if(!canAuto()||won)return;let moved=false;
+  for(let c=0;c<7&&!moved;c++){const col=G.tab[c];if(col.length&&canFound(col[col.length-1])){toFound({from:'t',c,i:col.length-1});moved=true;}}
+  if(moved&&!won)setTimeout(auto,110);}
+T.addEventListener('click',e=>{const d=e.target.closest('[data-k]');if(d)tap(d.dataset.k);});
+$('#undo').onclick=undo;$('#auto').onclick=auto;$('#new').onclick=()=>{deal();render();};
+function start(){deal();render();}
+addEventListener('resize',render);deal();render();
+window.__sol={get G(){return G},tap,deal,render,canFound,canTab,auto,get won(){return won},get moves(){return moves},undo,set G(v){G=v;render();},start};
+
+})();
+</script></body></html>

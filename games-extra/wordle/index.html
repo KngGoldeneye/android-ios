@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Word Guess</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+body{display:flex;flex-direction:column;align-items:center}
+#bar{height:44px;width:100%;flex:none;display:flex;align-items:center;justify-content:center;padding:0 52px;font-size:15px;font-weight:600;text-align:center}
+#grid{flex:1 1 0;min-height:0;display:grid;grid-template-rows:repeat(6,1fr);gap:6px;padding:4px 0;aspect-ratio:5/6;max-width:100%;width:min(88vw,calc((100vh - 44px - 190px)*5/6))}
+.r{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.t{border:2px solid #3a3f4d;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(18px,7vw,32px);text-transform:uppercase;transition:background .25s,border-color .25s}
+.t.f{border-color:#7b8194}.t.c{background:#30a84b;border-color:#30a84b}.t.p{background:#c9a227;border-color:#c9a227}.t.a{background:#3a3a3c;border-color:#3a3a3c}
+.t.pop{animation:pop .12s}@keyframes pop{50%{transform:scale(1.1)}}
+.r.shake{animation:sh .35s}@keyframes sh{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#toast{position:absolute;top:50px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:8px 14px;border-radius:10px;font-weight:700;font-size:14px;opacity:0;transition:opacity .2s;z-index:4;pointer-events:none}#toast.on{opacity:1}
+#kb{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 4px 10px;width:100%;max-width:520px;touch-action:manipulation}
+.kr{display:flex;gap:4px;justify-content:center}.kr button{flex:1;max-width:44px;min-width:0;padding:0;height:46px;min-height:0;font-size:15px;border-radius:7px;background:rgba(255,255,255,.18)}
+.kr button.w{flex:1.6;max-width:66px;font-size:12px}.kr button.c{background:#30a84b}.kr button.p{background:#c9a227}.kr button.a{background:#3a3a3c;color:#888}
+</style></head><body>
+<div id="bar">Word Guess</div><div id="toast"></div><div id="grid"></div><div id="kb"></div>
+<div id="menu"><h1 id="mt">Word Guess</h1><p id="ms">Guess the hidden five-letter word in six tries.<br>Green: right letter, right place. Yellow: right letter, wrong place. Grey: not in the word.</p><div id="mx"></div><button id="go">Play</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+const ANS='about above actor adult after again agree alarm alive allow alone angry apple arrow aside avoid awake badge baker beach beard beast begin being below bench birth black blame blank blind block blood board boost bread break brick bride brief bring broad brown brush build candy carry catch cause chain chair chalk charm chase cheap check cheek chess chest chief child chill choir clean clear clerk click cliff climb clock close cloud coach coast color couch count court cover crack craft crane crash cream crisp cross crowd crown curve dance daily death depth dirty doubt dozen draft drain drama dream dress drink drive eagle early earth eight elbow empty enemy enjoy enter equal error event every exact extra faith false fault feast fence fever field fifth fight final first flame flash fleet flood floor flour focus force forth found frame fresh front fruit funny ghost giant given glass globe glory grace grade grain grand grant grape grass great green greet group guard guess guest guide habit happy heart heavy hello horse hotel house human humor ideal image index inner input issue ivory jelly jewel joint juice knife knock label large laser later laugh layer learn lemon level light limit lunch magic major maple march match maybe mayor media metal might minor mixed model money month moral motor mount mouse mouth movie music naked nerve never newly night noble noise north novel nurse ocean offer olive onion opera orbit order other outer owner paint panel paper party pasta patch pause peace pearl phone photo piano piece pilot pitch pizza place plain plane plant plate plaza point polar pound power press price pride prime print prize proof proud pulse quick quiet quote radio raise range rapid ratio reach ready realm relax reply right river robot rocky rough round route royal rural salad scale scare scene scope score sense serve seven shade shake shape share sharp sheep sheet shelf shell shift shine shirt shock shoot shore short shout sight skill skirt sleep slice slide small smart smell smile smoke snake solid solve sound south space spare speak speed spell spend spice spike split spoon sport spray squad stack staff stage stair stamp stand stare start state steam steel stick still stock stone store storm story stove straw strip study sugar suite sunny super sweet swing sword table taste teach teeth thank theme thick thing think third three throw thumb tiger tight timer title toast today tooth topic total touch tough tower trace track trade trail train treat trend trial tribe trick truck truly trust truth tulip twice uncle under union unity until upper urban usage usual valid value video virus visit vital vocal voice waste watch water wheel where which while white whole whose woman world worry worth would write wrong yacht young youth zebra';
+const WORDS=ANS.split(' ');
+let ans,rows,cur,over,keys;const grid=$('#grid'),kb=$('#kb'),toastEl=$('#toast');
+const KR=['QWERTYUIOP','ASDFGHJKL','+ZXCVBNM-'];
+KR.forEach(r=>{const d=document.createElement('div');d.className='kr';r.split('').forEach(ch=>{const b=document.createElement('button');if(ch==='+'){b.textContent='ENTER';b.dataset.k='ENTER';b.className='w';}else if(ch==='-'){b.textContent='⌫';b.dataset.k='BACK';b.className='w';}else{b.textContent=ch;b.dataset.k=ch;}d.appendChild(b);});kb.appendChild(d);});
+for(let i=0;i<6;i++){const r=document.createElement('div');r.className='r';for(let j=0;j<5;j++){const t=document.createElement('div');t.className='t';r.appendChild(t);}grid.appendChild(r);}
+function toast(m){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('on'),1200);}
+function score(g,a){const res=Array(5).fill('a'),used=Array(5).fill(false);for(let i=0;i<5;i++)if(g[i]===a[i]){res[i]='c';used[i]=true;}
+  for(let i=0;i<5;i++)if(res[i]!=='c'){const j=[...a].findIndex((ch,k)=>ch===g[i]&&!used[k]);if(j>=0){res[i]='p';used[j]=true;}}return res;}
+function paint(){[...grid.children].forEach((r,i)=>[...r.children].forEach((t,j)=>{const g=rows[i];if(i<rows.length){t.textContent=g.w[j];t.className='t '+g.s[j];}else if(i===rows.length){const ch=cur[j]||'';t.textContent=ch;t.className='t'+(ch?' f':'');}else{t.textContent='';t.className='t';}}));
+  kb.querySelectorAll('button').forEach(b=>{const k=keys[b.dataset.k];b.classList.remove('c','p','a');if(k)b.classList.add(k);});}
+function press(k){if(over||!menu.classList.contains('hide'))return;
+  if(k==='BACK'){cur=cur.slice(0,-1);}
+  else if(k==='ENTER'){if(cur.length<5){toast('Not enough letters');grid.children[rows.length].classList.add('shake');setTimeout(()=>grid.children[rows.length]&&grid.children[rows.length].classList.remove('shake'),400);return;}
+    const s=score(cur,ans);rows.push({w:cur,s});s.forEach((v,i)=>{const o=keys[cur[i]];if(v==='c'||(v==='p'&&o!=='c')||(v==='a'&&!o))keys[cur[i]]=v;});
+    const win=cur===ans;cur='';buzz(6);paint();
+    if(win||rows.length>=6){over=win?'win':'lose';setTimeout(()=>showMenu(win?'You got it!':'Out of tries','The word was <b>'+ans.toUpperCase()+'</b>'+(win?'<br>Solved in '+rows.length+' '+(rows.length===1?'try':'tries'):''),'New word'),900);}return;}
+  else if(cur.length<5&&/^[A-Z]$/.test(k)){cur+=k.toLowerCase();}
+  paint();$('#grid').children[rows.length]&&0;}
+function start(){ans=WORDS[Math.floor(Math.random()*WORDS.length)];rows=[];cur='';over='';keys={};paint();}
+kb.addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k);});
+addEventListener('keydown',e=>{if(e.key==='Enter')press('ENTER');else if(e.key==='Backspace')press('BACK');else if(/^[a-z]$/i.test(e.key))press(e.key.toUpperCase());});
+start();
+window.__wordle={press,score,WORDS,get ans(){return ans},set ans(v){ans=v;},get over(){return over},get rows(){return rows},start,type:w=>{w.toUpperCase().split('').forEach(press);}};
+
+})();
+</script></body></html>

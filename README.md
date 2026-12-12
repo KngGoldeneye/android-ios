@@ -101,6 +101,17 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 
 Not done yet from the earlier list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
 
+## Battery on a small LCD phone
+
+On an LCD the backlight is the big cost (dark pixels still use it), then wakeups. What the launcher does about it:
+
+- **Ultra Saver** (Control Center tile / Accessibility): Reduce Transparency + Reduce Motion, plus, if *Modify System Settings* is granted, system brightness capped at 35% and the screen timeout shortened to 15 s. It only lowers values that are higher, and only puts back what is still the value it set (`SaverRule`, unit-tested). Without the permission it only does the first part.
+- **Lock Screen dims after 4 s instead of 9 s while on battery** (*Dim sooner on battery*). The dimmed state drops the panel to its minimum backlight. Android 9 gives a launcher no permission-free way to switch the screen fully off, so that is as far as it goes; the system screen timeout (15 s in Ultra Saver) does the rest.
+- **No idle wakeups when you are not looking:** the analogue clock, the live-activity cards, the Dynamic Island and the edit-mode wobble stop while the launcher's window is hidden (another app or screen off). The clock ticks once a minute when it has no second hand (seconds off, or Ultra Saver).
+- **Weather** is kept for 2 hours, and is not fetched in the background at 20% battery or lower (when not charging), with Data Saver on, or in Ultra Saver; tapping the widget still refreshes (`WeatherPolicy`, unit-tested).
+- **Usage stats** (Siri Suggestions, Screen Time) are only read when Spotlight, the App Library or Screen Time is opened, at most every 5 minutes (every 30 in Ultra Saver); never on a timer.
+- **Games** drop to about 20 fps in Android's battery saver or Ultra Saver: the games' own loops use `LiquidHost.lowPower()`, and any game that uses `requestAnimationFrame` is capped by a script the Games app injects.
+
 ## Games app
 
 The launcher has its own **Games** app (the rocket icon), laid out like the iOS Games app: **Home** (a featured game, then the rest by
@@ -114,12 +125,34 @@ the screen width, so it looks the same on the 3" phone as on a big one.
 - **Built in or downloaded.** Snake, Tiles and Memory ship in the APK. The others are *packs* (a small zip each) fetched when you tap Get
   and deleted when you tap Remove, so they use no space until you want them. A download must match the size and sha256 in the catalog, is
   unpacked only into the app's own games folder (no `..`, only allowed file types, size limits, atomic replace), and a failed update keeps
-  the old copy (see `PackInstallerTest`). Until the games repo is public, `baseUrl` in `games.json` is empty and the launcher installs
-  from test copies bundled in `assets/packs`; once it is public, set `baseUrl` and delete `assets/packs` to shrink the APK.
-- **16 games.** Built in: Snake, Tiles, Memory. Downloads: Minesweeper, Sudoku, Lights Out, Slide 15, Breakout (solo) and the games below.
+  the old copy (see `PackInstallerTest`). Downloads come from `baseUrl` in `games.json` (the games site, https only); if it can't be reached the
+  launcher falls back to a copy bundled in `assets/packs`, if there is one. The site is live, so the APK no longer bundles any (sync with
+  `--no-bundle-packs`), which is what actually saves the space: a download game takes no room until you tap Get.
+- **New games without a new APK.** When the Games app opens (at most every 6 hours, or *Check for new games* in its settings) it reads the published
+  `games.json`. That catalog can only add or update downloadable games: built-in games and `baseUrl` always come from the APK, and every entry
+  is validated and needs a real size and sha256 (see `GameCatalogTest`).
+- **27 games.** Built in: Snake, Tiles, Memory. Downloads (solo): Minesweeper, Sudoku, Lights Out, Slide 15, Breakout, Solitaire, Hangman, Word Guess, Ball Run, and the games below.
+- **Import HTML / ZIP.** *Library → Import HTML / ZIP* opens the system file picker (Storage Access Framework, so no storage permission) for a single `.html`
+  page or a `.zip` web bundle (index.html at the top, or inside one folder, or a single other .html page) from the phone or the SD card, asks for a title, and
+  copies it with a small buffer into `games/local-xxxxxxxx` (on the SD card when *Downloads on SD card* is on). It is listed under *Imported* with its size, a
+  **Heavy** badge if flagged, and Play / Remove. Before importing it looks at the size, the first 64 KB of a page or a zip's list of entries (read by seeking, nothing
+  unpacked) and warns about: over 20 MB (or over 40 MB unpacked), WebAssembly or a heavy 3D engine (`.wasm`, `AGFzbQ`, Emscripten, Unity, Babylon, three.js, ...), and
+  storage (blocked below 2.5x the archive in free space; a warning if it would take over 15% of the phone's free space). Limits: 150 MB unpacked, 5000 files, no `..` or
+  absolute paths, no hidden files, no program files (`.apk .so .jar ...`); the real bytes written are counted. Playing a heavy imported game on a phone with 2 GB of RAM or
+  less (or low memory), or in battery saver, shows a heads-up with *Don't warn again for this game*. Imported pages run with no internet access, with file access only inside the games folders
+  (`LocalGameImporter`, `LocalIndex`, `ImportSource`; unit-tested). They can be big, so *Remove all downloads* leaves them alone.
+- **Search.** Home and Together have a search field: every word must match a game's title, subtitle, description, category or players line ("chess", "2 players", "offline"), title matches first (`GameSearch`, unit-tested).
+- **Downloads on the SD card.** In Games settings, *Downloads on SD card* moves the downloaded games to the app's own folder on a removable card
+  (`getExternalFilesDirs`, so no storage permission is needed) and keeps new downloads there. Take the card out and the games show as not
+  downloaded until it is back; the setting is only offered while a card is mounted. The move is copy, check size, swap, then delete (`PackInstaller.moveAll`).
+- **Ultra Saver.** A Control Center tile (add it with the edit mode) and an Accessibility switch that turn on Reduce Transparency and Reduce Motion
+  together, and put your own choices back when it is switched off. *Turn on automatically* does it by itself when the charge drops to a level you choose (*Turn on at*, 20% to start with, tap to step through 5–50%) and
+  releases it at *Turn off at* (25% to start with, always above the on level) or, if *Turn off when charging* is on, as soon as you plug in; it only releases a saver
+  that it turned on itself (`SaverRule`, unit-tested). The same options are in the tile's long-press panel. The preview has the tile and the sliders too.
+- **Two players on one phone.** 8-Ball Pool, Chess, Checkers, Archery, Ping Pong and Air Hockey; Mini Golf takes 1 to 4 players taking turns.
 - **2, 3 and 4 players.** Tic-Tac-Toe, Connect Four, Reversi and Mancala (2), Dots & Boxes and Snakes & Ladders (2 to 4) work on one phone or online;
-  Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo): create a
-  room, share the 5-letter code, friends join.
+  Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo, running on Render; its address ships as the default in `games.json`, and Games settings can
+  override it): create a room, share the 5-letter code, friends join.
 - **Light on the battery and processor.** Turn-based games are event-driven (nothing runs while you think); Pong's loop runs only during a
   rally at 30 fps (20 when battery saver is on); animations are short and finite; and the launcher pauses all page timers whenever the Games
   app is in the background. The 3" 480 x 854 screen and small ones down to 320 x 568 are tested for every game.

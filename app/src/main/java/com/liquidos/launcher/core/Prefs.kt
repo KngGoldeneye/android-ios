@@ -15,6 +15,7 @@ object Prefs {
 
     private lateinit var sp: SharedPreferences
     private lateinit var appCtx: Context
+    fun context(): Context? = if (::appCtx.isInitialized) appCtx else null
     private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
     private val spListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key != null) listeners.forEach { it(key) }
@@ -166,6 +167,66 @@ object Prefs {
     var reduceMotion: Boolean
         get() = sp.getBoolean("a11y_motion", false)
         set(v) = sp.edit().putBoolean("a11y_motion", v).apply()
+    /** Game downloads live in the app's folder on the SD card (when one is mounted) instead of phone storage. */
+    var gamesOnSd: Boolean
+        get() = sp.getBoolean("games_on_sd", false)
+        set(v) = sp.edit().putBoolean("games_on_sd", v).apply()
+
+    // Ultra Saver (Control Center tile): Reduce Transparency + Reduce Motion together, see UltraSaver
+    var saverActive: Boolean
+        get() = sp.getBoolean("saver_active", false)
+        set(v) = sp.edit().putBoolean("saver_active", v).apply()
+    /** Turn Ultra Saver on by itself at 20% (and off again when charging or above 25%). */
+    var saverAuto: Boolean
+        get() = sp.getBoolean("saver_auto", true)
+        set(v) = sp.edit().putBoolean("saver_auto", v).apply()
+    /** Charge (percent) at or below which Ultra Saver turns itself on, and the charge at which it turns itself off again. */
+    var saverOnAt: Int
+        get() = sp.getInt("saver_on_at", 20)
+        set(v) = sp.edit().putInt("saver_on_at", v).apply()
+    var saverOffAt: Int
+        get() = sp.getInt("saver_off_at", 25)
+        set(v) = sp.edit().putInt("saver_off_at", v).apply()
+    /** Also turn an automatic Ultra Saver off as soon as the phone is charging. */
+    var saverOffOnCharge: Boolean
+        get() = sp.getBoolean("saver_off_charge", true)
+        set(v) = sp.edit().putBoolean("saver_off_charge", v).apply()
+    /** While Ultra Saver is on, also lower the system brightness to 35% and shorten the screen timeout to 15 s (needs Modify System Settings). Your values come back afterwards. */
+    var saverDimScreen: Boolean
+        get() = sp.getBoolean("saver_dim", true)
+        set(v) = sp.edit().putBoolean("saver_dim", v).apply()
+    var saverShortTimeout: Boolean
+        get() = sp.getBoolean("saver_timeout", true)
+        set(v) = sp.edit().putBoolean("saver_timeout", v).apply()
+    // what Ultra Saver changed in the system settings (-1 = nothing), so it only puts back what is still its own
+    var saverSetBrightness: Int
+        get() = sp.getInt("saver_set_b", -1)
+        set(v) = sp.edit().putInt("saver_set_b", v).apply()
+    var saverPrevBrightness: Int
+        get() = sp.getInt("saver_prev_b", 128)
+        set(v) = sp.edit().putInt("saver_prev_b", v).apply()
+    var saverPrevBrightMode: Int
+        get() = sp.getInt("saver_prev_bm", 0)
+        set(v) = sp.edit().putInt("saver_prev_bm", v).apply()
+    var saverSetTimeout: Int
+        get() = sp.getInt("saver_set_t", -1)
+        set(v) = sp.edit().putInt("saver_set_t", v).apply()
+    var saverPrevTimeout: Int
+        get() = sp.getInt("saver_prev_t_ms", 30000)
+        set(v) = sp.edit().putInt("saver_prev_t_ms", v).apply()
+    /** On the Lock Screen, dim after 4 s instead of 9 s while on battery. */
+    var lockDimSooner: Boolean
+        get() = sp.getBoolean("lock_dim_sooner", true)
+        set(v) = sp.edit().putBoolean("lock_dim_sooner", v).apply()
+    var saverByAuto: Boolean
+        get() = sp.getBoolean("saver_by_auto", false)
+        set(v) = sp.edit().putBoolean("saver_by_auto", v).apply()
+    var saverPrevTransparency: Boolean
+        get() = sp.getBoolean("saver_prev_t", false)
+        set(v) = sp.edit().putBoolean("saver_prev_t", v).apply()
+    var saverPrevMotion: Boolean
+        get() = sp.getBoolean("saver_prev_m", false)
+        set(v) = sp.edit().putBoolean("saver_prev_m", v).apply()
     /** Stronger glass edges, opaque-ish tint and darker secondary text. */
     var increaseContrast: Boolean
         get() = sp.getBoolean("a11y_contrast", false)

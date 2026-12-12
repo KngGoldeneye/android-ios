@@ -28,6 +28,17 @@ internal fun IosSettingsActivity.buildAccessibility(): View = scrollPage {
     section("Motion", "Reduce Motion removes bounce from every spring, turns off wallpaper parallax and shortens transitions.") {
         switchRow("Reduce Motion", Glyphs.G.HAND, 0xFF007AFF.toInt(), Prefs.reduceMotion) { Prefs.reduceMotion = it }
     }
+    section("Battery", "Ultra Saver turns on Reduce Transparency and Reduce Motion together to cut shader work and animations. Tap Turn on at and Turn off at to choose the charge levels (20% and 25% to start with). Your own choices are put back when it turns off.") {
+        switchRow("Ultra Saver", Glyphs.G.BATTERY, 0xFF30D158.toInt(), com.liquidos.launcher.core.UltraSaver.active) { com.liquidos.launcher.core.UltraSaver.set(it) }
+        switchRow("Turn on automatically", Glyphs.G.BATTERY, 0xFF30D158.toInt(), Prefs.saverAuto) { Prefs.saverAuto = it; com.liquidos.launcher.core.UltraSaver.recheck() }
+        row("Turn on at", value = "${Prefs.saverOnAt}%", chevron = false, onClick = { com.liquidos.launcher.core.UltraSaver.cycleOnAt(); rebuildTop { buildAccessibility() } })
+        row("Turn off at", value = "${Prefs.saverOffAt}%", chevron = false, onClick = { com.liquidos.launcher.core.UltraSaver.cycleOffAt(); rebuildTop { buildAccessibility() } })
+        switchRow("Turn off when charging", Glyphs.G.BATTERY, 0xFF30D158.toInt(), Prefs.saverOffOnCharge) { Prefs.saverOffOnCharge = it; com.liquidos.launcher.core.UltraSaver.recheck() }
+    }
+    section("Ultra Saver also", if (Settings.System.canWrite(this@buildAccessibility)) "Brightness is only lowered if it is above 35%, and the screen timeout only if it is longer than 15 seconds. Both go back to what they were when Ultra Saver turns off, unless you changed them meanwhile." else "These need Modify System Settings (Settings → Display → Modify System Settings). Until then Ultra Saver only reduces transparency and motion.") {
+        switchRow("Lower brightness to 35%", Glyphs.G.SUN, 0xFFFF9500.toInt(), Prefs.saverDimScreen) { Prefs.saverDimScreen = it }
+        switchRow("Screen timeout 15 seconds", Glyphs.G.SUN, 0xFFFF9500.toInt(), Prefs.saverShortTimeout) { Prefs.saverShortTimeout = it }
+    }
     section {
         row("More Accessibility Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }
@@ -40,6 +51,7 @@ internal fun IosSettingsActivity.wallpaperBehaviour(col: LinearLayout) {
         switchRow("Blur Home Screen", null, 0, Prefs.homeBlur) { Prefs.homeBlur = it }
         settingsSlider("Dim Home Screen", { Prefs.homeDim }, { Prefs.homeDim = it }, 0f, 0.6f)
         settingsSlider("Dim Lock Screen", { Prefs.lockDim }, { Prefs.lockDim = it }, 0f, 0.6f)
+        switchRow("Dim sooner on battery", null, 0, Prefs.lockDimSooner) { Prefs.lockDimSooner = it }
     }
 }
 

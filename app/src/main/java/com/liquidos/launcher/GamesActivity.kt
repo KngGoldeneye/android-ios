@@ -25,6 +25,17 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import com.liquidos.launcher.ui.GameAlert
+import com.liquidos.launcher.games.LocalIndex
+import com.liquidos.launcher.games.LocalGameImporter
+import com.liquidos.launcher.games.ImportSource
+import android.net.Uri
+import com.liquidos.launcher.core.Background
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import com.liquidos.launcher.games.GameSearch
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -68,6 +79,10 @@ class GamesActivity : Activity() {
     private var player: FrameLayout? = null
     private var web: WebView? = null
     private var scroll: ScrollView? = null
+    private var query = ""                      // what is typed in the search field (kept when you switch tabs)
+    private var searchField: EditText? = null
+    private var alertView: View? = null
+    private var busyView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +116,7 @@ class GamesActivity : Activity() {
             true
         }
         render()
+        GameStore.refreshCatalog { if (!isFinishing) render() }      // new and updated games from the games site (at most every 6 hours)
     }
 
     private fun px(v: Float) = (v * u + 0.5f).toInt()
@@ -120,7 +136,7 @@ class GamesActivity : Activity() {
     }
 
     @Deprecated("Back closes the sheet, then the game, then the Games app")
-    override fun onBackPressed() { when { sheet != null -> closeSheet(); player != null -> closeGame(true); else -> super.onBackPressed() } }
+    override fun onBackPressed() { when { alertView != null -> hideAlert(); sheet != null -> closeSheet(); player != null -> closeGame(true); else -> super.onBackPressed() } }
 
     // ====================================================================================================== pages
     private fun render() {
@@ -145,14 +161,53 @@ class GamesActivity : Activity() {
 
     private fun homePage(col: LinearLayout) {
         header(col, "Games", "Play right here.")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(searchBar { fillHome(body) }, LinearLayout.LayoutParams(-1, px(44f)).apply { bottomMargin = px(6f) })
+        col.addView(body)
+        fillHome(body)
+    }
+
+    /** Home's list: the featured game and the categories, or the search results while something is typed. */
+    private fun fillHome(body: LinearLayout) {
+        body.removeAllViews()
         val all = GameStore.games
-        all.firstOrNull { it.featured }?.let { col.addView(hero(it)) } ?: all.firstOrNull()?.let { col.addView(hero(it)) }
+        if (query.isNotBlank()) {
+            val found = GameSearch.filter(all + GameStore.importedGames, query)
+            body.addView(if (found.isEmpty()) empty("No games match \u201C${query.trim()}\u201D.") else group(found), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) })
+            return
+        }
+        all.firstOrNull { it.featured }?.let { body.addView(hero(it)) } ?: all.firstOrNull()?.let { body.addView(hero(it)) }
         for (c in listOf("Arcade", "Puzzle", "Together")) {
             val l = all.filter { it.category == c }; if (l.isEmpty()) continue
-            col.addView(text(c, 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
-            col.addView(group(l))
+            body.addView(text(c, 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+            body.addView(group(l))
         }
-        if (all.isEmpty()) col.addView(empty("No games found."))
+        if (all.isEmpty()) body.addView(empty("No games found."))
+    }
+
+    /** The search field. Typing only rebuilds the list under it, so the keyboard stays up. */
+    private fun searchBar(onChange: () -> Unit): View {
+        val hadFocus = searchField?.hasFocus() == true
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = round(0x1FFFFFFF, 14f); setPadding(px(12f), 0, px(6f), 0) }
+        row.addView(GamesIcons.Magnifier(this, u), LinearLayout.LayoutParams(px(18f), px(18f)))
+        val clear = text("\u2715", 14f, 0x99FFFFFF.toInt(), Fonts.medium).apply { gravity = Gravity.CENTER; setPadding(px(10f), px(8f), px(10f), px(8f)); visibility = if (query.isEmpty()) View.GONE else View.VISIBLE }
+        val f = EditText(this).apply {
+            setText(query); setSelection(text.length)
+            hint = "Search games"; setHintTextColor(0x80FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt()); typeface = Fonts.regular
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f * u); isSingleLine = true; background = null; setPadding(px(10f), px(8f), px(4f), px(8f))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { v, _, _ -> (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); v.clearFocus(); true }
+        }
+        f.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { query = s?.toString() ?: ""; clear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE; onChange() }
+        })
+        clear.setOnClickListener { Haptics.tick(clear); f.setText("") }
+        row.addView(f, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(clear)
+        searchField = f
+        if (hadFocus) f.post { f.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(f, 0) }
+        return row
     }
 
     private fun togetherPage(col: LinearLayout) {
@@ -167,10 +222,16 @@ class GamesActivity : Activity() {
         }
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(chips) },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12f) })
-        val list = GameStore.games.filter { it.maxPlayers > 1 }.filter {
-            when (filter) { 1 -> it.minPlayers <= 2 && it.maxPlayers >= 2; 2 -> it.maxPlayers >= 3; 3 -> "online" in it.modes; else -> true }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun fill() {
+            box.removeAllViews()
+            val list = GameSearch.filter(GameStore.games.filter { it.maxPlayers > 1 }, query).filter {
+                when (filter) { 1 -> it.minPlayers <= 2 && it.maxPlayers >= 2; 2 -> it.maxPlayers >= 3; 3 -> "online" in it.modes; else -> true }
+            }
+            box.addView(if (list.isEmpty()) empty("No games match.") else group(list))
         }
-        col.addView(if (list.isEmpty()) empty("No games match.") else group(list))
+        col.addView(searchBar { fill() }, 2, LinearLayout.LayoutParams(-1, px(44f)).apply { bottomMargin = px(12f) })
+        col.addView(box); fill()
     }
 
     private fun libraryPage(col: LinearLayout) {
@@ -180,9 +241,18 @@ class GamesActivity : Activity() {
         card.addView(text(PackInstaller.format(GameStore.usedBytes()), 28f, 0xFFFFFFFF.toInt(), Fonts.bold))
         card.addView(text("${down.size} downloaded game${if (down.size == 1) "" else "s"}. Removing a download frees its space; you can get it again any time.", 13.5f, 0x94FFFFFF.toInt(), Fonts.regular))
         col.addView(card)
+        col.addView(text("Import HTML / ZIP", 17f, 0xFF0A84FF.toInt(), Fonts.bold).apply {
+            gravity = Gravity.CENTER; setPadding(0, px(14f), 0, px(14f)); background = round(0x1FFFFFFF, 16f); setOnClickListener { Haptics.tick(this); pickGame() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12f) })
+        col.addView(text("Play your own offline web games: a single .html page or a .zip with an index.html, from this phone or the SD card.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) })
         col.addView(text("Downloaded", 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
         if (down.isEmpty()) col.addView(empty("Nothing downloaded yet.\nGet games from Home or Together."))
         else col.addView(group(down) { g -> pill("Remove", PackInstaller.format(g.size), red = true) { removeGame(g) } })
+        val imp = GameStore.importedGames
+        if (imp.isNotEmpty()) {
+            col.addView(text("Imported", 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+            col.addView(group(imp) { g -> importedButtons(g) })
+        }
         col.addView(text("Built in", 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
         col.addView(group(GameStore.games.filter { it.builtin }) { _ -> text("Built in", 15f, 0x8CFFFFFF.toInt(), Fonts.medium).apply { setPadding(px(12f), px(7f), px(12f), px(7f)) } })
     }
@@ -231,7 +301,10 @@ class GamesActivity : Activity() {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(11f), 0, px(11f)); setOnClickListener { Haptics.tick(this); showSheet(g.id) } }
         r.addView(GamesIcons.GameIcon(this, g), LinearLayout.LayoutParams(px(58f), px(58f)).apply { rightMargin = px(12f) })
         val tx = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        tx.addView(text(g.title, 16.5f, 0xFFFFFFFF.toInt(), Fonts.medium).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        titleRow.addView(text(g.title, 16.5f, 0xFFFFFFFF.toInt(), Fonts.medium).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2, 0f))
+        if (GameStore.importedItem(g.id)?.heavy == true) titleRow.addView(text("HEAVY", 9.5f, 0xFFFF9F0A.toInt(), Fonts.bold).apply { setPadding(px(6f), px(2f), px(6f), px(2f)); background = round(0x33FF9F0A, 6f) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(7f) })
+        tx.addView(titleRow)
         tx.addView(text(g.subtitle, 13f, 0x94FFFFFF.toInt(), Fonts.regular).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         tx.addView(text(g.meta, 11.5f, 0x66FFFFFF.toInt(), Fonts.regular).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         r.addView(tx, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
@@ -265,7 +338,7 @@ class GamesActivity : Activity() {
     // ====================================================================================================== sheets
     private fun showSheet(which: String, animate: Boolean = true) {
         closeSheetNow()
-        val body: View = if (which == SETTINGS) settingsBody() else (GameStore.games.firstOrNull { it.id == which } ?: return).let { detailBody(it) }
+        val body: View = if (which == SETTINGS) settingsBody() else (GameStore.find(which) ?: return).let { detailBody(it) }
         val scrollBody = MaxHeightScroll(this, (resources.displayMetrics.heightPixels * 0.84f).toInt()).apply {
             overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(body)
             background = round(0xFF1C1C1E.toInt(), 30f)
@@ -305,7 +378,7 @@ class GamesActivity : Activity() {
         val mode = if ("online" in g.modes) "Phone · Online" else if ("local" in g.modes) "One phone" else "Offline"
         facts.addView(fact("Players", g.playersText.replace(" players", "")), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
         facts.addView(fact("Mode", mode), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
-        facts.addView(fact(if (g.builtin) "Size" else "Download", if (g.builtin) "Built in" else PackInstaller.format(g.size)), LinearLayout.LayoutParams(0, -2, 1f))
+        facts.addView(fact(if (g.builtin || GameStore.isImported(g)) "Size" else "Download", if (g.builtin) "Built in" else PackInstaller.format(g.size)), LinearLayout.LayoutParams(0, -2, 1f))
         b.addView(facts, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12f) })
         val p = GameStore.progress(g)
         fun big(t: String, fill: Int, fg: Int, click: (() -> Unit)?) = text(t, 17f, fg, Fonts.bold).apply {
@@ -320,6 +393,7 @@ class GamesActivity : Activity() {
                 bar.addView(View(this).apply { setBackgroundColor(0xFF0A84FF.toInt()) }, FrameLayout.LayoutParams((px(320f) * p / 100f).toInt().coerceAtLeast(1), -1))
                 b.addView(bar, LinearLayout.LayoutParams(-1, px(5f)).apply { topMargin = px(8f) })
             }
+            GameStore.isImported(g) && !GameStore.installed(g) -> b.addView(big("Not available (is the SD card in?)", 0x1FFFFFFF, 0xB3FFFFFF.toInt(), null), lp)
             GameStore.installed(g) -> b.addView(big("Play", 0xFF0A84FF.toInt(), 0xFFFFFFFF.toInt()) { play(g) }, lp)
             else -> b.addView(big("Get · " + PackInstaller.format(g.size), 0xFF0A84FF.toInt(), 0xFFFFFFFF.toInt()) { getGame(g) }, lp)
         }
@@ -334,12 +408,12 @@ class GamesActivity : Activity() {
         b.addView(text("Games settings", 24f, 0xFFFFFFFF.toInt(), Fonts.bold))
         b.addView(text("Online server", 15f, 0xC7FFFFFF.toInt(), Fonts.regular), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) })
         val input = EditText(this).apply {
-            setText(GameStore.relay); hint = "wss://your-server.example"; setHintTextColor(0x66FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt())
+            setText(GameStore.customRelay); hint = GameStore.defaultRelay.ifEmpty { "wss://your-server.example" }; setHintTextColor(0x66FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u); isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             background = round(0x1AFFFFFF, 12f); setPadding(px(12f), px(12f), px(12f), px(12f))
         }
         b.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f); bottomMargin = px(8f) })
-        b.addView(text("Online rooms need a small relay server (see the relay folder in the liquid-games repo). Paste its wss:// address here. Without one, games still work on one phone.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
+        b.addView(text("Online rooms use a small relay server" + (if (GameStore.defaultRelay.isNotEmpty()) ". The grey address is the one that comes with the app; leave this empty to use it, or paste your own wss:// address." else " (see the relay folder in the liquid-games repo). Paste its wss:// address here.") + " Without one, games still work on one phone.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
         fun big(t: String, fill: Int, fg: Int, click: () -> Unit) = text(t, 17f, fg, Fonts.bold).apply {
             gravity = Gravity.CENTER; setPadding(0, px(14f), 0, px(14f)); background = round(fill, 16f); setOnClickListener { Haptics.tick(this); click() }
         }
@@ -349,22 +423,160 @@ class GamesActivity : Activity() {
             if (v.isNotEmpty() && !GameStore.validRelay(v)) Toast.makeText(this, "That should start with wss:// (or ws:// on your own network)", Toast.LENGTH_LONG).show()
             else { GameStore.relay = v; closeSheet() }
         }, lp().apply { topMargin = px(14f) })
+        b.addView(big("Check for new games", 0x1FFFFFFF, 0xFF0A84FF.toInt()) {
+            GameStore.refreshCatalog(force = true) { m -> if (m != null) Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); if (!isFinishing) render() }
+        }, lp())
+        val sd = GameStore.sdCardDir()
+        if (sd == null) {
+            b.addView(text(if (Prefs.gamesOnSd) "SD card not found. Downloads are on the phone until it is back." else "No SD card found for downloads.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular), lp())
+        } else {
+            val on = Prefs.gamesOnSd
+            b.addView(big("Downloads on SD card: " + if (on) "On" else "Off", 0x1FFFFFFF, if (on) 0xFF30D158.toInt() else 0xFF0A84FF.toInt()) {
+                val toSd = !Prefs.gamesOnSd
+                Background.io.execute {
+                    val moved = GameStore.moveDownloads(toSd)
+                    runOnUiThread {
+                        Toast.makeText(this, (if (toSd) "Downloads now go to the SD card" else "Downloads now go to the phone") + if (moved > 0) ". Moved $moved game${if (moved == 1) "" else "s"}." else ".", Toast.LENGTH_SHORT).show()
+                        if (!isFinishing) { closeSheet(); render() }
+                    }
+                }
+            }, lp())
+            b.addView(text("Games stay on the card. Without the card they show as not downloaded and come back when it is in again.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular), lp())
+        }
         val n = GameStore.downloaded().size
         b.addView(big("Remove all downloads" + if (n > 0) " ($n)" else "", 0x1FFFFFFF, if (n > 0) 0xFFFF453A.toInt() else 0x66FF453A) { if (n > 0) { GameStore.removeAll(); closeSheet(); render() } }, lp())
         b.addView(big("Done", 0x1FFFFFFF, 0xFFFFFFFF.toInt()) { closeSheet() }, lp())
         return b
     }
 
+    // ====================================================================================================== importing a game from this phone or the SD card
+    private fun pickGame() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/html", "application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        try { startActivityForResult(i, REQ_IMPORT) } catch (_: Exception) { Toast.makeText(this, "No file picker found on this phone", Toast.LENGTH_LONG).show() }
+    }
+
+    @Deprecated("Result of the file picker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT && resultCode == RESULT_OK) data?.data?.let { scanImport(it) }
+    }
+
+    private fun notice(title: String, msg: String) = showAlert(title, msg, null, null, "OK", false, null) { _, _ -> }
+
+    /** Looks at the picked file (size, first 64 KB, or a zip's list of entries; never the whole file) and decides what to tell you. */
+    private fun scanImport(uri: Uri) {
+        showBusy("Checking the file\u2026")
+        Background.io.execute {
+            var name: String? = null
+            var plan: LocalGameImporter.Plan? = null
+            try {
+                ImportSource(this, uri).use { src ->
+                    name = src.name
+                    val header = src.header()
+                    when (LocalGameImporter.detectKind(src.name, header)) {
+                        LocalGameImporter.Kind.HTML -> plan = LocalGameImporter.planHtml(if (src.size > 0) src.size else header.size.toLong(), header)
+                        LocalGameImporter.Kind.ZIP -> {
+                            val ra = src.randomAccess()
+                            val size = if (src.size > 0) src.size else (ra?.length ?: 0L)
+                            plan = if (ra == null) LocalGameImporter.planZipUnknown(size)
+                            else try { LocalGameImporter.planZip(LocalGameImporter.readEntries(ra), ra.length) } catch (e: LocalGameImporter.ImportException) { LocalGameImporter.errorPlan(e.message ?: "That zip can't be used.", size) }
+                        }
+                        null -> {}
+                    }
+                }
+            } catch (_: Exception) { plan = null }
+            runOnUiThread { hideBusy(); if (!isFinishing) afterScan(uri, name, plan) }
+        }
+    }
+
+    private fun afterScan(uri: Uri, name: String?, plan: LocalGameImporter.Plan?) {
+        if (plan == null) { notice("Can't import this", "That doesn't look like a web game. Pick an .html page, or a .zip with an index.html in it."); return }
+        if (plan.error != null) { notice("Can't import this", plan.error); return }
+        val free = GameStore.freeBytes()
+        val space = LocalGameImporter.spaceVerdict(free, plan.archiveBytes, plan.unpackedBytes, GameStore.onSd)
+        if (space == LocalGameImporter.Space.BLOCKED) {
+            val need = maxOf((plan.archiveBytes * 2.5).toLong(), plan.unpackedBytes ?: 0L)
+            notice("Not enough space", "This needs about ${PackInstaller.format(need)} free where games are kept, and only ${PackInstaller.format(free)} is free." + if (GameStore.sdCardDir() != null && !GameStore.onSd) " Turn on Downloads on SD card in Games settings to use the card." else "")
+            return
+        }
+        val msgs = plan.warnings.map { LocalGameImporter.warningText(it, plan.archiveBytes, plan.unpackedBytes) }.distinct().toMutableList()
+        if (space == LocalGameImporter.Space.TIGHT_INTERNAL) msgs.add("It would use more than 15% of the free space left on this phone." + if (GameStore.sdCardDir() != null) " Turn on Downloads on SD card in Games settings to keep it on the card." else "")
+        val ask = { showAlert("Name this game", null, LocalGameImporter.cleanTitle(LocalGameImporter.titleFromFileName(name), "Imported game"), null, "Import", false, "Cancel") { t, _ -> doImport(uri, name, plan, t) } }
+        if (msgs.isEmpty()) ask() else showAlert("Heavy game", msgs.joinToString("\n\n"), null, null, "Import Anyway", false, "Cancel") { _, _ -> ask() }
+    }
+
+    private fun doImport(uri: Uri, name: String?, plan: LocalGameImporter.Plan, rawTitle: String) {
+        val title = LocalGameImporter.cleanTitle(rawTitle, LocalGameImporter.titleFromFileName(name))
+        showBusy("Importing \u201C$title\u201D\u2026")
+        Background.io.execute {
+            val id = LocalGameImporter.newId(); val dir = GameStore.dir
+            val res = try {
+                ImportSource(this, uri).use { src -> src.open().use { s -> if (plan.kind == LocalGameImporter.Kind.HTML) LocalGameImporter.importHtml(s, dir, id) else LocalGameImporter.importZip(s, plan, dir, id) } }
+            } catch (e: Exception) { LocalGameImporter.ImportResult(false, "Couldn't read the file.") }
+            if (res.ok) GameStore.addImported(LocalIndex.Item(id, title, PackInstaller.sizeOnDisk(java.io.File(dir, id)), plan.heavy, System.currentTimeMillis()))
+            runOnUiThread {
+                hideBusy()
+                if (isFinishing) return@runOnUiThread
+                if (res.ok) { Toast.makeText(this, "Imported \u201C$title\u201D", Toast.LENGTH_SHORT).show(); render() } else notice("Import failed", res.error ?: "Something went wrong.")
+            }
+        }
+    }
+
+    private fun importedButtons(g: Game): View {
+        val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        if (GameStore.installed(g)) b.addView(pill("Play", PackInstaller.format(g.size)) { play(g) })
+        else b.addView(text("Not available", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
+        b.addView(pill("Remove", null, red = true) { removeGame(g) })
+        return b
+    }
+
+    private fun showAlert(title: String, message: String?, initial: String?, check: String?, primary: String, destructive: Boolean, cancel: String?, done: (String, Boolean) -> Unit) {
+        hideAlert()
+        val v = GameAlert.build(this, u, title, message, initial, check, primary, destructive, cancel, { t, c -> hideAlert(); done(t, c) }, { hideAlert() })
+        alertView = v
+        root.addView(v, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))
+    }
+    private fun hideAlert() { alertView?.let { root.removeView(it) }; alertView = null; immersive() }
+
+    private fun showBusy(msg: String) {
+        hideBusy()
+        val layer = FrameLayout(this).apply { setBackgroundColor(0x99000000.toInt()); isClickable = true }
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(26f), px(22f), px(26f), px(22f)); background = round(0xF52C2C2E.toInt(), 22f) }
+        card.addView(android.widget.ProgressBar(this).apply { isIndeterminate = true }, LinearLayout.LayoutParams(px(36f), px(36f)))
+        card.addView(text(msg, 15f, 0xFFFFFFFF.toInt(), Fonts.medium).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(12f) })
+        layer.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        busyView = layer; root.addView(layer, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))
+    }
+    private fun hideBusy() { busyView?.let { root.removeView(it) }; busyView = null }
+
     // ====================================================================================================== playing
     private inner class Host {
         /** The room server address for online games (empty if none is set). */
         @JavascriptInterface fun relay(): String = GameStore.relay
         /** True while Android's battery saver is on: games lower their frame rate. */
-        @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave
+        @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave || com.liquidos.launcher.core.UltraSaver.active
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    /** Plays [g]; a heavy imported game on a low-memory phone or in battery saver gets a heads-up first (with "don't warn again for this game"). */
     private fun play(g: Game) {
+        if (player != null || !GameStore.installed(g)) return
+        val item = GameStore.importedItem(g.id)
+        if (item != null) {
+            val mi = android.app.ActivityManager.MemoryInfo(); (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
+            val reasons = LocalGameImporter.launchReasons(item.heavy, item.size, item.warnOff, mi.totalMem, mi.lowMemory, com.liquidos.launcher.core.UltraSaver.active || SystemStateMonitor.powerSave)
+            if (reasons.isNotEmpty()) {
+                closeSheet()
+                val msg = "This is a heavy game. " + reasons.joinToString(" ") { if (it == LocalGameImporter.LaunchReason.LOW_RAM) "This phone has little memory, so close other apps first or it may lag or close." else "Battery saver is on: expect a lower frame rate and faster battery drain." }
+                showAlert("Heavy game", msg, null, "Don't warn again for this game", "Play Anyway", false, "Cancel") { _, checked -> if (checked) GameStore.setWarnOff(g.id); startPlay(g) }
+                return
+            }
+        }
+        startPlay(g)
+    }
+
+    private fun startPlay(g: Game) {
         if (player != null || !GameStore.installed(g)) return
         closeSheet()
         val frame = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); isClickable = true }
@@ -377,7 +589,9 @@ class GamesActivity : Activity() {
                 domStorageEnabled = true            // best scores (localStorage)
                 allowFileAccess = true              // only the games folders; see shouldInterceptRequest
                 allowContentAccess = false
-                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+                // an imported page may load its own files (scripts, images, .wasm) from its folder; every request is still held to the games folders below
+                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = GameStore.isImported(g)
+                databaseEnabled = GameStore.isImported(g)
                 @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
                 blockNetworkLoads = !g.net          // offline games can't reach the internet at all
                 javaScriptCanOpenWindowsAutomatically = false
@@ -386,10 +600,13 @@ class GamesActivity : Activity() {
                 cacheMode = WebSettings.LOAD_NO_CACHE
                 @Suppress("DEPRECATION") saveFormData = false
             }
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             addJavascriptInterface(Host(), "LiquidHost")
             webViewClient = object : WebViewClient() {
                 private fun ok(url: String) = allowed.any { url.startsWith(it) }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !ok(r.url.toString())
+                // in battery saver / Ultra Saver, any game that animates with requestAnimationFrame is held to about 20 frames a second
+                override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) { v.evaluateJavascript(RAF_CAP, null) }
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
                     if (ok(r.url.toString())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
             }
@@ -425,6 +642,13 @@ class GamesActivity : Activity() {
         override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST)) }
     }
 
-    private companion object { const val SETTINGS = "__settings" }
+    private companion object {
+        const val SETTINGS = "__settings"
+        const val REQ_IMPORT = 4711
+        const val RAF_CAP = "(function(){if(window.__rafCap)return;window.__rafCap=1;var raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window),m={},n=0,t=0,v=false;" +
+            "function low(){var x=Date.now();if(x-t>1000){t=x;try{v=!!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){v=false;}}return v;}" +
+            "window.requestAnimationFrame=function(cb){if(!low())return raf(cb);var id=--n;m[id]=setTimeout(function(){delete m[id];cb(performance.now());},50);return id;};" +
+            "window.cancelAnimationFrame=function(id){if(id<0){clearTimeout(m[id]);delete m[id];}else caf(id);};})();"
+    }
 
 }
