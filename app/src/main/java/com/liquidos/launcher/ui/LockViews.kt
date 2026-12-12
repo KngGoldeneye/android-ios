@@ -64,8 +64,13 @@ object TallDigits {
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER; strokeMiter = 1.6f }
         val out = Path(); stroke.getFillPath(centre, out); out.addPath(dots)
-        out.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
-        return Result(out, ch)
+        // A stroked outline is made of overlapping pieces where strokes meet or cross (the crossbar of the 4, the flag of the 1, the corner of the 5).
+        // Drawn as a rim, each piece showed its own edge inside the digit and the real outer edge was missing in places. Merging them leaves one clean outline.
+        val clean = Path()
+        val merged = clean.op(out, out, Path.Op.UNION)
+        val result = if (merged) clean else out
+        result.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
+        return Result(result, ch)
     }
 }
 
@@ -80,6 +85,15 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lens = Paint(Paint.ANTI_ALIAS_FLAG)
     private val lensM = Matrix()
+    // the extra glass layers: the backdrop bent and brightened along the edges, an inner shade, a bright inner edge, a diagonal sheen and a liquid highlight along the top
+    private val edgeLens = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edgeM = Matrix()
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hiEdge = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val topHi = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lensCF = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(1.1f, 0f, 0f, 0f, 10f, 0f, 1.1f, 0f, 0f, 10f, 0f, 0f, 1.12f, 0f, 14f, 0f, 0f, 0f, 1f, 0f)))
+    private val edgeCF = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(1.18f, 0f, 0f, 0f, 16f, 0f, 1.18f, 0f, 0f, 16f, 0f, 0f, 1.2f, 0f, 22f, 0f, 0f, 0f, 1f, 0f)))
     private val loc = IntArray(2)
     private val measure = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val cal = Calendar.getInstance()
@@ -188,20 +202,49 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
             lensM.postScale(1.08f, 1.08f, 0f, -g.capH / 2f)      // slight magnification: the glass refracts what is behind it
             lens.style = Paint.Style.FILL
             lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
+            lens.colorFilter = lensCF                    // a touch brighter and more saturated than the wallpaper behind it, like clear glass
             lens.setShadowLayer(dp(14f), 0f, dp(4f), 0x40000000)
             c.drawPath(g.path, lens)
             lens.clearShadowLayer()
         }
         // clear glass: only a thin warm tint over the lens; solid colours keep the stronger fill
         fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f,
-            if (glassy) intArrayOf(0x6BFFF8EC, 0x45FFF8EC, 0x21FFF6E8) else fillColors(),
+            if (glassy) intArrayOf(0x52FFFAF0, 0x30FFF8EC, 0x1AFFF6E8) else fillColors(),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
+        if (glassy) {
+            val b = GlassEngine.blurred!!
+            c.save(); c.clipPath(g.path)
+            // 1. refraction: along the edges the backdrop is bent in (magnified more) and brightened
+            edgeM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
+            edgeM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
+            edgeM.postScale(1.3f, 1.3f, 0f, -g.capH / 2f)
+            edgeLens.style = Paint.Style.STROKE; edgeLens.strokeWidth = w * 0.0245f; edgeLens.strokeJoin = Paint.Join.ROUND
+            edgeLens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(edgeM) }
+            edgeLens.colorFilter = edgeCF; edgeLens.alpha = 210
+            c.drawPath(g.path, edgeLens)
+            // 2. a soft shade just inside the lower-right edges
+            shade.style = Paint.Style.STROKE; shade.strokeWidth = w * 0.029f; shade.strokeJoin = Paint.Join.ROUND
+            shade.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0x00000000, 0x00000000, 0x2E201848, 0x42201848), floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            c.drawPath(g.path, shade)
+            // 3. a bright inner edge, strongest on the top-left and bottom-right
+            hiEdge.style = Paint.Style.STROKE; hiEdge.strokeWidth = w * 0.0155f; hiEdge.strokeJoin = Paint.Join.ROUND
+            hiEdge.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xE6FFFFFF.toInt(), 0x66FFFFFF, 0x52FFFFFF, 0xCCFFFFFF.toInt()), floatArrayOf(0f, 0.32f, 0.66f, 1f), Shader.TileMode.CLAMP)
+            c.drawPath(g.path, hiEdge)
+            // 4. a diagonal sheen across the numerals, and a liquid highlight along their top
+            sheen.style = Paint.Style.FILL
+            sheen.shader = android.graphics.LinearGradient(-w * 0.45f, gradTop, w * 0.2f, gradTop * 0.15f, intArrayOf(0x00FFFFFF, 0x2AFFFFFF, 0x00FFFFFF), floatArrayOf(0.25f, 0.45f, 0.62f), Shader.TileMode.CLAMP)
+            c.drawPath(g.path, sheen)
+            topHi.style = Paint.Style.FILL
+            topHi.shader = android.graphics.LinearGradient(0f, gradTop, 0f, gradTop + g.capH * 0.34f, intArrayOf(0x4DFFFFFF, 0x14FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            c.drawPath(g.path, topHi)
+            c.restore()
+        }
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
         // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
-        rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0x9EFFFFFF.toInt(), 0x80FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
+        rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xC8FFFFFF.toInt(), 0xB0FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
         rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
         c.drawPath(g.path, rim)
