@@ -97,7 +97,7 @@ class StatusBarView @JvmOverloads constructor(
         // Wi-Fi fan (iOS 27): a pie wedge at the point plus two thick, round-ended bands, 90 degrees wide
         val fanCx = x + wifiW / 2f
         val apexY = cy + fanH * 0.5f
-        val t = fanH * 0.2f; val gp = fanH * 0.08f
+        val t = fanH * 0.17f; val gp = fanH * 0.115f
         arc.strokeWidth = t; arc.strokeCap = Paint.Cap.ROUND
         for (i in 1..2) {
             val radius = fanH - t / 2f - (2 - i) * (t + gp) - 0f
@@ -106,7 +106,7 @@ class StatusBarView @JvmOverloads constructor(
             r.set(fanCx - radius, apexY - radius, fanCx + radius, apexY + radius)
             c.drawArc(r, -135f, 90f, false, arc)
         }
-        val rs = fanH - 2 * (t + gp) - t * 0.1f
+        val rs = fanH - 2 * (t + gp) - fanH * 0.06f
         p.style = Paint.Style.FILL; p.color = if (s.wifiLevel >= 0) fg else dimFg
         r.set(fanCx - rs, apexY - rs, fanCx + rs, apexY + rs)
         c.drawArc(r, -135f, 90f, true, p)
