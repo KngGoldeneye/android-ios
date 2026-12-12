@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Slide 15</title>
+<style>
+  :root{--a:#ff375f}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#180b10}
+
+  #top{width:min(94vw,420px);display:flex;justify-content:space-between;align-items:center}#top h1{font-size:30px;letter-spacing:-.5px}
+  .box{background:rgba(255,255,255,.08);border-radius:12px;padding:6px 12px;text-align:center;min-width:64px}.box small{display:block;font-size:10px;letter-spacing:1px;opacity:.6}.box b{font-size:20px}
+  #row0{display:flex;gap:8px}
+  #board{position:relative;width:min(92vw,calc(100vh - 260px),400px);aspect-ratio:1;background:rgba(255,255,255,.07);border-radius:18px}
+  .t{position:absolute;width:25%;height:25%;padding:1.5%;transition:transform .13s ease-out}
+  .t i{display:flex;width:100%;height:100%;align-items:center;justify-content:center;border-radius:14px;background:linear-gradient(145deg,#ff6482,#d70040);font-style:normal;font-weight:800;font-size:clamp(20px,8vw,36px);cursor:pointer}
+  .t.ok i{background:linear-gradient(145deg,#ff9f0a,#d97706)}
+</style></head><body>
+<div id="app"><div id="top"><h1>Slide 15</h1><div id="row0"><div class="box"><small>MOVES</small><b id="mv">0</b></div><div class="box"><small>BEST</small><b id="best">-</b></div></div></div>
+<div id="board"></div><div id="status">Put the numbers in order.</div><div><button class="b pri" id="new">Shuffle</button></div></div>
+<script>
+
+(()=>{
+const $=id=>document.getElementById(id), N=4; let a, moves, over, best=0;     // a[i] = tile number at square i, 0 = the gap
+try{best=+localStorage.getItem('slide.best')||0}catch(e){} if(best)$('best').textContent=best;
+const tiles=[]; for(let v=1;v<N*N;v++){ const t=document.createElement('div'); t.className='t'; t.innerHTML='<i>'+v+'</i>'; t.onclick=()=>tap(v); $('board').appendChild(t); tiles[v]=t; }
+function place(){ a.forEach((v,i)=>{ if(!v)return; const t=tiles[v]; t.style.transform='translate('+(i%N)*100+'%,'+Math.floor(i/N)*100+'%)'; t.classList.toggle('ok',v===i+1); }); $('mv').textContent=moves; }
+function slideAt(gap,i){ // move the tile at i (same row/column as the gap) toward the gap, shifting everything in between
+  const r=Math.floor(i/N), c=i%N, gr=Math.floor(gap/N), gc=gap%N; if(r!==gr&&c!==gc)return 0;
+  const step=r===gr?(c<gc?1:-1):(r<gr?N:-N); let k=gap, n=0; while(k!==i){ a[k]=a[k-step]; k-=step; n++; } a[i]=0; return n;
+}
+function newGame(){ a=[...Array(N*N).keys()].map(i=>(i+1)%(N*N)); let gap=N*N-1,prev=-1; for(let k=0;k<200;k++){ const r=Math.floor(gap/N), c=gap%N, nb=[]; if(r>0)nb.push(gap-N); if(r<N-1)nb.push(gap+N); if(c>0)nb.push(gap-1); if(c<N-1)nb.push(gap+1); const opts=nb.filter(x=>x!==prev); const to=opts[Math.floor(Math.random()*opts.length)]; a[gap]=a[to]; a[to]=0; prev=gap; gap=to; } moves=0; over=false; place(); $('status').textContent='Put the numbers in order.'; }
+function tap(v){ if(over)return; const i=a.indexOf(v), gap=a.indexOf(0); if(!slideAt(gap,i))return; moves++; if(navigator.vibrate)navigator.vibrate(5); place();
+  if(a.every((x,i)=>x===(i+1)%(N*N))){ over=true; $('status').textContent='Solved in '+moves+' moves!'; if(!best||moves<best){ best=moves; try{localStorage.setItem('slide.best',best)}catch(e){} $('best').textContent=best; $('status').textContent+=' New best!'; } } }
+$('new').onclick=newGame; newGame();
+window.__sl={get a(){return a},get over(){return over},get moves(){return moves},tap,newGame,set arr(v){a=v;place()}};
+})();
+</script></body></html>

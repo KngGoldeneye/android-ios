@@ -186,6 +186,202 @@
       "size": 2679,
       "sha256": "d3623676fe2a61471cfeebc25f8a2daf465852d98651eb5682e7bfc068cf4b79",
       "featured": false
+    },
+    {
+      "id": "tictactoe",
+      "title": "Tic-Tac-Toe",
+      "subtitle": "Two players. Three in a row.",
+      "description": "Take turns placing X and O. The first to get three in a row wins. Play on one phone or online.",
+      "icon": "❌",
+      "color1": "#0a84ff",
+      "color2": "#1e3a8a",
+      "entry": "tictactoe/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local",
+        "online"
+      ],
+      "net": true,
+      "kind": "pack",
+      "pack": "packs/tictactoe.zip",
+      "size": 5841,
+      "sha256": "f0f5a15c804669cbc7f12ea50dd71fde65c530d3792d505979eace277581b1d2",
+      "featured": false
+    },
+    {
+      "id": "reversi",
+      "title": "Reversi",
+      "subtitle": "Two players. Flip the discs.",
+      "description": "Place a disc so it traps your opponent's discs between two of yours, and they all flip. Whoever owns more discs at the end wins. Play on one phone or online.",
+      "icon": "⚫",
+      "color1": "#30d158",
+      "color2": "#14532d",
+      "entry": "reversi/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local",
+        "online"
+      ],
+      "net": true,
+      "kind": "pack",
+      "pack": "packs/reversi.zip",
+      "size": 6467,
+      "sha256": "3c2be9f96a4e1d82e9f3012e39bd0720e98dd987accf233ad5ae3a2d173acaf3",
+      "featured": false
+    },
+    {
+      "id": "mancala",
+      "title": "Mancala",
+      "subtitle": "Two players. Sow, capture, score.",
+      "description": "Pick up the seeds from one of your pits and sow them around the board. Land in your store to go again, or in an empty pit to capture. Play on one phone or online.",
+      "icon": "🥣",
+      "color1": "#ff9f0a",
+      "color2": "#7c4a03",
+      "entry": "mancala/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local",
+        "online"
+      ],
+      "net": true,
+      "kind": "pack",
+      "pack": "packs/mancala.zip",
+      "size": 6478,
+      "sha256": "7b261583bb35276b60907d5a694ba088788cd5196c8b2437bb6623b5c92a15f8",
+      "featured": false
+    },
+    {
+      "id": "snakes",
+      "title": "Snakes & Ladders",
+      "subtitle": "2 to 4 players. Race to 100.",
+      "description": "Roll the die and race to square 100. Ladders lift you up and snakes drop you down. Play on one phone with friends around it, or online.",
+      "icon": "🐍",
+      "color1": "#34c759",
+      "color2": "#0f5132",
+      "entry": "snakes/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 4
+      },
+      "modes": [
+        "local",
+        "online"
+      ],
+      "net": true,
+      "kind": "pack",
+      "pack": "packs/snakes.zip",
+      "size": 7270,
+      "sha256": "eefe32c255bd85d19eddaa0e78d494bf8f14eb82c61480cc2c36072d1585343c",
+      "featured": false
+    },
+    {
+      "id": "sudoku",
+      "title": "Sudoku",
+      "subtitle": "Fill the grid. Every row, column and box once.",
+      "description": "A fresh puzzle every time, always with exactly one solution. Pick Easy, Medium or Hard, and use a hint if you get stuck.",
+      "icon": "9️⃣",
+      "color1": "#0a84ff",
+      "color2": "#0b3d91",
+      "entry": "sudoku/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/sudoku.zip",
+      "size": 3541,
+      "sha256": "7ca65d7e401bf2aebd993d436d34fa4a44935292c0f9419a79643dca56f89c12",
+      "featured": false
+    },
+    {
+      "id": "lightsout",
+      "title": "Lights Out",
+      "subtitle": "Turn every light off.",
+      "description": "Tapping a light flips it and its four neighbours. Switch them all off in as few moves as you can.",
+      "icon": "💡",
+      "color1": "#ffd60a",
+      "color2": "#a16207",
+      "entry": "lightsout/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/lightsout.zip",
+      "size": 1791,
+      "sha256": "f742c343a89a3531ebea706359ea5d8470cccff88358742531bdbeb65f43566d",
+      "featured": false
+    },
+    {
+      "id": "slide15",
+      "title": "Slide 15",
+      "subtitle": "Slide the tiles into order.",
+      "description": "Slide the numbered tiles, one row or column at a time, until they are in order from 1 to 15.",
+      "icon": "🔟",
+      "color1": "#ff375f",
+      "color2": "#9f1239",
+      "entry": "slide15/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/slide15.zip",
+      "size": 2164,
+      "sha256": "3d43891a0f686d74676fe010a549e1debce1d923f79108729549ab11a357f660",
+      "featured": false
+    },
+    {
+      "id": "breakout",
+      "title": "Breakout",
+      "subtitle": "Bounce the ball. Break every brick.",
+      "description": "Slide your thumb to move the paddle and keep the ball in play. Clear all the bricks to go to the next, faster level.",
+      "icon": "🧱",
+      "color1": "#bf5af2",
+      "color2": "#581c87",
+      "entry": "breakout/index.html",
+      "category": "Arcade",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/breakout.zip",
+      "size": 2889,
+      "sha256": "e14216b14ea820a8fd010f3d5fe5c31927c5aac7ae1d95bc49ae7eb63fdf717a",
+      "featured": false
     }
   ]
 }

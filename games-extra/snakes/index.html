@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Snakes &amp; Ladders</title>
+<style>
+  :root{--a:#30d158}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#0d1f14}
+
+  #wrap{position:relative;width:min(94vw,calc(100vh - 300px),440px);aspect-ratio:1}
+  #grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);border-radius:14px;overflow:hidden}
+  .sq{display:flex;align-items:flex-start;justify-content:flex-start;padding:2px 3px;font-size:clamp(7px,2vw,11px);font-weight:600;color:rgba(255,255,255,.45)}
+  .sq.a{background:#143a24}.sq.b{background:#102e1d}.sq.end{background:#7a5c00;color:#fff}
+  svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .tok{position:absolute;width:5.2%;height:5.2%;border-radius:50%;border:2px solid #fff;transition:left .5s cubic-bezier(.3,.7,.3,1),top .5s cubic-bezier(.3,.7,.3,1);transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+  #roll{display:flex;align-items:center;gap:12px}
+  #die{width:56px;height:56px;border-radius:14px;background:#fff;color:#111;font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  #die.spin{animation:spin .12s linear infinite}@keyframes spin{50%{transform:rotate(12deg) scale(.92)}}
+  #pl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.p{padding:4px 12px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:700;border:2px solid transparent}.p.cur{border-color:#fff}
+  #row{display:flex;gap:10px}
+</style></head><body>
+<div id="app"><div id="pl"></div>
+<div id="wrap"><div id="grid"></div><svg id="svg" viewBox="0 0 100 100"></svg><div id="toks"></div></div>
+<div id="roll"><div id="die">?</div><button class="b pri" id="go">Roll</button></div><div id="status"></div>
+<div id="row"><button class="b pri" id="again" style="display:none">Play again</button><button class="b" id="quit">Menu</button></div></div>
+<script src="net.js"></script><script src="lobby.js"></script>
+<script>
+
+(()=>{
+const $=id=>document.getElementById(id);
+const UP={4:14,9:31,20:38,28:84,40:59,51:67,63:81,71:91}, DOWN={17:7,54:34,62:19,64:60,87:24,93:73,95:75,99:78}, JUMP={...UP,...DOWN};
+const COL=['#ff453a','#0a84ff','#ffd60a','#bf5af2'];
+let N=2, pos, turn, over, busy, mode='local', room=null, me=0, active=false;
+const cell=s=>{ const r=Math.floor((s-1)/10), c=r%2?9-(s-1)%10:(s-1)%10; return [c,9-r]; };      // [column, row from the top]
+const ctr=s=>{ const [c,r]=cell(s); return [c*10+5,r*10+5]; };
+// board
+for(let r=0;r<10;r++)for(let c=0;c<10;c++){ const rowFromBottom=9-r, s=rowFromBottom*10+(rowFromBottom%2?9-c:c)+1; const d=document.createElement('div'); d.className='sq '+((r+c)%2?'a':'b')+(s===100?' end':''); d.textContent=s; $('grid').appendChild(d); }
+let svg=''; for(const [a,b] of Object.entries(UP)){ const [x1,y1]=ctr(+a),[x2,y2]=ctr(b); svg+=`<line x1="${x1-1.2}" y1="${y1}" x2="${x2-1.2}" y2="${y2}" stroke="#30d158" stroke-width="1.1" stroke-linecap="round"/><line x1="${x1+1.2}" y1="${y1}" x2="${x2+1.2}" y2="${y2}" stroke="#30d158" stroke-width="1.1" stroke-linecap="round"/>`; }
+for(const [a,b] of Object.entries(DOWN)){ const [x1,y1]=ctr(+a),[x2,y2]=ctr(b); const mx=(x1+x2)/2+(y2-y1)*.18, my=(y1+y2)/2-(x2-x1)*.18; svg+=`<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" stroke="#ff453a" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".9"/><circle cx="${x1}" cy="${y1}" r="1.7" fill="#ff453a"/>`; }
+$('svg').innerHTML=svg;
+function newGame(){ pos=Array(N).fill(0); turn=0; over=false; busy=false; active=true; $('toks').innerHTML=''; for(let i=0;i<N;i++){ const t=document.createElement('div'); t.className='tok'; t.style.background=COL[i]; $('toks').appendChild(t); } $('again').style.display='none'; $('die').textContent='?'; draw(); }
+function put(){ [...$('toks').children].forEach((t,i)=>{ const s=pos[i]; const [x,y]=s?ctr(s):[ 5+i*6, 104.5 ]; const same=pos.map((v,k)=>k).filter(k=>pos[k]===s&&s>0), o=same.indexOf(i); const off=same.length>1?(o-(same.length-1)/2)*2.6:0; t.style.left=(x+off)+'%'; t.style.top=(y+(same.length>1?off*.4:0))+'%'; }); }
+const name=p=>mode==='online'?(p===me?'You':'P'+(p+1)):'P'+(p+1);
+function draw(msg){
+  put(); $('pl').innerHTML=pos.map((s,i)=>`<div class="p${i===turn&&!over?' cur':''}" style="color:${COL[i]}">${name(i)} · ${s}</div>`).join('');
+  $('go').style.visibility=over||(mode==='online'&&turn!==me)?'hidden':'visible'; $('go').disabled=busy;
+  $('status').textContent=msg||(over?'':mode==='online'?(turn===me?'Your turn':'Waiting for '+name(turn)+'…'):name(turn)+', roll the die');
+}
+function roll(){ if(!active||over||busy)return; if(mode==='online'&&turn!==me)return; const r=1+Math.floor(Math.random()*6); if(mode==='online')room.send({r}); go(r); }
+function go(r){
+  busy=true; const d=$('die'); d.classList.add('spin'); let k=0;
+  const iv=setInterval(()=>{ d.textContent=1+Math.floor(Math.random()*6); if(++k>=4){ clearInterval(iv); d.classList.remove('spin'); d.textContent=r; move(r); } },90);
+}
+function move(r){
+  let s=pos[turn]+r, msg='';
+  if(s>100){ msg=name(turn)+' needs exactly '+(100-pos[turn]); s=pos[turn]; }
+  if(JUMP[s]){ msg=s in UP?name(turn)+' climbs a ladder!':name(turn)+' slides down a snake!'; pos[turn]=s; draw(); setTimeout(()=>{ pos[turn]=JUMP[s]; busy=false; after(msg); },560); return; }
+  pos[turn]=s; busy=false; draw(); setTimeout(()=>after(msg),520);
+}
+function after(msg){
+  if(pos[turn]===100){ over=true; draw(mode==='online'?(turn===me?'You win!':name(turn)+' wins'):name(turn)+' wins!'); $('again').style.display=''; if(navigator.vibrate)navigator.vibrate([20,40,20]); return; }
+  turn=(turn+1)%N; draw(msg);
+}
+$('go').onclick=roll; $('again').onclick=()=>{ newGame(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ active=false; Lobby.menu(); };
+Lobby.mount({title:'Snakes & Ladders',subtitle:'Race to 100. Ladders up, snakes down.',players:[2,4],accent:'#30d158',bg:'#0d1f14',
+  onLocal(n){ N=n; mode='local'; newGame(); },
+  onOnline(r,n){ N=n; mode='online'; room=r; me=r.id; newGame();
+    r.on('msg',(from,d)=>{ if(d.n)newGame(); else if(typeof d.r==='number'&&from===turn&&!over&&!busy&&d.r>=1&&d.r<=6)go(d.r); });
+    r.on('closed',()=>{ if(!over){ over=true; draw('Connection lost'); } }); }});
+window.__snk={get pos(){return pos},get turn(){return turn},get over(){return over},get busy(){return busy},go,newGame,setN(n){N=n}};
+})();
+</script></body></html>

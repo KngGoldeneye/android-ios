@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tic-Tac-Toe</title>
+<style>
+  :root{--a:#0a84ff}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(56px,env(safe-area-inset-top)) 14px 14px}
+  #status{font-size:18px;font-weight:600;min-height:26px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#0b1220}
+  #board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(88vw,calc(100vh - 260px),400px);aspect-ratio:1}
+  .c{background:rgba(255,255,255,.08);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:clamp(40px,16vw,84px);font-weight:700;cursor:pointer}
+  .c.x{color:#0a84ff}.c.o{color:#ff9f0a}.c.win{background:rgba(255,255,255,.22)}
+  .pop{animation:pop .18s ease-out}@keyframes pop{from{transform:scale(.4)}to{transform:none}}
+  #row{display:flex;gap:10px}
+</style></head><body>
+<div id="app"><div id="status"></div><div id="board"></div><div id="row"><button class="b pri" id="again" style="display:none">Play again</button><button class="b" id="quit">Menu</button></div></div>
+<script src="net.js"></script><script src="lobby.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let b, turn, over, mode='local', room=null, me=0, active=false;
+for(let i=0;i<9;i++){ const d=document.createElement('div'); d.className='c'; d.onclick=()=>tap(i); $('board').appendChild(d); }
+function newGame(){ b=Array(9).fill(''); turn=0; over=false; active=true; [...$('board').children].forEach(c=>{c.textContent='';c.className='c';}); $('again').style.display='none'; say(); }
+const sym=p=>p?'O':'X';
+function say(m){ $('status').textContent=m|| (over?'': mode==='online'?(turn===me?'Your turn ('+sym(me)+')':'Waiting for your friend…'):sym(turn)+"'s turn"); }
+function tap(i){ if(!active||over||b[i])return; if(mode==='online'&&turn!==me)return; play(i); if(mode==='online')room.send({c:i}); }
+function play(i){
+  b[i]=sym(turn); const c=$('board').children[i]; c.textContent=b[i]; c.classList.add(b[i].toLowerCase(),'pop'); if(navigator.vibrate)navigator.vibrate(8);
+  const w=LINES.find(l=>l.every(k=>b[k]===b[i]));
+  if(w){ over=true; w.forEach(k=>$('board').children[k].classList.add('win')); say(mode==='online'?(turn===me?'You win!':'You lose'):sym(turn)+' wins!'); $('again').style.display=''; }
+  else if(b.every(Boolean)){ over=true; say('A draw'); $('again').style.display=''; }
+  else { turn=1-turn; say(); }
+}
+$('again').onclick=()=>{ newGame(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ active=false; Lobby.menu(); };
+Lobby.mount({title:'Tic-Tac-Toe',subtitle:'Three in a row wins.',players:[2,2],accent:'#0a84ff',bg:'#0b1220',
+  onLocal(){ mode='local'; newGame(); },
+  onOnline(r){ mode='online'; room=r; me=r.id; newGame();
+    r.on('msg',(from,d)=>{ if(d.n)newGame(); else if(typeof d.c==='number'&&from===turn&&!over)play(d.c); });
+    r.on('closed',()=>{ if(!over){ over=true; say('Connection lost'); } }); }});
+window.__ttt={get b(){return b},get over(){return over},get turn(){return turn},play,tap,newGame};
+})();
+</script></body></html>

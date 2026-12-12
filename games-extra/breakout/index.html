@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Breakout</title>
+<style>
+  :root{--a:#bf5af2}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;overflow:hidden;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(56px,env(safe-area-inset-top)) 12px 12px}
+  #status{font-size:16px;font-weight:600;min-height:22px;text-align:center}
+  button.b{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:10px 18px;font-size:16px;font-weight:600;min-height:44px;font-family:inherit}
+  button.b.pri{background:var(--a)}
+  html,body{background:#0a0612}
+
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,6,18,.78);text-align:center;padding:56px 20px 20px}
+  #msg.hide{display:none}#msg h1{font-size:36px;letter-spacing:-.5px}#msg p{opacity:.7;font-size:15px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="msg"><h1 id="mt">Breakout</h1><p id="ms">Slide your thumb to move the paddle.<br>Break every brick. You have 3 lives.</p><button class="b pri" id="go">Start</button></div>
+<script>
+
+(()=>{
+const cv=document.getElementById('c'), ctx=cv.getContext('2d'), msg=document.getElementById('msg');
+const COLS=7, ROWS=6, PAL=['#ff453a','#ff9f0a','#ffd60a','#30d158','#0a84ff','#bf5af2'];
+let W,H,dpr,px,pw,ph,br,bx,by,vx,vy,bricks,score,lives,level,state='menu',timer=null,last=0,best=0;
+try{best=+localStorage.getItem('breakout.best')||0}catch(e){}
+const lowPower=()=>{ try{ return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower()); }catch(e){ return false; } };
+const FPS=()=>lowPower()?20:30;
+function size(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); pw=W*.2; ph=Math.max(10,H*.014); br=Math.max(5,W*.018); if(state!=='play'){ px=W/2; bx=px; by=H*.88-ph/2-br; } draw(); }
+function build(){ bricks=[]; for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)bricks.push({r,c,alive:true}); }
+function reset(full){ if(full){ score=0; lives=3; level=1; build(); } px=W/2; bx=px; by=H*.88-ph/2-br; vx=vy=0; state='ready'; draw(); }
+function launch(){ const sp=H*(.42+level*.04), a=(Math.random()*.7-.35); vx=Math.sin(a)*sp; vy=-Math.cos(a)*sp; state='play'; last=performance.now(); loop(true); }
+function loop(on){ clearInterval(timer); timer=null; if(on)timer=setInterval(tick,1000/FPS()); }
+function geom(){ const g=W*.03, top=H*.14, bw=(W-g*2)/COLS, bh=H*.034; return {g,top,bw,bh}; }
+function tick(){
+  const now=performance.now(), dt=Math.min(.05,(now-last)/1000); last=now; bx+=vx*dt; by+=vy*dt;
+  if(bx<br){bx=br;vx=Math.abs(vx);} if(bx>W-br){bx=W-br;vx=-Math.abs(vx);} if(by<br){by=br;vy=Math.abs(vy);}
+  const py=H*.88;
+  if(vy>0&&by+br>=py-ph/2&&by<py+ph&&Math.abs(bx-px)<pw/2+br){ const rel=(bx-px)/(pw/2), sp=Math.min(H*1.1,Math.hypot(vx,vy)*1.012); vx=Math.sin(rel*.95)*sp; vy=-Math.cos(rel*.95)*sp; by=py-ph/2-br; if(navigator.vibrate)navigator.vibrate(5); }
+  const {g,top,bw,bh}=geom();
+  for(const b of bricks){ if(!b.alive)continue; const x=g+b.c*bw, y=top+b.r*bh;
+    if(bx+br>x&&bx-br<x+bw-2&&by+br>y&&by-br<y+bh-2){ b.alive=false; score+=10*(ROWS-b.r); const ox=Math.min(bx+br-x,x+bw-bx+br), oy=Math.min(by+br-y,y+bh-by+br); if(ox<oy)vx=-vx; else vy=-vy; if(navigator.vibrate)navigator.vibrate(4); break; } }
+  if(!bricks.some(b=>b.alive)){ level++; build(); reset(false); loop(false); state='ready'; draw(); return; }
+  if(by>H+br*2){ lives--; loop(false); if(lives<=0){ over(); return; } reset(false); return; }
+  draw();
+}
+function over(){ state='menu'; if(score>best){ best=score; try{localStorage.setItem('breakout.best',best)}catch(e){} } document.getElementById('mt').textContent='Game over'; document.getElementById('ms').innerHTML='Score '+score+'<br>Best '+best; document.getElementById('go').textContent='Play again'; msg.classList.remove('hide'); }
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#0a0612'; ctx.fillRect(0,0,W,H);
+  if(!bricks)return; const {g,top,bw,bh}=geom();
+  for(const b of bricks){ if(!b.alive)continue; ctx.fillStyle=PAL[b.r]; ctx.beginPath(); if(ctx.roundRect)ctx.roundRect(g+b.c*bw+1,top+b.r*bh+1,bw-3,bh-3,5); else ctx.rect(g+b.c*bw+1,top+b.r*bh+1,bw-3,bh-3); ctx.fill(); }
+  ctx.fillStyle='#fff'; ctx.beginPath(); if(ctx.roundRect)ctx.roundRect(px-pw/2,H*.88-ph/2,pw,ph,ph/2); else ctx.rect(px-pw/2,H*.88-ph/2,pw,ph); ctx.fill();
+  ctx.beginPath(); ctx.arc(bx,by,br,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='600 '+Math.round(W*.04)+'px -apple-system,Roboto,sans-serif'; ctx.textBaseline='middle'; ctx.textAlign='left'; ctx.fillText('Score '+score,14,H*.075+0);
+  ctx.textAlign='right'; ctx.fillText('♥'.repeat(Math.max(0,lives))+'  Lv '+level,W-14,H*.075);
+  if(state==='ready'){ ctx.textAlign='center'; ctx.fillText('Tap to launch',W/2,H*.62); }
+}
+const move=e=>{ if(state==='menu')return; px=Math.max(pw/2,Math.min(W-pw/2,e.clientX)); if(state==='ready'){ bx=px; } if(state!=='play')draw(); };
+addEventListener('pointerdown',e=>{ if(!msg.classList.contains('hide'))return; move(e); if(state==='ready')launch(); });
+addEventListener('pointermove',move);
+addEventListener('keydown',e=>{ if(e.key==='ArrowLeft'){px=Math.max(pw/2,px-30);if(state==='ready')bx=px;draw();} if(e.key==='ArrowRight'){px=Math.min(W-pw/2,px+30);if(state==='ready')bx=px;draw();} if(e.key===' '&&state==='ready')launch(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&state==='play'){ loop(false); state='paused'; } else if(!document.hidden&&state==='paused'){ state='ready'; draw(); } });
+document.getElementById('go').onclick=()=>{ msg.classList.add('hide'); size(); reset(true); };
+addEventListener('resize',size); size();
+window.__bo={get state(){return state},get timer(){return timer},get score(){return score},get lives(){return lives},get bricks(){return bricks},launch,tick,set ball(v){bx=v[0];by=v[1];vx=v[2];vy=v[3]},reset};
+})();
+</script></body></html>
