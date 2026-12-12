@@ -1477,7 +1477,7 @@ phone.addEventListener('pointerup', e => {
   if (isOpen('cc')) { if (dy < -60 || (Math.abs(dy) < 8 && !e.target.closest('.mod,.slider'))) show('cc', false); return; }
   if (appOpen() && !swEl.classList.contains('open')) { if (dy > 60 && Math.abs(dx) < dy && y0 < DEV.sb + 14 && x0 > 300) show('cc', true); return; }   // Control Center from inside an app: pull down from the top-right corner
   if (swEl.classList.contains('open')) return;
-  if (isOpen('spot')) { if (dy < -60 || (Math.abs(dy)<8 && !e.target.closest('input,.app'))) show('spot', false); }
+  if (isOpen('spot')) { if (dy < -60 || (Math.abs(dy)<8 && !e.target.closest('input,.app,#kb'))) show('spot', false); }
   if (isOpen('lib')) { if (dx > 50 || (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.target.id === 'lib')) show('lib', false); }
   const a = e.target.closest('.app');
   if (isOpen('spot') || isOpen('lib')) { if (a && Math.abs(dx) < 8 && Math.abs(dy) < 8) { a.dataset.k === 'settings' ? openSettings(a) : openApp(a.dataset.k, a); } return; }
@@ -2028,12 +2028,12 @@ ccEl.addEventListener('pointerdown', e => { if (document.body.classList.contains
 </script>
 <!-- ===== iOS 27 keyboard + notification round (mirrors IosKeyboardView.kt, NotificationSummary.kt) ===== -->
 <style>
-#kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: none; padding: 6px 3px 24px; background: rgba(28,28,32,.82); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+#kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: none; padding: 8px 3px 22px; background: rgba(36,36,40,.9); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%); border-top: .5px solid rgba(255,255,255,.1); user-select: none; -webkit-user-select: none; }
 #spot.kbon #kb { display: block; } #spot.kbon .res { padding-bottom: 330px; }
-#kb .bar { display: flex; height: 40px; align-items: center; margin-bottom: 4px; } #kb .bar > div { flex: 1; text-align: center; font-size: 16px; cursor: pointer; border-left: 1px solid rgba(255,255,255,.18); padding: 8px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #kb .bar > div:first-child { border-left: 0; } #kb .bar b { font-weight: 600; }
+#kb .bar { display: flex; height: 38px; align-items: center; margin-bottom: 4px; } #kb .bar > div { flex: 1; text-align: center; font-size: 16px; cursor: pointer; border-left: 1px solid rgba(255,255,255,.14); padding: 8px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #kb .bar > div:first-child { border-left: 0; } #kb .bar b { font-weight: 600; }
 #kb .chip { flex: 1; margin: 0 4px; border-radius: 20px; background: rgba(255,255,255,.22); text-align: center; padding: 3px 10px; cursor: pointer; line-height: 1.15; } #kb .chip small { display: block; font-size: 12px; opacity: .7; } #kb .chip:active { background: rgba(255,255,255,.34); }
-#kb .row { display: flex; justify-content: center; gap: 5px; margin-bottom: 9px; } #kb .k { min-width: 36px; height: 44px; flex: 1; max-width: 42px; border-radius: 6px; background: rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; touch-action: manipulation; }
-#kb .k.sp { background: rgba(255,255,255,.24); font-size: 14px; max-width: 60px; } #kb .k.space { max-width: none; flex: 4; font-size: 14px; background: rgba(255,255,255,.4); } #kb .k.ret { background: #0a84ff; max-width: 84px; font-size: 14px; } #kb .k.on { background: #fff; color: #000; } #kb .k.emj { font-size: 24px; max-width: none; flex: 1; background: transparent; }
+#kb .row { display: flex; justify-content: center; gap: 6px; margin-bottom: 11px; } #kb .k { min-width: 0; height: 44px; flex: 1; max-width: 42px; border-radius: 6px; background: #727276; box-shadow: 0 1px 0 rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 400; cursor: pointer; touch-action: manipulation; transition: background .06s, transform .06s; } #kb .k:active { background: #a9a9ae; transform: scale(.97); }
+#kb .k.sp { background: #47474b; font-size: 15px; max-width: 60px; } #kb .k.sp:active { background: #727276; } #kb .k.space { max-width: none; flex: 4; font-size: 15px; background: #727276; } #kb .k.ret { background: #0a84ff; max-width: 84px; font-size: 15px; } #kb .k.ret:active { background: #3d9bff; } #kb .k.on { background: #fff; color: #000; } #kb .k.emj { font-size: 24px; max-width: none; flex: 1; background: transparent; box-shadow: none; } #kb .k.emj:active { background: rgba(255,255,255,.18); }
 #lnotifs .n.ts b::after { content: " · TIME SENSITIVE"; color: #ff9f0a; font-size: 11px; font-weight: 600; } #lnotifs .n.crit b::after { content: " · CRITICAL"; color: #ff453a; font-size: 11px; font-weight: 600; }
 #lnotifs .sumrow { width: 430px; height: 34px; border-radius: 17px; margin: 0 0 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; z-index: 4; cursor: pointer; }
 </style>
