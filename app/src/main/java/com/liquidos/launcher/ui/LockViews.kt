@@ -64,8 +64,13 @@ object TallDigits {
         }
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.MITER; strokeMiter = 1.6f }
         val out = Path(); stroke.getFillPath(centre, out); out.addPath(dots)
-        out.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
-        return Result(out, ch)
+        // A stroked outline is made of overlapping pieces where strokes meet or cross (the crossbar of the 4, the flag of the 1, the corner of the 5).
+        // Drawn as a rim, each piece showed its own edge inside the digit and the real outer edge was missing in places. Merging them leaves one clean outline.
+        val clean = Path()
+        val merged = clean.op(out, out, Path.Op.UNION)
+        val result = if (merged) clean else out
+        result.offset(0f, -ch)      // GlassClockView draws with the baseline at y = 0, digits rising above it
+        return Result(result, ch)
     }
 }
 
@@ -201,7 +206,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         fill.clearShadowLayer()
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
         // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
-        rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0x9EFFFFFF.toInt(), 0x80FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
+        rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xC8FFFFFF.toInt(), 0xB0FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
         rim.setShadowLayer(dp(5f), 0f, 0f, 0x80FFF6E4.toInt())
         c.drawPath(g.path, rim)
