@@ -96,7 +96,11 @@ class IconGridLayout(context: Context, val isDock: Boolean = false) : ViewGroup(
             if (cell.item is WidgetItem) {
                 // widgets get an inset so they line up with icon edges
                 val inset = ((cellW - (profile?.iconSize ?: cellW)) / 2)
-                v.layout(x + inset, y + inset / 2, x + cell.sx * cellW - inset, y + cell.sy * cellH - inset / 2)
+                // top edge level with the icons' top, bottom edge level with the last icon row's bottom (as on iOS)
+                val ic = profile?.iconSize ?: cellW
+                val iv = views.values.firstOrNull { it is IconView } as? IconView
+                val top = if (iv == null || iv.showLabel) maxOf(0, ((cellH - ic - (iv?.labelSizePx ?: 24f) * 1.6f) / 2f).toInt()) else (cellH - ic) / 2
+                v.layout(x + inset, y + top, x + cell.sx * cellW - inset, y + (cell.sy - 1) * cellH + top + ic)
             } else v.layout(x, y, x + cell.sx * cellW, y + cell.sy * cellH)
             val old = lastPos[v]
             if (animateNext && old != null && (old[0] != v.left || old[1] != v.top)) {

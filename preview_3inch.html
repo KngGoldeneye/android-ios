@@ -212,7 +212,7 @@
   .cam-flip { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .app:active .icon { transform: scale(.9); filter: brightness(.85); }
   .label { font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.35); white-space: nowrap; }
-  .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 0 6px; }
+  .widget { grid-column: span 2; grid-row: span 2; border-radius: 28px; padding: 16px; margin: 0 var(--wi, 0px) calc(108px - var(--isz, 82px)); }
   .widget.wide { grid-column: span 4; }
 
   /* Smart Stack (mirrors ui/widgets/StackWidget.kt): panels slide vertically, dots only show while it moves */
@@ -367,7 +367,7 @@
   #lnotifs { top: 478px; left: 25px; display: none; } #lnotifs.on { display: block; } #lnotifs .nic .icon { width: 40px; height: 40px; flex: none; } #lnotifs b { display: block; font-size: 15px; } #lnotifs small { opacity: .7; }
   body.nolabels .label { display: none; }
   .page { overflow: hidden; height: var(--ph); } body.cols3 .widget { grid-column: span 3 !important; } body.cols3 .widget.wide { grid-column: span 3 !important; } body.cols3 .widget { grid-row: span 1 !important; overflow: hidden; } body.cols3 .widget .sub, body.cols3 .widget div[style*="margin-top:22px"] { display: none; } body.cols3 .widget .big { font-size: 46px; margin-top: 0; }
-  #pages { --cols: 4; --isz: 82px; } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
+  #pages { --cols: 4; --isz: 82px; --wi: max(0px, calc(((432px - (var(--cols) - 1) * 18px) / var(--cols) - var(--isz)) / 2)); } .page { grid-template-columns: repeat(var(--cols), 1fr) !important; } #pages .icon { width: var(--isz); height: var(--isz); }
   #island:not(.scan) { transform: scale(var(--isc, 1)); transform-origin: 50% 0; }
   /* App Switcher: cards sized from the window aspect ratio, header (icon + name) above a thumbnail */
   #sw { position: absolute; inset: 0; z-index: 47; background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px); opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -707,7 +707,7 @@ document.getElementById('p1').innerHTML =
      </svg>
      <div class="sub" style="margin-top:6px"><span data-live="time"></span> · Local</div></div>` +
   '<span class="apps-slot" data-apps="reminders,settings,store,calculator,files,contacts" hidden></span>' +
-  `<div class="widget glass" id="phw" style="grid-row:span 1;padding:0;overflow:hidden;cursor:pointer;margin-bottom:22px">
+  `<div class="widget glass" id="phw" style="grid-row:span 1;padding:0;overflow:hidden;cursor:pointer">
      <img class="ph-img" alt=""><img class="ph-img" alt="">
      <div class="ph-cap"><div class="wt" data-ph="title">Photos</div><div class="sub" data-ph="sub">Tap to add photos</div></div></div>`;
 document.getElementById('p2').innerHTML =
