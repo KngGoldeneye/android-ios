@@ -295,6 +295,11 @@
   .g-btn { flex: none; min-width: 66px; padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,.16); color: #0a84ff; font-size: 15px; font-weight: 700; text-align: center; cursor: pointer; border: 0; line-height: 1.15; }
   .g-btn small { display: block; font-size: 10px; font-weight: 500; opacity: .75; }
   .g-btn.red { color: #ff453a; } .g-btn.busy { color: rgba(255,255,255,.7); pointer-events: none; }
+  .g-search { display: flex; align-items: center; gap: 8px; margin: 2px 2px 8px; padding: 0 8px 0 11px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.12); }
+  .g-search svg { flex: none; width: 17px; height: 17px; fill: none; stroke: rgba(255,255,255,.6); stroke-width: 2; stroke-linecap: round; }
+  .g-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: inherit; font-size: 15px; }
+  .g-search input::placeholder { color: rgba(255,255,255,.5); }
+  .g-search .x { color: rgba(255,255,255,.6); font-size: 13px; padding: 6px; cursor: pointer; } .g-search .x[hidden] { display: none; }
   .g-chips { display: flex; gap: 8px; padding: 0 2px 12px; overflow-x: auto; scrollbar-width: none; } .g-chips::-webkit-scrollbar { display: none; }
   .g-chip { flex: none; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 14px; font-weight: 600; cursor: pointer; } .g-chip.on { background: #fff; color: #000; }
   .g-card { background: rgba(255,255,255,.07); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
@@ -2200,7 +2205,7 @@ sync();
   const aw = document.getElementById('appwin'); if (!aw) return;
   const AW_HTML = aw.innerHTML;
   const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-  const st = { tab: 'home', filter: 'all', inst: LS.get('liquid.games.installed', {}), busy: {}, sheet: null };
+  const st = { tab: 'home', filter: 'all', q: '', inst: LS.get('liquid.games.installed', {}), busy: {}, sheet: null };
   const cat = () => (window.GAMES_CATALOG && window.GAMES_CATALOG.games) || [];
   const have = g => g.kind === 'builtin' || !!st.inst[g.id];
   const fmt = b => b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
@@ -2220,19 +2225,36 @@ sync();
   function row(g, extra) {
     return `<div class="g-row" data-open="${g.id}"><div class="g-ic" style="background:${grad(g)}">${g.icon}</div><div class="g-tx"><b>${g.title}</b><span>${g.subtitle}</span><em>${meta(g)}</em></div>${extra || btn(g)}</div>`;
   }
+  // the same matching as GameSearch.kt: every word must match, title matches first
+  function search(gs, q) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return gs;
+    const out = [];
+    gs.forEach((g, i) => { const t = g.title.toLowerCase(), sub = g.subtitle.toLowerCase(), r = (g.description + ' ' + g.category + ' ' + meta(g)).toLowerCase(); let sc = 0, ok = true;
+      for (const x of w) { if (t.startsWith(x)) sc += 6; else if (t.split(/[ -]/).some(p => p.startsWith(x))) sc += 5; else if (t.includes(x)) sc += 4; else if (sub.includes(x)) sc += 2; else if (r.includes(x)) sc += 1; else { ok = false; break; } }
+      if (ok) out.push([g, sc, i]); });
+    return out.sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(p => p[0]);
+  }
+  const searchBar = () => `<div class="g-search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="g-q" type="search" placeholder="Search games" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="x" data-clearq${st.q ? '' : ' hidden'}>✕</span></div>`;
   const list = gs => gs.length ? `<div class="g-list">${gs.map(g => row(g)).join('')}</div>` : '';
 
-  function home() {
-    const gs = cat(), f = gs.find(g => g.featured) || gs[0]; let h = `<div class="g-head"><h1>Games</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Play right here.</div>`;
+  function homeBody() {
+    const gs = cat(), f = gs.find(g => g.featured) || gs[0];
+    if (st.q.trim()) { const r = search(gs, st.q); return r.length ? `<div style="height:8px"></div>${list(r)}` : `<div class="g-empty">No games match “${st.q.trim().replace(/</g, '&lt;')}”.</div>`; }
+    let h = '';
     if (f) h += `<div class="g-hero" data-open="${f.id}" style="background:${grad(f)}"><div class="tag">FEATURED</div><div class="big">${f.icon}</div><b>${f.title}</b><span>${f.subtitle}</span>${btn(f, 1)}</div>`;
     for (const c of ['Arcade', 'Puzzle', 'Together']) { const l = gs.filter(g => g.category === c); if (l.length) h += `<div class="g-h2">${c}</div>${list(l)}`; }
     return h;
   }
-  function together() {
-    const f = st.filter, all = cat().filter(g => g.players.max > 1);
+  function home() { return `<div class="g-head"><h1>Games</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Play right here.</div>${searchBar()}<div id="g-body">${homeBody()}</div>`; }
+  function togetherBody() {
+    const f = st.filter, all = search(cat().filter(g => g.players.max > 1), st.q);
     const gs = all.filter(g => f === 'all' || (f === '2' && g.players.min <= 2 && g.players.max >= 2) || (f === '3' && g.players.max >= 3) || (f === 'online' && g.modes.includes('online')));
+    return gs.length ? list(gs) : '<div class="g-empty">No games match.</div>';
+  }
+  function together() {
+    const f = st.filter;
     const chips = [['all', 'All'], ['2', '2 players'], ['3', '3–4 players'], ['online', 'Online']].map(([k, t]) => `<div class="g-chip${f === k ? ' on' : ''}" data-filter="${k}">${t}</div>`).join('');
-    return `<div class="g-head"><h1>Together</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Pass the phone around, or play online.</div><div class="g-chips">${chips}</div>${gs.length ? list(gs) : '<div class="g-empty">No games match.</div>'}`;
+    return `<div class="g-head"><h1>Together</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Pass the phone around, or play online.</div>${searchBar()}<div class="g-chips">${chips}</div><div id="g-body">${togetherBody()}</div>`;
   }
   function library() {
     const gs = cat(), packs = gs.filter(g => g.kind === 'pack' && st.inst[g.id]), built = gs.filter(g => g.kind === 'builtin');
@@ -2248,7 +2270,9 @@ sync();
     const page = { home, together, library }[st.tab]();
     const tabs = [['home', 'Home', I.home], ['together', 'Together', I.together], ['library', 'Library', I.lib]].map(([k, t, p]) => `<div class="g-tab${st.tab === k ? ' on' : ''}" data-tab="${k}">${svg(p)}${t}</div>`).join('');
     const sc = aw.querySelector('.g-scroll'), y = sc ? sc.scrollTop : 0;
+    const q0 = aw.querySelector('#g-q'), had = q0 && document.activeElement === q0, pos = q0 ? q0.selectionStart : 0;
     aw.querySelector('.g-root').innerHTML = `<div class="g-scroll">${page}</div><div class="g-tabs">${tabs}</div>`;
+    if (had) { const q1 = aw.querySelector('#g-q'); if (q1) { q1.focus(); q1.setSelectionRange(pos, pos); } }
     aw.querySelector('.g-scroll').scrollTop = st.keepScroll ? y : 0; st.keepScroll = false;
     if (st.sheet) sheet(st.sheet, true);
   }
@@ -2297,10 +2321,13 @@ sync();
     aw.appendChild(p);
   }
 
+  function fillBody() { const b = aw.querySelector('#g-body'); if (b) b.innerHTML = st.tab === 'together' ? togetherBody() : homeBody(); const x = aw.querySelector('[data-clearq]'); if (x) x.hidden = !st.q; }
+  aw.addEventListener('input', e => { if (e.target.id === 'g-q') { st.q = e.target.value; fillBody(); } });
   aw.addEventListener('click', e => {
-    const t = e.target.closest('[data-tab],[data-filter],[data-act],[data-open],[data-get],[data-play],[data-remove],[data-remove-all],[data-settings],[data-close],[data-save-relay]'); if (!t || !aw.classList.contains('games')) return;
+    const t = e.target.closest('[data-tab],[data-filter],[data-act],[data-open],[data-get],[data-play],[data-remove],[data-remove-all],[data-settings],[data-close],[data-save-relay],[data-clearq]'); if (!t || !aw.classList.contains('games')) return;
     const d = t.dataset;
     if (d.tab) { st.tab = d.tab; render(); }
+    else if (d.clearq !== undefined) { st.q = ''; const i = aw.querySelector('#g-q'); if (i) { i.value = ''; i.focus(); } fillBody(); }
     else if (d.filter) { st.filter = d.filter; refresh(); }
     else if (d.act !== undefined) { e.stopPropagation(); const g = cat().find(x => x.id === d.act); if (have(g)) play(g.id); else get(g.id); }
     else if (d.get) get(d.get);

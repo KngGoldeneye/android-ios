@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Checkers</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+body{display:flex;flex-direction:column;align-items:center}
+#bar{height:44px;width:100%;flex:none;display:flex;align-items:center;justify-content:center;padding:0 52px;font-size:15px;font-weight:600;text-align:center}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:var(--b);height:var(--b);border-radius:6px;overflow:hidden;margin-top:6px;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center}
+.sq.l{background:#f0d9b5}.sq.d{background:#8a5a3c}.sq.sel{background:#c9a227!important}.sq.dot::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(255,255,255,.55)}
+.pc{width:78%;height:78%;border-radius:50%;box-shadow:0 2px 3px rgba(0,0,0,.5),inset 0 0 0 4px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font-size:calc(var(--b)/8*.42);color:#fde68a}
+.pc.r{background:radial-gradient(circle at 35% 30%,#ff7a70,#c0231a)}.pc.b{background:radial-gradient(circle at 35% 30%,#666,#111)}
+#cnt{margin-top:10px;font-size:16px;opacity:.85}
+#row{display:flex;gap:10px;margin-top:10px}#row button{padding:10px 18px;min-height:42px;font-size:16px}
+</style></head><body>
+<div id="bar">Red to move</div><div id="board"></div><div id="cnt"></div>
+<div id="row"><button id="undo" class="alt">Undo</button><button id="new" class="alt">New</button></div>
+<div id="menu"><h1 id="mt">Checkers</h1><p id="ms">Two players, one phone.<br>Jump to capture — you must jump when you can. Reach the far side to make a king.<br>Red moves first.</p><div id="mx"></div><button id="go">New game</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+// board[r*8+c]: 'r','R' red (men, kings), 'b','B' black. Dark squares are those with (r+c) odd. Red starts at the bottom and moves up.
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8,own=(p,t)=>p&&p.toLowerCase()===t,
+  fwd=(p)=>p==='r'?[-1]:p==='b'?[1]:[-1,1];
+function startBoard(){const b=Array(64).fill('');for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){if(r<3)b[r*8+c]='b';if(r>4)b[r*8+c]='r';}return b;}
+function jumps(b,sq,out,path,caps){
+  const p=b[sq],r=sq>>3,c=sq&7,t=p.toLowerCase();let any=false;
+  for(const dr of fwd(p))for(const dc of[-1,1]){const mr=r+dr,mc=c+dc,lr=r+2*dr,lc=c+2*dc;
+    if(!on(lr,lc))continue;const m=b[mr*8+mc];
+    if(m&&m.toLowerCase()!==t&&!b[lr*8+lc]&&!caps.includes(mr*8+mc)){any=true;
+      const crown=p===t&&lr===(t==='r'?0:7);const nb=b.slice();nb[sq]='';nb[mr*8+mc]='';nb[lr*8+lc]=crown?p.toUpperCase():p;
+      const np=path.concat(lr*8+lc),nc=caps.concat(mr*8+mc);
+      if(crown)out.push({path:np,caps:nc});else jumps(nb,lr*8+lc,out,np,nc);}}
+  if(!any&&caps.length)out.push({path,caps});}
+function allMoves(b,t){const out=[];
+  for(let i=0;i<64;i++)if(own(b[i],t))jumps(b,i,out,[i],[]);
+  const J=out.filter(m=>m.caps.length);if(J.length)return J;
+  const res=[];for(let i=0;i<64;i++)if(own(b[i],t)){const r=i>>3,c=i&7;for(const dr of fwd(b[i]))for(const dc of[-1,1])if(on(r+dr,c+dc)&&!b[(r+dr)*8+c+dc])res.push({path:[i,(r+dr)*8+c+dc],caps:[]});}
+  return res;}
+function doMove(b,m){const nb=b.slice(),to=m.path[m.path.length-1];let p=nb[m.path[0]];nb[m.path[0]]='';m.caps.forEach(x=>nb[x]='');
+  if(p===p.toLowerCase()&&to>>3===(p==='r'?0:7))p=p.toUpperCase();nb[to]=p;return nb;}
+function perft(b,t,d){if(!d)return 1;let n=0;for(const m of allMoves(b,t))n+=perft(doMove(b,m),t==='r'?'b':'r',d-1);return n;}
+// ---- UI
+let B,turn,hist,sel=-1,cands=[],over='';const boardEl=$('#board'),bar=$('#bar');
+function layout(){document.documentElement.style.setProperty('--b',Math.max(150,Math.min(innerWidth-12,innerHeight-44-6-100))+'px');}
+function render(){boardEl.innerHTML='';const dests=cands.map(m=>m.path[1]);
+  for(let i=0;i<64;i++){const r=i>>3,c=i&7,d=document.createElement('div');d.dataset.i=i;d.className='sq '+((r+c)%2?'d':'l')+(i===sel?' sel':'')+(dests.includes(i)?' dot':'');
+    const p=B[i];if(p)d.innerHTML='<div class="pc '+p.toLowerCase()+'">'+(p===p.toUpperCase()?'♛︎':'')+'</div>';boardEl.appendChild(d);}
+  const n=t=>B.filter(p=>p&&p.toLowerCase()===t).length;
+  bar.textContent=over?(over==='r'?'Red':'Black')+' wins!':(turn==='r'?'Red':'Black')+' to move'+(allMoves(B,turn)[0]&&allMoves(B,turn)[0].caps.length?' — you must jump':'');
+  $('#cnt').textContent='Red '+n('r')+'  ·  Black '+n('b');}
+function finish(){if(!allMoves(B,turn).length)over=turn==='r'?'b':'r';}
+function tap(i){if(over||!menu.classList.contains('hide'))return;const ms=allMoves(B,turn);
+  if(sel>=0){const pick=cands.filter(m=>m.path[1]===i);
+    if(pick.length){hist.push({B:B.slice(),turn,cands:[],sel:-1});const m=pick[0];
+      if(m.caps.length&&pick.some(x=>x.path.length>2)){      // a multi-jump: take one step at a time
+        const step={path:[m.path[0],m.path[1]],caps:[m.caps[0]]};const nb=doMove(B,step);
+        const rest=pick.filter(x=>x.path.length>2).map(x=>({path:x.path.slice(1),caps:x.caps.slice(1)}));
+        B=nb;sel=i;cands=rest;chain=true;render();return;}
+      B=doMove(B,m);sel=-1;cands=[];chain=false;turn=turn==='r'?'b':'r';finish();buzz(over?30:6);render();return;}}
+  if(chain)return;
+  if(own(B[i],turn)){const c=ms.filter(m=>m.path[0]===i);sel=c.length?i:-1;cands=c;}else{sel=-1;cands=[];}render();}
+let chain=false;
+function newGame(){B=startBoard();turn='r';hist=[];sel=-1;cands=[];over='';chain=false;render();}
+function start(){newGame();}
+boardEl.addEventListener('click',e=>{const d=e.target.closest('.sq');if(d)tap(+d.dataset.i);});
+$('#undo').onclick=()=>{if(!hist.length)return;const h=hist.pop();B=h.B;turn=h.turn;sel=-1;cands=[];over='';chain=false;render();};$('#new').onclick=newGame;
+addEventListener('resize',layout);layout();newGame();
+window.__chk={startBoard,allMoves,doMove,perft:d=>perft(startBoard(),'r',d),get B(){return B},get turn(){return turn},get over(){return over},tap,newGame,set B(v){B=v;render();},set turn(v){turn=v;}};
+
+})();
+</script></body></html>

@@ -33,6 +33,16 @@ object GamesIcons {
         }
     }
 
+    /** The magnifying glass in the search field. */
+    class Magnifier(ctx: Context, private val u: Float) : View(ctx) {
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99FFFFFF.toInt(); strokeCap = Paint.Cap.ROUND }
+        override fun onDraw(c: Canvas) {
+            val s = minOf(width, height).toFloat(); line.strokeWidth = 1.9f * u
+            val r = s * 0.30f; val cx = s * 0.42f; val cy = s * 0.42f
+            c.drawCircle(cx, cy, r, line); c.drawLine(cx + r * 0.72f, cy + r * 0.72f, s * 0.9f, s * 0.9f, line)
+        }
+    }
+
     /** The round settings button in the page header (a gear drawn as a ring of ticks). */
     class Circle(ctx: Context, private val u: Float, private val click: () -> Unit) : View(ctx) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x24FFFFFF }
