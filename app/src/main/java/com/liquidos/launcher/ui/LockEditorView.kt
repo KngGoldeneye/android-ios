@@ -52,6 +52,11 @@ class LockEditorView(context: Context) : View(context), GlassSampler {
         val g = RectF(m, 10 * d, m + 32 * d, 42 * d)
         drawGlobe(c, g.centerX(), g.centerY(), 10 * d, if (Prefs.clockTall) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt())
         hits.add(g to { set { Prefs.clockTall = !Prefs.clockTall } })
+        // thin / thick highlight: a ring drawn with the rim's thickness; tap to switch
+        val rb = RectF(g.right + 6 * d, 10 * d, g.right + 38 * d, 42 * d)
+        p.style = Paint.Style.STROKE; p.strokeWidth = (if (Prefs.clockThickRim) 3.4f else 1.4f) * d; p.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(rb.centerX(), rb.centerY(), 8 * d, p)
+        hits.add(rb to { set { Prefs.clockThickRim = !Prefs.clockThickRim } })
         p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.medium; p.textSize = 15 * d; p.color = 0xFFFFFFFF.toInt(); p.style = Paint.Style.FILL
         c.drawText("Font & Color", w / 2, 32 * d, p)
         val ic = RectF(w - m - 32 * d, 10 * d, w - m, 42 * d)

@@ -796,13 +796,13 @@ function tallPath(d, x, y, sx, sy){ const t = d.match(/[MLCAZ]|-?[\d.]+/g); let 
     else { const k = cmd === 'C' ? 3 : 1, pts = []; for (let j = 0; j < k; j++) pts.push(`${x+n()*sx},${y+n()*sy}`); o.push(cmd + pts.join(' ')); } }
   return o.join(' '); }
 // Glass lens: the current wallpaper, slightly magnified and softened, shows through the clear numerals (like the real Liquid Glass clock)
-function clockLens(W, ch, uid){ let m = null; try { m = wallBg(S.wall >= 0 ? S.wall : 0).match(/^url\((data:[^)]*)\)/); } catch (e) {} if (!m) return '';
+function clockLens(W, ch, uid, hi){ let m = null; try { m = wallBg(S.wall >= 0 ? S.wall : 0).match(/^url\((data:[^)]*)\)/); } catch (e) {} if (!m) return '';
   const H = document.getElementById('lock').offsetHeight || 1040, top = DEV.it + DEV.ih + 6 + 42, cy = ch/2;
-  return `<filter id="clb${uid}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.2"/><feColorMatrix type="saturate" values="1.3"/></filter>
-   <pattern id="cll${uid}" patternUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${ch}"><g filter="url(#clb${uid})"><image href="${m[1]}" x="0" y="${-top}" width="${W}" height="${H}" preserveAspectRatio="none" transform="translate(${W/2} ${cy}) scale(1.08) translate(${-W/2} ${-cy})"/></g></pattern>`; }
+  return `<filter id="clb${uid}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${hi ? 2.2 : .5}"/><feColorMatrix type="saturate" values="${hi ? 1.3 : 1.1}"/></filter>
+   <pattern id="cll${uid}" patternUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${ch}"><g filter="url(#clb${uid})"><image href="${m[1]}" x="0" y="${-top}" width="${W}" height="${H}" preserveAspectRatio="none" transform="translate(${W/2} ${cy}) scale(${hi ? "1.08" : "1.06 1.16"}) translate(${-W/2} ${-cy})"/></g></pattern>`; }
 function tallClockSVG(text, col, uid = ''){ const W = 480, sw = .062*W, ch = .70*W, cw = .21*W, c1 = .14*W, cc = .07*W, gap = .028*W;
   const cells = [...text].map(c => ({ c, w: c === ':' ? cc : c === '1' ? c1 : c === '4' ? .235*W : cw }));
-  let total = cells.reduce((a, c) => a + c.w, 0) + gap*(cells.length-1); const k = Math.min(1, .78*W/total); total *= k;
+  const oneX = .014*W, fourT = -.02*W; let total = cells.reduce((a, c) => a + c.w, 0) + gap*(cells.length-1) + oneX*cells.filter(c => c.c === '1').length + fourT*cells.filter(c => c.c === '4').length; const k = Math.min(1, .78*W/total); total *= k;
   let x = (W-total)/2, paths = '', dots = '', rimD = '';
   cells.forEach(cell => { const w = cell.w*k;
     if (cell.c === ':') { [.33, .72].forEach(f => { const cx = x+w/2, cy = f*ch, r = sw*.58; dots += `<circle cx="${cx}" cy="${cy}" r="${r}"/>`; rimD += `<circle cx="${cx}" cy="${cy}" r="${r+1.6}" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="${r-1.6}" fill="#000"/>`; }); }
@@ -810,33 +810,25 @@ function tallClockSVG(text, col, uid = ''){ const W = 480, sw = .062*W, ch = .70
       if (cell.c === '1') { // the flag: a thin parallelogram from the stem's top-left corner, down and left (like the iOS 1); drawn as a filled shape with the colons
         const xl = x+w-sw, yT = -.049*(ch-sw)+sw/2, len = sw*1.18, drop = len*.92, tv = sw*.82;
         dots += `<path d="M${xl} ${yT} L${xl-len} ${yT+drop} L${xl-len} ${yT+drop+tv} L${xl} ${yT+tv} Z"/>`; } }
-    x += w + gap*k; });
+    x += w + gap*k + (cell.c === '1' ? oneX*k : cell.c === '4' ? fourT*k : 0); });
+  const HI = true;      // the frosted glass with a thin bright rim
   const SHAPE = `<g fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="#fff">${dots}</g>`;
-  const lens = col ? '' : clockLens(W, ch, uid), glass = !!lens, st = (o, a) => `<stop offset="${o}" stop-color="${col||'#fff8ec'}" stop-opacity="${a}"/>`;
+  const lens = col ? '' : clockLens(W, ch, uid, HI), glass = !!lens, st = (o, a) => `<stop offset="${o}" stop-color="${col||'#fff8ec'}" stop-opacity="${a}"/>`;
   // glass: a thin warm tint over the lens; solid colours keep the stronger fill
-  const tint = glass ? [.42, .27, .13, .2, .11] : [.98, .9, .7, .86, .66];
+  const tint = glass ? (HI ? [.42, .27, .13, .2, .11] : [.19, .12, .06, .09, .05]) : [.98, .9, .7, .86, .66];
   const hl = (u, c) => `<g fill="none" stroke="${c}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">`;
   return `<svg width="${W}" height="${ch}" viewBox="0 0 ${W} ${ch}" style="overflow:visible;display:block"><defs>${lens}
    <linearGradient id="clg${uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${ch}">${[0,.18,.4,.55,1].map((o,i)=>st(o,tint[i])).join('')}</linearGradient>
    <linearGradient id="clr${uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="${ch}"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#fff" stop-opacity=".62"/><stop offset=".68" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>
+   <filter id="egf${uid}" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><feMorphology in="SourceAlpha" operator="erode" radius="${sw*.13}" result="e"/><feComposite in="SourceAlpha" in2="e" operator="out"/><feGaussianBlur stdDeviation="${sw*.05}"/><feColorMatrix type="matrix" values="0 0 0 0 .16  0 0 0 0 .12  0 0 0 0 .07  0 0 0 .32 0"/></filter>
    <filter id="cli${uid}" x="-10%" y="-5%" width="120%" height="110%"><feGaussianBlur stdDeviation="3"/></filter>
-   <filter id="rmf${uid}" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><feMorphology in="SourceAlpha" operator="dilate" radius="1.7" result="d"/><feMorphology in="SourceAlpha" operator="erode" radius="1.7" result="e"/><feComposite in="d" in2="e" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
-   <filter id="ibf${uid}" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><feMorphology in="SourceAlpha" operator="erode" radius="3.2" result="e"/><feComposite in="SourceAlpha" in2="e" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
-   <filter id="isf${uid}" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><feMorphology in="SourceAlpha" operator="erode" radius="6.4" result="e"/><feComposite in="SourceAlpha" in2="e" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
+   <filter id="rmf${uid}" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><feMorphology in="SourceAlpha" operator="dilate" radius="${clockCfg().clockThick ? 1.7 : 1}" result="d"/><feMorphology in="SourceAlpha" operator="erode" radius="${clockCfg().clockThick ? 1.7 : 1}" result="e"/><feComposite in="d" in2="e" operator="out"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
    <mask id="clm${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><g filter="url(#rmf${uid})">${SHAPE}</g></mask>
-   <mask id="cib${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><g filter="url(#ibf${uid})">${SHAPE}</g></mask>
-   <mask id="cis${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><g filter="url(#isf${uid})">${SHAPE}</g></mask>
-   <linearGradient id="csh${uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="${ch}"><stop offset="0" stop-color="#201848" stop-opacity="0"/><stop offset=".35" stop-color="#201848" stop-opacity="0"/><stop offset=".7" stop-color="#201848" stop-opacity=".18"/><stop offset="1" stop-color="#201848" stop-opacity=".26"/></linearGradient>
-   <linearGradient id="cth${uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${ch*.34}"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-   <linearGradient id="cdh${uid}" gradientUnits="userSpaceOnUse" x1="${W*.0}" y1="0" x2="${W*.65}" y2="${ch*.85}"><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".17"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/></linearGradient>
-   <mask id="cln${uid}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="${W+40}" height="${ch+40}"><g fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6"><g stroke="#fff" stroke-width="${sw}">${paths}</g></g><g fill="#fff">${dots}</g></mask></defs>
+</defs>
    ${glass ? `<g fill="none" stroke="url(#cll${uid})" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="url(#cll${uid})">${dots}</g>` : ''}
    <g fill="none" stroke="url(#clg${uid})" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="url(#clg${uid})">${dots}</g>
-   ${glass ? `<g mask="url(#cln${uid})"><g fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="${sw*.55}" filter="url(#cli${uid})" stroke-linecap="butt" stroke-linejoin="miter">${paths}</g></g>` : ''}
-   ${glass ? `<rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#csh${uid})" mask="url(#cis${uid})"/>
-   <rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#clr${uid})" opacity=".8" mask="url(#cib${uid})"/>
-   <g mask="url(#cln${uid})"><rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#cdh${uid})"/><rect x="-20" y="-20" width="${W+40}" height="${ch*.34+20}" fill="url(#cth${uid})"/></g>` : ''}
-   <rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#clr${uid})" mask="url(#clm${uid})"/></svg>`; }
+   ${glass ? (HI ? `<g mask="url(#cln${uid})"><g fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="${sw*.55}" filter="url(#cli${uid})" stroke-linecap="butt" stroke-linejoin="miter">${paths}</g></g>` : `<g mask="url(#cln${uid})"><g filter="url(#egf${uid})">${SHAPE}</g></g>`) : ''}
+   ${HI ? `<rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#clr${uid})" mask="url(#clm${uid})"/>` : ''}</svg>`; }
 function fitClock(){ const t=document.getElementById('ltime'), tall=clockCfg().clockTall, txt=hm(new Date());
   if (tall) { t.classList.add('tall'); t.style.fontSize=''; t.style.transform='none'; t.style.background=''; t.style.fontWeight=''; { const c=clockCfg().clockColor, w=clockCfg().wall<0?0:clockCfg().wall; t.innerHTML=tallClockSVG(txt, !c||c==='glass'?null:c==='wallpaper'?WACC[w]:c); } return; }
   t.classList.remove('tall'); t.textContent=txt; t.style.fontSize='100px'; t.style.fontWeight=CLOCK_W()[clockCfg().clockWeight];
@@ -1259,7 +1251,7 @@ function setJiggle(on){ home.classList.toggle('jiggle', on); document.body.class
 const S = Object.assign({ dark:false, auto:false, glass:55, idx:0, idy:0, isc:1, cols:4, labels:true, lock:true, dev:'fwvga', haptics:true, shade:true, notif:false, loc:true,
   air:false, cell:true, wifi:true, bt:true, rot:false, silent:false, torch:false, lowp:false, bright:100, vol:50, batt:80, hidden:[], pin:null, wall:3, sys:true },
   (()=>{ try { return JSON.parse(localStorage.getItem('liqS')||'{}'); } catch(e) { return {}; } })());
-for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, depth:true, clockColor:'glass', live:true, ccOff:[], ccOrder:null, wopt:{} })) if (!(k in S)) S[k] = v;
+for (const [k,v] of Object.entries({ iconStyle:0, iconTint:'#0a84ff', clockWeight:2, clockTall:true, clockThick:false, depth:true, clockColor:'glass', live:true, ccOff:[], ccOrder:null, wopt:{} })) if (!(k in S)) S[k] = v;
 let customWall = null;
 const save = () => { try { localStorage.setItem('liqS', JSON.stringify(S)); } catch(e) {} };
 const isDark = () => S.auto ? (new Date().getHours() >= 19 || new Date().getHours() < 7) : S.dark;
@@ -1649,6 +1641,7 @@ sPages.clock = () => { const t = document.getElementById('ltime');
   return `<h1>Lock Screen Clock</h1><div class="cpv"><i style="background:${wallBg(S.wall<0?0:S.wall)}"></i>${S.clockTall?`<div id="cpvt" style="position:absolute;left:50%;top:18px;width:480px;margin-left:-240px;transform:scale(.24);transform-origin:50% 0">${tallClockSVG(hm(new Date()), S.clockColor==='glass'?null:S.clockColor==='wallpaper'?WACC[S.wall<0?0:S.wall]:S.clockColor, 'p')}</div>`:`<b id="cpvt" style="font-weight:${[200,300,400,500,700][S.clockWeight]};transform:scaleY(${S.clockTall?1.3:.95});${S.clockColor==='glass'?'color:rgba(255,255,255,.85)':S.clockColor==='wallpaper'?'color:'+WACC[S.wall<0?0:S.wall]:'color:'+S.clockColor}">${hm(new Date())}</b>`}</div>
    <div class="grp" style="margin-top:18px">${['Thin','Light','Regular','Medium','Bold'].map((n,i)=>`<div class="row" onclick="sset('clockWeight',${i},true)">${n}${S.clockWeight===i?'<span class="ck2">✓</span>':''}</div>`).join('')}</div><div class="foot">Weight</div>
    <div class="grp">${sw('Tall Numerals','','','clockTall')}${sw('Depth Effect','','','depth')}</div><div class="foot">Depth Effect: on the built-in wallpapers the clock passes behind the glass ribbon.</div>
+   <div class="grp">${sw('Thicker Highlight','','','clockThick')}</div><div class="foot">The bright edge around the numerals is thin. Turn this on for a thicker one.</div>
    <div class="grp"><div class="row" onclick="sset('clockColor','glass',true)">Glass${S.clockColor==='glass'?'<span class="ck2">✓</span>':''}</div><div class="row" onclick="sset('clockColor','wallpaper',true)">Wallpaper${S.clockColor==='wallpaper'?'<span class="ck2">✓</span>':''}</div>${sw2(['#ffffff','#ffd60a','#ff9f0a','#ff375f','#bf5af2','#64d2ff','#30d158'], S.clockColor, 'pickClock')}</div><div class="foot">Glass is translucent white. Wallpaper tints the clock from the dominant colour of your wallpaper.</div>`; };
 function pickClock(c){ sset('clockColor', c, true); }
 
