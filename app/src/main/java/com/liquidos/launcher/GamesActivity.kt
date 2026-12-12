@@ -1,0 +1,430 @@
+package com.liquidos.launcher
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.text.Spannable
+import android.text.SpannableStringBuilder
+import android.text.TextUtils
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.liquidos.launcher.core.DeviceProfile
+import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.core.SystemStateMonitor
+import com.liquidos.launcher.games.Game
+import com.liquidos.launcher.games.GameStore
+import com.liquidos.launcher.games.PackInstaller
+import com.liquidos.launcher.ui.Fonts
+import com.liquidos.launcher.ui.Haptics
+import com.liquidos.launcher.ui.HomeIndicatorView
+import com.liquidos.launcher.ui.IslandView
+import com.liquidos.launcher.ui.StatusBarView
+
+/**
+ * The launcher's own Games app, laid out like the iOS Games app: Home (a featured game and the rest by category), Together
+ * (games for 2 to 4 players, on one phone or online) and Library (what you downloaded, how much space it takes, Remove).
+ * Every size is a share of the screen width (480 = the reference width), so it looks the same on the 3" phone and on bigger ones.
+ *
+ * Games are small web pages. Built-in ones ship in the APK; the others are downloaded on demand (see [GameStore]). They play
+ * full-screen in a locked-down WebView: no access outside the games folders, and no network unless the game is an online
+ * one (then only because it has to reach the room server you set in Games settings). The page timers are paused whenever the app
+ * is in the background, so a game never keeps the processor busy while you're elsewhere.
+ */
+class GamesActivity : Activity() {
+
+    private lateinit var root: FrameLayout
+    private lateinit var content: FrameLayout
+    private lateinit var tabs: GamesTabBar
+    private lateinit var statusView: View
+    private var u = 1f                          // pixels per reference unit (screen width / 480)
+    private var statusH = 0
+    private var tab = 0
+    private var filter = 0                      // Together: 0 all, 1 two players, 2 three or four, 3 online
+    private var sheet: FrameLayout? = null
+    private var sheetGame: String? = null       // game id, or SETTINGS
+    private var player: FrameLayout? = null
+    private var web: WebView? = null
+    private var scroll: ScrollView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        GameStore.init(this)
+        u = resources.displayMetrics.widthPixels / 480f
+        val profile = DeviceProfile(this, Prefs.gridCols)
+        statusH = profile.statusBarH
+        root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        setContentView(root)
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val r = insets.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }?.let { android.graphics.RectF(it) }
+            if (r != com.liquidos.launcher.ui.Island.cutout) com.liquidos.launcher.ui.Island.cutout = r
+            insets
+        }
+        content = FrameLayout(this)
+        root.addView(content, FrameLayout.LayoutParams(-1, -1))
+        tabs = GamesTabBar(this, u) { tab = it; filter = 0; render() }
+        root.addView(tabs, FrameLayout.LayoutParams(px(342f), px(62f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(26f) })
+        statusView = StatusBarView(this).apply { darkContent = false }
+        root.addView(statusView, FrameLayout.LayoutParams(-1, statusH))
+        root.addView(IslandView(this), FrameLayout.LayoutParams(-1, statusH))
+        val ind = HomeIndicatorView(this).apply { forceDark = false }
+        root.addView(ind, FrameLayout.LayoutParams(-1, profile.homeIndicatorZone, Gravity.BOTTOM))
+        var startY = 0f
+        ind.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> startY = e.rawY
+                MotionEvent.ACTION_UP -> if (startY - e.rawY > 30 * resources.displayMetrics.density) goHome()
+            }
+            true
+        }
+        render()
+    }
+
+    private fun px(v: Float) = (v * u + 0.5f).toInt()
+    private fun goHome() { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+
+    override fun onResume() { super.onResume(); immersive(); web?.onResume(); web?.resumeTimers(); render() }
+    // a game must never keep running while the app is in the background: stop its page timers and rendering
+    override fun onPause() { web?.onPause(); web?.pauseTimers(); super.onPause() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
+    override fun onDestroy() { closeGame(false); super.onDestroy() }
+
+    @Suppress("DEPRECATION")
+    private fun immersive() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+    }
+
+    @Deprecated("Back closes the sheet, then the game, then the Games app")
+    override fun onBackPressed() { when { sheet != null -> closeSheet(); player != null -> closeGame(true); else -> super.onBackPressed() } }
+
+    // ====================================================================================================== pages
+    private fun render() {
+        if (player != null) return
+        val y = scroll?.scrollY ?: 0
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18f), statusH + px(6f), px(18f), px(130f)) }
+        when (tab) { 0 -> homePage(col); 1 -> togetherPage(col); else -> libraryPage(col) }
+        val sv = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(col) }
+        content.removeAllViews(); content.addView(sv, FrameLayout.LayoutParams(-1, -1)); scroll = sv
+        sv.post { sv.scrollTo(0, y) }
+        sheetGame?.let { if (it != SETTINGS) showSheet(it, animate = false) }    // progress changes the open game's sheet; the settings sheet is left alone while you type
+    }
+
+    private fun header(col: LinearLayout, title: String, subtitle: String?) {
+        val row = FrameLayout(this)
+        row.addView(text(title, 34f, 0xFFFFFFFF.toInt(), Fonts.bold), FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+        val gear = GamesIcons.Circle(this, u) { showSheet(SETTINGS) }
+        row.addView(gear, FrameLayout.LayoutParams(px(36f), px(36f), Gravity.END or Gravity.CENTER_VERTICAL))
+        col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f); bottomMargin = px(4f) })
+        if (subtitle != null) col.addView(text(subtitle, 14f, 0x8CFFFFFF.toInt(), Fonts.regular), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) })
+    }
+
+    private fun homePage(col: LinearLayout) {
+        header(col, "Games", "Play right here.")
+        val all = GameStore.games
+        all.firstOrNull { it.featured }?.let { col.addView(hero(it)) } ?: all.firstOrNull()?.let { col.addView(hero(it)) }
+        for (c in listOf("Arcade", "Puzzle", "Together")) {
+            val l = all.filter { it.category == c }; if (l.isEmpty()) continue
+            col.addView(text(c, 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+            col.addView(group(l))
+        }
+        if (all.isEmpty()) col.addView(empty("No games found."))
+    }
+
+    private fun togetherPage(col: LinearLayout) {
+        header(col, "Together", "Pass the phone around, or play online.")
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("All", "2 players", "3–4 players", "Online").forEachIndexed { i, t ->
+            chips.addView(text(t, 14f, if (i == filter) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), Fonts.medium).apply {
+                setPadding(px(14f), px(7f), px(14f), px(7f)); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { cornerRadius = px(40f).toFloat(); setColor(if (i == filter) 0xFFFFFFFF.toInt() else 0x1FFFFFFF) }
+                setOnClickListener { Haptics.tick(this); filter = i; render() }
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(8f) })
+        }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(chips) },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12f) })
+        val list = GameStore.games.filter { it.maxPlayers > 1 }.filter {
+            when (filter) { 1 -> it.minPlayers <= 2 && it.maxPlayers >= 2; 2 -> it.maxPlayers >= 3; 3 -> "online" in it.modes; else -> true }
+        }
+        col.addView(if (list.isEmpty()) empty("No games match.") else group(list))
+    }
+
+    private fun libraryPage(col: LinearLayout) {
+        header(col, "Library", null)
+        val down = GameStore.downloaded()
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16f), px(16f), px(16f), px(16f)); background = round(0x12FFFFFF, 22f) }
+        card.addView(text(PackInstaller.format(GameStore.usedBytes()), 28f, 0xFFFFFFFF.toInt(), Fonts.bold))
+        card.addView(text("${down.size} downloaded game${if (down.size == 1) "" else "s"}. Removing a download frees its space; you can get it again any time.", 13.5f, 0x94FFFFFF.toInt(), Fonts.regular))
+        col.addView(card)
+        col.addView(text("Downloaded", 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+        if (down.isEmpty()) col.addView(empty("Nothing downloaded yet.\nGet games from Home or Together."))
+        else col.addView(group(down) { g -> pill("Remove", PackInstaller.format(g.size), red = true) { removeGame(g) } })
+        col.addView(text("Built in", 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+        col.addView(group(GameStore.games.filter { it.builtin }) { _ -> text("Built in", 15f, 0x8CFFFFFF.toInt(), Fonts.medium).apply { setPadding(px(12f), px(7f), px(12f), px(7f)) } })
+    }
+
+    // ====================================================================================================== pieces
+    private fun text(t: CharSequence, sizeU: Float, color: Int, face: Typeface) = TextView(this).apply {
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_PX, sizeU * u); setTextColor(color); typeface = face; includeFontPadding = false
+    }
+
+    private fun round(color: Int, r: Float) = GradientDrawable().apply { setColor(color); cornerRadius = r * u }
+
+    private fun empty(t: String) = text(t, 15f, 0x80FFFFFF.toInt(), Fonts.regular).apply { gravity = Gravity.CENTER; setPadding(0, px(40f), 0, px(40f)) }
+
+    /** The Play / Get / progress pill for [g]. */
+    private fun actionPill(g: Game, white: Boolean = false): View {
+        val p = GameStore.progress(g)
+        return when {
+            p != null -> pill("$p%", null, busy = true)
+            GameStore.installed(g) -> pill("Play", null, white = white) { play(g) }
+            else -> pill("Get", PackInstaller.format(g.size), white = white) { getGame(g) }
+        }
+    }
+
+    private fun pill(label: String, sub: String?, red: Boolean = false, busy: Boolean = false, white: Boolean = false, click: (() -> Unit)? = null): View {
+        val sb = SpannableStringBuilder(label)
+        val fg = when { white -> 0xFF000000.toInt(); red -> 0xFFFF453A.toInt(); busy -> 0xB3FFFFFF.toInt(); else -> 0xFF0A84FF.toInt() }
+        if (sub != null) { sb.append('\n').append(sub); sb.setSpan(AbsoluteSizeSpan(px(10f)), label.length + 1, sb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE); sb.setSpan(ForegroundColorSpan((fg and 0x00FFFFFF) or 0xBF000000.toInt()), label.length + 1, sb.length, 0) }
+        return TextView(this).apply {
+            text = sb; setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u); setTextColor(fg); typeface = Fonts.bold; gravity = Gravity.CENTER; includeFontPadding = false
+            minWidth = px(66f); setPadding(px(16f), px(7f), px(16f), px(7f)); setLineSpacing(0f, 1.05f)
+            background = GradientDrawable().apply { cornerRadius = px(40f).toFloat(); setColor(if (white) 0xFFFFFFFF.toInt() else 0x29FFFFFF) }
+            if (click != null) setOnClickListener { Haptics.tick(this); click() }
+        }
+    }
+
+    private fun group(games: List<Game>, button: ((Game) -> View)? = null): View {
+        val g = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14f), px(4f), px(14f), px(4f)); background = round(0x12FFFFFF, 22f) }
+        games.forEachIndexed { i, game ->
+            if (i > 0) g.addView(View(this).apply { setBackgroundColor(0x1FFFFFFF) }, LinearLayout.LayoutParams(-1, 1).apply { leftMargin = px(70f) })
+            g.addView(row(game, button?.invoke(game) ?: actionPill(game)))
+        }
+        return g
+    }
+
+    private fun row(g: Game, button: View): View {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(11f), 0, px(11f)); setOnClickListener { Haptics.tick(this); showSheet(g.id) } }
+        r.addView(GamesIcons.GameIcon(this, g), LinearLayout.LayoutParams(px(58f), px(58f)).apply { rightMargin = px(12f) })
+        val tx = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tx.addView(text(g.title, 16.5f, 0xFFFFFFFF.toInt(), Fonts.medium).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        tx.addView(text(g.subtitle, 13f, 0x94FFFFFF.toInt(), Fonts.regular).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        tx.addView(text(g.meta, 11.5f, 0x66FFFFFF.toInt(), Fonts.regular).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        r.addView(tx, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
+        r.addView(button, LinearLayout.LayoutParams(-2, -2))
+        return r
+    }
+
+    private fun hero(g: Game): View {
+        val h = FrameLayout(this).apply {
+            minimumHeight = px(196f); setPadding(px(18f), px(18f), px(18f), px(18f)); setOnClickListener { Haptics.tick(this); showSheet(g.id) }
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(g.color1, g.color2)).apply { cornerRadius = 26f * u }
+        }
+        h.addView(text("FEATURED", 11f, 0xD9FFFFFF.toInt(), Fonts.bold).apply { letterSpacing = 0.08f }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        h.addView(text(g.icon, 110f, 0xFFFFFFFF.toInt(), Fonts.regular), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = px(-8f) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
+        col.addView(text(g.title, 26f, 0xFFFFFFFF.toInt(), Fonts.bold))
+        col.addView(text(g.subtitle, 14f, 0xD9FFFFFF.toInt(), Fonts.regular).apply { maxWidth = px(300f) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(2f); bottomMargin = px(12f) })
+        col.addView(actionPill(g, white = true), LinearLayout.LayoutParams(-2, -2))
+        h.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { topMargin = px(80f) })
+        return h.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2) }
+    }
+
+    // ====================================================================================================== actions
+    private fun getGame(g: Game) {
+        GameStore.download(g, onChange = { if (!isFinishing) render() }) { r -> if (!r.ok) Toast.makeText(this, r.error ?: "Couldn't download", Toast.LENGTH_LONG).show() }
+        render()
+    }
+
+    private fun removeGame(g: Game) { GameStore.remove(g); render() }
+
+    // ====================================================================================================== sheets
+    private fun showSheet(which: String, animate: Boolean = true) {
+        closeSheetNow()
+        val body: View = if (which == SETTINGS) settingsBody() else (GameStore.games.firstOrNull { it.id == which } ?: return).let { detailBody(it) }
+        val scrollBody = MaxHeightScroll(this, (resources.displayMetrics.heightPixels * 0.84f).toInt()).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(body)
+            background = round(0xFF1C1C1E.toInt(), 30f)
+        }
+        val layer = FrameLayout(this)
+        val dim = View(this).apply { setBackgroundColor(0x73000000); setOnClickListener { closeSheet() } }
+        layer.addView(dim, FrameLayout.LayoutParams(-1, -1))
+        layer.addView(scrollBody, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(px(8f), 0, px(8f), px(8f)) })
+        root.addView(layer, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))      // below the status bar, island and home indicator
+        sheet = layer; sheetGame = which
+        if (animate) {
+            dim.alpha = 0f; dim.animate().alpha(1f).setDuration(if (Prefs.reduceMotion) 0 else 220).start()
+            scrollBody.translationY = resources.displayMetrics.heightPixels.toFloat()
+            scrollBody.animate().translationY(0f).setDuration(if (Prefs.reduceMotion) 0 else 320).setInterpolator(DecelerateInterpolator(2f)).start()
+        }
+    }
+
+    private fun closeSheetNow() { sheet?.let { root.removeView(it) }; sheet = null }
+    private fun closeSheet() {
+        val s = sheet ?: return; sheet = null; sheetGame = null
+        s.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 180).withEndAction { root.removeView(s) }.start()
+    }
+
+    private fun detailBody(g: Game): View {
+        val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20f), px(22f), px(20f), px(22f)) }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(GamesIcons.GameIcon(this, g), LinearLayout.LayoutParams(px(92f), px(92f)).apply { rightMargin = px(16f) })
+        val tt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tt.addView(text(g.title, 24f, 0xFFFFFFFF.toInt(), Fonts.bold)); tt.addView(text(g.category, 14f, 0x94FFFFFF.toInt(), Fonts.regular))
+        top.addView(tt); b.addView(top)
+        b.addView(text(g.description, 15f, 0xC7FFFFFF.toInt(), Fonts.regular).apply { setLineSpacing(0f, 1.15f) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(16f); bottomMargin = px(16f) })
+        val facts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun fact(label: String, value: String) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6f), px(9f), px(6f), px(9f)); background = round(0x14FFFFFF, 14f)
+            addView(text(label.uppercase(), 10.5f, 0x80FFFFFF.toInt(), Fonts.medium)); addView(text(value, 14f, 0xFFFFFFFF.toInt(), Fonts.bold).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        }
+        val mode = if ("online" in g.modes) "Phone · Online" else if ("local" in g.modes) "One phone" else "Offline"
+        facts.addView(fact("Players", g.playersText.replace(" players", "")), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
+        facts.addView(fact("Mode", mode), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = px(8f) })
+        facts.addView(fact(if (g.builtin) "Size" else "Download", if (g.builtin) "Built in" else PackInstaller.format(g.size)), LinearLayout.LayoutParams(0, -2, 1f))
+        b.addView(facts, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12f) })
+        val p = GameStore.progress(g)
+        fun big(t: String, fill: Int, fg: Int, click: (() -> Unit)?) = text(t, 17f, fg, Fonts.bold).apply {
+            gravity = Gravity.CENTER; setPadding(0, px(14f), 0, px(14f)); background = round(fill, 16f)
+            if (click != null) setOnClickListener { Haptics.tick(this); click() }
+        }
+        val lp = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) }
+        when {
+            p != null -> {
+                b.addView(big("Downloading… $p%", 0x1FFFFFFF, 0xB3FFFFFF.toInt(), null), lp)
+                val bar = FrameLayout(this).apply { background = round(0x24FFFFFF, 3f) }
+                bar.addView(View(this).apply { setBackgroundColor(0xFF0A84FF.toInt()) }, FrameLayout.LayoutParams((px(320f) * p / 100f).toInt().coerceAtLeast(1), -1))
+                b.addView(bar, LinearLayout.LayoutParams(-1, px(5f)).apply { topMargin = px(8f) })
+            }
+            GameStore.installed(g) -> b.addView(big("Play", 0xFF0A84FF.toInt(), 0xFFFFFFFF.toInt()) { play(g) }, lp)
+            else -> b.addView(big("Get · " + PackInstaller.format(g.size), 0xFF0A84FF.toInt(), 0xFFFFFFFF.toInt()) { getGame(g) }, lp)
+        }
+        if (!g.builtin && GameStore.installed(g) && p == null) b.addView(big("Remove download", 0x1FFFFFFF, 0xFFFF453A.toInt()) { removeGame(g) }, lp)
+        if (g.net && GameStore.relay.isEmpty()) b.addView(text("Online play needs a server. Set one in Games settings (the gear icon).", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) })
+        return b
+    }
+
+    private fun settingsBody(): View {
+        val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20f), px(22f), px(20f), px(22f)) }
+        b.addView(text("Games settings", 24f, 0xFFFFFFFF.toInt(), Fonts.bold))
+        b.addView(text("Online server", 15f, 0xC7FFFFFF.toInt(), Fonts.regular), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) })
+        val input = EditText(this).apply {
+            setText(GameStore.relay); hint = "wss://your-server.example"; setHintTextColor(0x66FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u); isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            background = round(0x1AFFFFFF, 12f); setPadding(px(12f), px(12f), px(12f), px(12f))
+        }
+        b.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f); bottomMargin = px(8f) })
+        b.addView(text("Online rooms need a small relay server (see the relay folder in the liquid-games repo). Paste its wss:// address here. Without one, games still work on one phone.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
+        fun big(t: String, fill: Int, fg: Int, click: () -> Unit) = text(t, 17f, fg, Fonts.bold).apply {
+            gravity = Gravity.CENTER; setPadding(0, px(14f), 0, px(14f)); background = round(fill, 16f); setOnClickListener { Haptics.tick(this); click() }
+        }
+        val lp = { LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) } }
+        b.addView(big("Save", 0xFF0A84FF.toInt(), 0xFFFFFFFF.toInt()) {
+            val v = input.text.toString().trim()
+            if (v.isNotEmpty() && !GameStore.validRelay(v)) Toast.makeText(this, "That should start with wss:// (or ws:// on your own network)", Toast.LENGTH_LONG).show()
+            else { GameStore.relay = v; closeSheet() }
+        }, lp().apply { topMargin = px(14f) })
+        val n = GameStore.downloaded().size
+        b.addView(big("Remove all downloads" + if (n > 0) " ($n)" else "", 0x1FFFFFFF, if (n > 0) 0xFFFF453A.toInt() else 0x66FF453A) { if (n > 0) { GameStore.removeAll(); closeSheet(); render() } }, lp())
+        b.addView(big("Done", 0x1FFFFFFF, 0xFFFFFFFF.toInt()) { closeSheet() }, lp())
+        return b
+    }
+
+    // ====================================================================================================== playing
+    private inner class Host {
+        /** The room server address for online games (empty if none is set). */
+        @JavascriptInterface fun relay(): String = GameStore.relay
+        /** True while Android's battery saver is on: games lower their frame rate. */
+        @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun play(g: Game) {
+        if (player != null || !GameStore.installed(g)) return
+        closeSheet()
+        val frame = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); isClickable = true }
+        val allowed = GameStore.allowedPrefixes()
+        val wv = WebView(this).apply {
+            setBackgroundColor(0xFF000000.toInt()); overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
+            settings.apply {
+                javaScriptEnabled = true            // the games are scripts
+                domStorageEnabled = true            // best scores (localStorage)
+                allowFileAccess = true              // only the games folders; see shouldInterceptRequest
+                allowContentAccess = false
+                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
+                blockNetworkLoads = !g.net          // offline games can't reach the internet at all
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false); setSupportZoom(false); builtInZoomControls = false
+                mediaPlaybackRequiresUserGesture = false
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                @Suppress("DEPRECATION") saveFormData = false
+            }
+            addJavascriptInterface(Host(), "LiquidHost")
+            webViewClient = object : WebViewClient() {
+                private fun ok(url: String) = allowed.any { url.startsWith(it) }
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !ok(r.url.toString())
+                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+                    if (ok(r.url.toString())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+            }
+        }
+        web = wv
+        frame.addView(wv, FrameLayout.LayoutParams(-1, -1))
+        val back = text("‹  Games", 14f, 0xFFFFFFFF.toInt(), Fonts.medium).apply {
+            gravity = Gravity.CENTER; setPadding(px(14f), px(6f), px(14f), px(7f))
+            background = GradientDrawable().apply { setColor(0x73000000); cornerRadius = px(40f).toFloat(); setStroke(1, 0x33FFFFFF) }
+            setOnClickListener { Haptics.tick(this); closeGame(true) }
+        }
+        frame.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = statusH + px(4f); leftMargin = px(12f) })
+        player = frame
+        // under the status bar, island and home indicator, which were added after the pages
+        root.addView(frame, root.indexOfChild(tabs) + 1, FrameLayout.LayoutParams(-1, -1))
+        tabs.visibility = View.GONE
+        frame.alpha = 0f; frame.scaleX = 0.96f; frame.scaleY = 0.96f
+        frame.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(if (Prefs.reduceMotion) 0 else 220).start()
+        wv.loadUrl(GameStore.url(g))
+    }
+
+    private fun closeGame(animate: Boolean) {
+        val f = player ?: return
+        player = null
+        val wv = web; web = null
+        tabs.visibility = View.VISIBLE
+        val finish = Runnable { root.removeView(f); wv?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }; render() }
+        if (animate) f.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 160).withEndAction(finish).start() else finish.run()
+    }
+
+    /** A ScrollView that never grows past [max] pixels, so a sheet always leaves room above it. */
+    private class MaxHeightScroll(ctx: android.content.Context, private val max: Int) : ScrollView(ctx) {
+        override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST)) }
+    }
+
+    private companion object { const val SETTINGS = "__settings" }
+
+}

@@ -267,6 +267,55 @@
   #appwin .aw-ic .icon { width: 120px; height: 120px; } #appwin .aw-nm { font-size: 28px; font-weight: 700; } #appwin .aw-note { font-size: 14px; color: #6d6d72; text-align: center; padding: 0 40px; }
   body.sett #status { color: #000; } body.sett #status svg, body.sett .batt { filter: invert(1); }
   body.sett #indicator { background: rgba(0,0,0,.85); }
+  /* ===== Games app (mirrors GamesActivity.kt) ===== */
+  #appwin.games { background: #000; color: #fff; display: block; font-family: inherit; }
+  body.sett.gamesapp #status { color: #fff; } body.sett.gamesapp #status svg, body.sett.gamesapp .batt { filter: none; } body.sett.gamesapp #indicator { background: rgba(255,255,255,.9); }
+  #appwin.games .g-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding: calc(var(--sb) + 6px) 18px 120px; scrollbar-width: none; }
+  #appwin.games .g-scroll::-webkit-scrollbar { display: none; }
+  .g-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px 4px; }
+  .g-head h1 { font-size: 34px; font-weight: 700; letter-spacing: -.022em; }
+  .g-sub { font-size: 14px; color: rgba(255,255,255,.55); padding: 0 2px 14px; }
+  .g-circ { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .g-circ svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .g-h2 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; padding: 20px 2px 8px; }
+  .g-hero { position: relative; border-radius: 26px; padding: 18px; min-height: 196px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; }
+  .g-hero .tag { position: absolute; top: 16px; left: 18px; font-size: 11px; font-weight: 700; letter-spacing: .08em; opacity: .85; }
+  .g-hero .big { position: absolute; right: 8px; top: 2px; font-size: 118px; line-height: 1; filter: drop-shadow(0 8px 18px rgba(0,0,0,.35)); opacity: .96; }
+  .g-hero b { font-size: 26px; font-weight: 700; letter-spacing: -.02em; } .g-hero span { font-size: 14px; opacity: .85; margin: 2px 0 12px; max-width: 70%; }
+  .g-hero .g-btn { align-self: flex-start; background: #fff; color: #000; }
+  .g-list { background: rgba(255,255,255,.07); border-radius: 22px; padding: 4px 14px; }
+  .g-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; cursor: pointer; }
+  .g-row + .g-row { border-top: .5px solid rgba(255,255,255,.12); }
+  .g-ic { flex: none; width: 58px; height: 58px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .g-ic.lg { width: 92px; height: 92px; border-radius: 21px; font-size: 48px; }
+  .g-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .g-tx b { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-tx span { font-size: 13px; color: rgba(255,255,255,.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-tx em { font-style: normal; font-size: 11.5px; color: rgba(255,255,255,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-btn { flex: none; min-width: 66px; padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,.16); color: #0a84ff; font-size: 15px; font-weight: 700; text-align: center; cursor: pointer; border: 0; line-height: 1.15; }
+  .g-btn small { display: block; font-size: 10px; font-weight: 500; opacity: .75; }
+  .g-btn.red { color: #ff453a; } .g-btn.busy { color: rgba(255,255,255,.7); pointer-events: none; }
+  .g-chips { display: flex; gap: 8px; padding: 0 2px 12px; overflow-x: auto; scrollbar-width: none; } .g-chips::-webkit-scrollbar { display: none; }
+  .g-chip { flex: none; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 14px; font-weight: 600; cursor: pointer; } .g-chip.on { background: #fff; color: #000; }
+  .g-card { background: rgba(255,255,255,.07); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .g-card b { font-size: 28px; letter-spacing: -.02em; } .g-card span { font-size: 13.5px; color: rgba(255,255,255,.58); }
+  .g-empty { text-align: center; color: rgba(255,255,255,.5); font-size: 15px; padding: 40px 20px; }
+  .g-note { font-size: 12.5px; color: rgba(255,255,255,.42); padding: 8px 6px 0; line-height: 1.35; }
+  .g-tabs { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; border-radius: 34px; background: rgba(48,48,52,.74); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 5; }
+  .g-tab { width: 104px; padding: 7px 0 6px; border-radius: 28px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,.6); cursor: pointer; }
+  .g-tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .g-tab.on { color: #0a84ff; background: rgba(255,255,255,.14); }
+  .g-sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.45); z-index: 20; opacity: 0; transition: opacity .25s; }
+  .g-sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 84%; overflow-y: auto; background: #1c1c1e; border-radius: 30px; padding: 22px 20px 22px; z-index: 21; transform: translateY(105%); transition: transform .32s cubic-bezier(.2,.8,.2,1); scrollbar-width: none; }
+  .g-sheet.in { transform: none; } .g-sheet-bg.in { opacity: 1; }
+  .g-sheet .top { display: flex; gap: 16px; align-items: center; } .g-sheet h2 { font-size: 24px; letter-spacing: -.02em; } .g-sheet .desc { font-size: 15px; line-height: 1.4; color: rgba(255,255,255,.78); margin: 16px 0; }
+  .g-facts { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 4px 0 16px; } .g-fact { background: rgba(255,255,255,.08); border-radius: 14px; padding: 9px 8px; text-align: center; } .g-fact small { display: block; font-size: 10.5px; color: rgba(255,255,255,.5); letter-spacing: .04em; text-transform: uppercase; } .g-fact b { font-size: 14px; }
+  .g-big { display: block; width: 100%; padding: 14px; border-radius: 16px; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 700; text-align: center; margin-top: 8px; cursor: pointer; border: 0; }
+  .g-big.alt { background: rgba(255,255,255,.12); color: #ff453a; } .g-big.busy { background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); pointer-events: none; }
+  .g-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); margin-top: 8px; overflow: hidden; } .g-bar i { display: block; height: 100%; background: #0a84ff; width: 0; transition: width .12s; }
+  .g-field { width: 100%; background: rgba(255,255,255,.1); border: 0; border-radius: 12px; padding: 12px; color: #fff; font-size: 15px; margin: 8px 0; outline: none; }
+  .g-play { position: absolute; inset: 0; background: #000; z-index: 30; } .g-play iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .g-back { position: absolute; left: 12px; top: calc(var(--sb) + 4px); z-index: 31; padding: 6px 14px 7px; border-radius: 20px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); font-size: 14px; font-weight: 600; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   #sett .nav { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--sb) + 46px); z-index: 2; transition: background .2s, box-shadow .2s; }
   #sett .nav.sc { background: rgba(242,242,247,.8); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 .5px 0 rgba(0,0,0,.22); }
   #sett .back { z-index: 3; padding: 8px 14px 8px 0; position: absolute; left: 10px; bottom: 0; display: flex; align-items: center; gap: 5px; font-size: 17px; color: #007aff; cursor: pointer; }
@@ -566,6 +615,7 @@
 <input type="file" id="audiofiles" accept="audio/*" multiple style="display:none">
 <input type="file" id="mailfiles" accept=".eml,.mbox,message/rfc822,application/mbox" multiple style="display:none">
 <input type="file" id="photofiles" accept="image/*" multiple style="display:none">
+<script src="games-extra/catalog.js" onerror="window.GAMES_CATALOG=window.GAMES_CATALOG||{games:[]}"></script>
 <audio id="player" preload="metadata"></audio>
 <input type="file" id="icsfile" accept=".ics,text/calendar" style="display:none">
 <div id="panel">
@@ -2140,6 +2190,137 @@ function sync() { const n = waves(S.vol);
     svg.querySelectorAll('[data-w]').forEach(p => { const k = +p.dataset.w; p.style.opacity = k === 0 ? (n === 0 ? 1 : 0) : (k <= n ? 1 : 0); }); }); }
 const _apply = apply; apply = function () { _apply.apply(this, arguments); sync(); };
 sync();
+})();
+</script>
+<script>
+/* ===== Games app in the preview (mirrors GamesActivity.kt). Games are loaded from the same files the launcher ships:
+   built-in games from app/src/main/assets/games, downloadable ones from games-extra. Downloads are simulated. ===== */
+(() => {
+  const aw = document.getElementById('appwin'); if (!aw) return;
+  const AW_HTML = aw.innerHTML;
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const st = { tab: 'home', filter: 'all', inst: LS.get('liquid.games.installed', {}), busy: {}, sheet: null };
+  const cat = () => (window.GAMES_CATALOG && window.GAMES_CATALOG.games) || [];
+  const have = g => g.kind === 'builtin' || !!st.inst[g.id];
+  const fmt = b => b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  const grad = g => `linear-gradient(145deg,${g.color1},${g.color2})`;
+  const players = g => g.players.min === g.players.max ? (g.players.max === 1 ? 'Solo' : g.players.max + ' players') : g.players.min + '–' + g.players.max + ' players';
+  const modes = g => g.modes.map(m => ({ solo: 'Offline', local: 'On this phone', online: 'Online' }[m])).join(' · ');
+  const meta = g => players(g) + ' · ' + modes(g);
+  const I = { home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>', together: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M15 15c3 0 6 1.6 6 4.5"/>', lib: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>' };
+  const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+
+  function btn(g, hero) {
+    const id = g.id, b = st.busy[id];
+    if (b != null) return `<button class="g-btn busy" data-act="${id}">${b}%</button>`;
+    if (have(g)) return `<button class="g-btn" data-act="${id}">Play</button>`;
+    return `<button class="g-btn" data-act="${id}">Get<small>${fmt(g.size)}</small></button>`;
+  }
+  function row(g, extra) {
+    return `<div class="g-row" data-open="${g.id}"><div class="g-ic" style="background:${grad(g)}">${g.icon}</div><div class="g-tx"><b>${g.title}</b><span>${g.subtitle}</span><em>${meta(g)}</em></div>${extra || btn(g)}</div>`;
+  }
+  const list = gs => gs.length ? `<div class="g-list">${gs.map(g => row(g)).join('')}</div>` : '';
+
+  function home() {
+    const gs = cat(), f = gs.find(g => g.featured) || gs[0]; let h = `<div class="g-head"><h1>Games</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Play right here.</div>`;
+    if (f) h += `<div class="g-hero" data-open="${f.id}" style="background:${grad(f)}"><div class="tag">FEATURED</div><div class="big">${f.icon}</div><b>${f.title}</b><span>${f.subtitle}</span>${btn(f, 1)}</div>`;
+    for (const c of ['Arcade', 'Puzzle', 'Together']) { const l = gs.filter(g => g.category === c); if (l.length) h += `<div class="g-h2">${c}</div>${list(l)}`; }
+    return h;
+  }
+  function together() {
+    const f = st.filter, all = cat().filter(g => g.players.max > 1);
+    const gs = all.filter(g => f === 'all' || (f === '2' && g.players.min <= 2 && g.players.max >= 2) || (f === '3' && g.players.max >= 3) || (f === 'online' && g.modes.includes('online')));
+    const chips = [['all', 'All'], ['2', '2 players'], ['3', '3–4 players'], ['online', 'Online']].map(([k, t]) => `<div class="g-chip${f === k ? ' on' : ''}" data-filter="${k}">${t}</div>`).join('');
+    return `<div class="g-head"><h1>Together</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div><div class="g-sub">Pass the phone around, or play online.</div><div class="g-chips">${chips}</div>${gs.length ? list(gs) : '<div class="g-empty">No games match.</div>'}`;
+  }
+  function library() {
+    const gs = cat(), packs = gs.filter(g => g.kind === 'pack' && st.inst[g.id]), built = gs.filter(g => g.kind === 'builtin');
+    const used = packs.reduce((a, g) => a + g.size, 0);
+    let h = `<div class="g-head"><h1>Library</h1><div class="g-circ" data-settings>${svg(I.gear)}</div></div>`;
+    h += `<div class="g-card"><b>${fmt(used)}</b><span>${packs.length} downloaded game${packs.length === 1 ? '' : 's'}. Removing a download frees its space; you can get it again any time.</span></div>`;
+    h += `<div class="g-h2">Downloaded</div>`;
+    h += packs.length ? `<div class="g-list">${packs.map(g => row(g, `<button class="g-btn red" data-remove="${g.id}">Remove<small>${fmt(g.size)}</small></button>`)).join('')}</div>` : '<div class="g-empty">Nothing downloaded yet.<br>Get games from Home or Together.</div>';
+    h += `<div class="g-h2">Built in</div>` + `<div class="g-list">${built.map(g => row(g, '<div class="g-btn" style="opacity:.55;pointer-events:none;font-weight:600">Built in</div>')).join('')}</div>`;
+    return h;
+  }
+  function render() {
+    const page = { home, together, library }[st.tab]();
+    const tabs = [['home', 'Home', I.home], ['together', 'Together', I.together], ['library', 'Library', I.lib]].map(([k, t, p]) => `<div class="g-tab${st.tab === k ? ' on' : ''}" data-tab="${k}">${svg(p)}${t}</div>`).join('');
+    const sc = aw.querySelector('.g-scroll'), y = sc ? sc.scrollTop : 0;
+    aw.querySelector('.g-root').innerHTML = `<div class="g-scroll">${page}</div><div class="g-tabs">${tabs}</div>`;
+    aw.querySelector('.g-scroll').scrollTop = st.keepScroll ? y : 0; st.keepScroll = false;
+    if (st.sheet) sheet(st.sheet, true);
+  }
+
+  // ---- sheets
+  function closeSheet() { const s = aw.querySelector('.g-sheet'), bg = aw.querySelector('.g-sheet-bg'); st.sheet = null; if (!s) return; s.classList.remove('in'); bg && bg.classList.remove('in'); setTimeout(() => { s.remove(); bg && bg.remove(); }, 300); }
+  function sheet(kind, keep) {
+    aw.querySelectorAll('.g-sheet,.g-sheet-bg').forEach(e => e.remove()); st.sheet = kind;
+    const bg = document.createElement('div'); bg.className = 'g-sheet-bg'; const s = document.createElement('div'); s.className = 'g-sheet';
+    if (kind === '__settings') {
+      const packs = cat().filter(g => g.kind === 'pack' && st.inst[g.id]);
+      s.innerHTML = `<h2>Games settings</h2><div class="desc" style="margin:10px 0 4px">Online server</div><input class="g-field" id="g-relay" placeholder="wss://your-server.example" value="${(LS.get('liquid.relay', '') || localStorage.getItem('liquid.relay') || '').replace(/"/g, '')}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="g-note">Online rooms need a small relay server (see the relay folder in the liquid-games repo). Paste its wss:// address here. Without one, games still work on one phone.</div>
+        <button class="g-big" data-save-relay>Save</button><button class="g-big alt" data-remove-all${packs.length ? '' : ' style="opacity:.4;pointer-events:none"'}>Remove all downloads</button><button class="g-big" style="background:rgba(255,255,255,.12)" data-close>Done</button>`;
+    } else {
+      const g = cat().find(x => x.id === kind); if (!g) return;
+      const b = st.busy[g.id], inst = have(g);
+      s.innerHTML = `<div class="top"><div class="g-ic lg" style="background:${grad(g)}">${g.icon}</div><div><h2>${g.title}</h2><div style="font-size:14px;color:rgba(255,255,255,.58);margin-top:2px">${g.category}</div></div></div>
+        <div class="desc">${g.description}</div>
+        <div class="g-facts"><div class="g-fact"><small>Players</small><b>${players(g).replace(' players', '')}</b></div><div class="g-fact"><small>Mode</small><b>${g.modes.includes('online') ? 'Phone · Online' : g.modes.includes('local') ? 'One phone' : 'Offline'}</b></div><div class="g-fact"><small>${g.kind === 'pack' ? 'Download' : 'Size'}</small><b>${g.kind === 'pack' ? fmt(g.size) : 'Built in'}</b></div></div>
+        ${b != null ? `<div class="g-big busy">Downloading… ${b}%</div><div class="g-bar"><i style="width:${b}%"></i></div>` : inst ? `<button class="g-big" data-play="${g.id}">Play</button>` : `<button class="g-big" data-get="${g.id}">Get · ${fmt(g.size)}</button>`}
+        ${g.kind === 'pack' && inst && b == null ? `<button class="g-big alt" data-remove="${g.id}">Remove download</button>` : ''}
+        ${g.net && !(LS.get('liquid.relay', '') || localStorage.getItem('liquid.relay')) ? '<div class="g-note">Online play needs a server. Set one in Games settings (gear icon).</div>' : ''}`;
+    }
+    aw.querySelector('.g-root').append(bg, s); bg.onclick = closeSheet;
+    if (keep) { s.classList.add('in'); bg.classList.add('in'); } else requestAnimationFrame(() => requestAnimationFrame(() => { s.classList.add('in'); bg.classList.add('in'); }));
+  }
+
+  // ---- downloads (simulated: the launcher fetches a zip, checks its fingerprint and unpacks it)
+  function get(id) {
+    const g = cat().find(x => x.id === id); if (!g || have(g) || st.busy[id] != null) return;
+    st.busy[id] = 0; const total = Math.max(500, Math.min(2500, g.size / 4)); let t0 = Date.now(); refresh();
+    const iv = setInterval(() => { const p = Math.min(100, Math.round((Date.now() - t0) / total * 100)); st.busy[id] = p; if (p >= 100) { clearInterval(iv); delete st.busy[id]; st.inst[id] = 1; LS.set('liquid.games.installed', st.inst); } refresh(); }, 110);
+  }
+  function remove(id) { delete st.inst[id]; LS.set('liquid.games.installed', st.inst); refresh(); }
+  function refresh() { st.keepScroll = true; render(); }
+
+  // ---- playing
+  function play(id) {
+    const g = cat().find(x => x.id === id); if (!g || !have(g)) return;
+    closeSheet();
+    const src = g.kind === 'builtin' ? 'app/src/main/assets/games/' + g.entry : 'games-extra/' + g.entry;
+    const p = document.createElement('div'); p.className = 'g-play';
+    p.innerHTML = `<iframe src="${src}" title="${g.title}" allow="vibrate"></iframe><div class="g-back">‹  Games</div>`;
+    p.querySelector('.g-back').onclick = () => { p.remove(); };
+    aw.appendChild(p);
+  }
+
+  aw.addEventListener('click', e => {
+    const t = e.target.closest('[data-tab],[data-filter],[data-act],[data-open],[data-get],[data-play],[data-remove],[data-remove-all],[data-settings],[data-close],[data-save-relay]'); if (!t || !aw.classList.contains('games')) return;
+    const d = t.dataset;
+    if (d.tab) { st.tab = d.tab; render(); }
+    else if (d.filter) { st.filter = d.filter; refresh(); }
+    else if (d.act !== undefined) { e.stopPropagation(); const g = cat().find(x => x.id === d.act); if (have(g)) play(g.id); else get(g.id); }
+    else if (d.get) get(d.get);
+    else if (d.play) play(d.play);
+    else if (d.remove !== undefined) { e.stopPropagation(); remove(d.remove); }
+    else if (d.removeAll !== undefined) { st.inst = {}; LS.set('liquid.games.installed', {}); closeSheet(); refresh(); }
+    else if (d.settings !== undefined) sheet('__settings');
+    else if (d.close !== undefined) closeSheet();
+    else if (d.saveRelay !== undefined) { const v = aw.querySelector('#g-relay').value.trim(); try { localStorage.setItem('liquid.relay', v); } catch (e) {} LS.set('liquid.relay', v); closeSheet(); }
+    else if (d.open) sheet(d.open);
+  });
+
+  function openGames(el) {
+    aw.classList.add('games'); document.body.classList.add('gamesapp');
+    aw.innerHTML = '<div class="g-root" style="position:absolute;inset:0"></div>'; st.tab = 'home'; st.sheet = null; render();
+  }
+  function leaveGames() { if (!aw.classList.contains('games')) return; aw.classList.remove('games'); document.body.classList.remove('gamesapp'); aw.innerHTML = AW_HTML; }
+  const _open = window.openApp, _close = window.closeAppWin;
+  window.openApp = function (k, el) { if (k === 'games') { closeAll(); launch = { r: el ? iconRect(el.querySelector('.icon') || el) : null }; openGames(el); aw.classList.add('open'); document.body.classList.add('sett', 'apped'); zoomIn(aw, launch.r); return; } leaveGames(); return _open(k, el); };
+  window.closeAppWin = function () { _close(); leaveGames(); };
+  // going home (the home bar) hides the window; drop the game and any open sheet so nothing keeps running
+  new MutationObserver(() => { if (!aw.classList.contains('open')) { aw.querySelectorAll('.g-play').forEach(p => p.remove()); st.sheet = null; document.body.classList.remove('gamesapp'); } }).observe(aw, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>

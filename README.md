@@ -101,6 +101,33 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 
 Not done yet from the earlier list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
 
+## Games app
+
+The launcher has its own **Games** app (the rocket icon), laid out like the iOS Games app: **Home** (a featured game, then the rest by
+category), **Together** (games for 2 to 4 players: on one phone or online) and **Library** (what you downloaded, how much space it uses,
+and Remove). Tapping a game opens a detail page with *Play* or *Get*, and *Remove download* once it's installed. Every size is a share of
+the screen width, so it looks the same on the 3" phone as on a big one.
+
+- **Web games, not APKs.** Android can't run one APK inside another, so the games are small web pages that play full-screen inside the
+  launcher, in a locked-down web view: no access outside the games folders, and no network at all, except online games, which may reach
+  only the room server you set under the gear icon. Nothing is installed and no other app starts.
+- **Built in or downloaded.** Snake, Tiles and Memory ship in the APK. The others are *packs* (a small zip each) fetched when you tap Get
+  and deleted when you tap Remove, so they use no space until you want them. A download must match the size and sha256 in the catalog, is
+  unpacked only into the app's own games folder (no `..`, only allowed file types, size limits, atomic replace), and a failed update keeps
+  the old copy (see `PackInstallerTest`). Until the games repo is public, `baseUrl` in `games.json` is empty and the launcher installs
+  from test copies bundled in `assets/packs`; once it is public, set `baseUrl` and delete `assets/packs` to shrink the APK.
+- **2, 3 and 4 players.** Connect Four (2) and Dots & Boxes (2 to 4) work on one phone or online; Pong (2) and Quick Draw (2 to 4) are
+  one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo): create a
+  room, share the 5-letter code, friends join.
+- **Light on the battery and processor.** Turn-based games are event-driven (nothing runs while you think); Pong's loop runs only during a
+  rally at 30 fps (20 when battery saver is on); animations are short and finite; and the launcher pauses all page timers whenever the Games
+  app is in the background. The 3" 480 x 854 screen and small ones down to 320 x 568 are tested for every game.
+- **Where they come from.** The games live in [KngGoldeneye/liquid-games](https://github.com/KngGoldeneye/liquid-games) (private for now).
+  `tools/sync-to-launcher.sh /path/to/android-ios` there validates and copies them in: built-in games to `app/src/main/assets/games/`,
+  pack test copies to `assets/packs/`, and pack sources to `games-extra/` (used by the browser preview only, not in the APK).
+- **Preview.** `preview_3inch.html` has the same Games app (tabs, detail page, Get/Remove, playing the real game files). Downloads there are
+  simulated and remembered in the browser. Serve the repo over HTTP (`python3 -m http.server`) or use the hosted page.
+
 Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
 
 ## Build the APK

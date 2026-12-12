@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Memory</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#0e1a24;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(56px,env(safe-area-inset-top)) 14px 14px;gap:14px}
+  #top{width:min(94vw,440px);display:flex;justify-content:space-between;align-items:center}
+  #top h1{font-size:34px;letter-spacing:-.5px}
+  #stats{display:flex;gap:8px}
+  .box{background:#1a2c3b;border-radius:12px;padding:6px 14px;text-align:center;min-width:70px}
+  .box small{display:block;font-size:10px;letter-spacing:1px;opacity:.6}.box b{font-size:20px}
+  #grid{width:min(94vw,440px,calc((100vh - 235px)/1.36));display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:800px}
+  .card{aspect-ratio:3/4;position:relative;transform-style:preserve-3d;transition:transform .35s;cursor:pointer}
+  .card.up,.card.done{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .back{background:linear-gradient(145deg,#38bdf8,#2563eb);font-size:26px;opacity:.95}
+  .front{background:#f1f5f9;transform:rotateY(180deg);font-size:clamp(28px,10vw,46px)}
+  .card.done .front{background:#bbf7d0}
+  #msg{font-size:18px;min-height:26px;text-align:center}
+  button{background:#0ea5e9;color:#fff;border:0;border-radius:14px;padding:10px 22px;font-size:16px;font-weight:600}
+</style></head><body>
+<div id="app">
+  <div id="top"><h1>Memory</h1><div id="stats"><div class="box"><small>MOVES</small><b id="moves">0</b></div><div class="box"><small>BEST</small><b id="best">-</b></div></div></div>
+  <div id="grid"></div>
+  <div id="msg">Find all the pairs</div>
+  <button id="new">New game</button>
+</div>
+<script>
+(()=>{
+const FACES=['🍎','🚀','🐙','🌵','⚽','🎧','🍕','🦊','🌈','🎲'];
+const grid=document.getElementById('grid'), movesEl=document.getElementById('moves'), bestEl=document.getElementById('best'), msg=document.getElementById('msg');
+let cards, open, moves, matched, lock, best=0;
+try{best=+localStorage.getItem('memory.best')||0}catch(e){}
+if(best)bestEl.textContent=best;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function newGame(){
+  const pick=shuffle(FACES.slice()).slice(0,8), deck=shuffle(pick.concat(pick));
+  grid.innerHTML=''; cards=[]; open=[]; moves=0; matched=0; lock=false; movesEl.textContent=0; msg.textContent='Find all the pairs';
+  deck.forEach((f,i)=>{
+    const d=document.createElement('div'); d.className='card'; d.dataset.f=f;
+    d.innerHTML='<div class="face back">?</div><div class="face front">'+f+'</div>';
+    d.addEventListener('click',()=>flip(d)); grid.appendChild(d); cards.push(d);
+  });
+}
+function flip(d){
+  if(lock||d.classList.contains('up')||d.classList.contains('done'))return;
+  d.classList.add('up'); open.push(d);
+  if(open.length===2){
+    moves++; movesEl.textContent=moves; lock=true;
+    const [a,b]=open;
+    if(a.dataset.f===b.dataset.f){
+      setTimeout(()=>{ a.classList.replace('up','done'); b.classList.replace('up','done'); open=[]; lock=false; matched++;
+        if(navigator.vibrate)navigator.vibrate(10);
+        if(matched===8)win(); },300);
+    } else setTimeout(()=>{ a.classList.remove('up'); b.classList.remove('up'); open=[]; lock=false; },750);
+  }
+}
+function win(){
+  msg.textContent='Done in '+moves+' moves!';
+  if(!best||moves<best){ best=moves; try{localStorage.setItem('memory.best',best)}catch(e){} bestEl.textContent=best; msg.textContent+=' New best!'; }
+}
+document.getElementById('new').onclick=newGame;
+newGame();
+window.__memory={get cards(){return cards},get moves(){return moves},get matched(){return matched},newGame};
+})();
+</script></body></html>

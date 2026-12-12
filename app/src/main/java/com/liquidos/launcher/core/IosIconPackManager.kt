@@ -121,6 +121,7 @@ object IosIconPackManager {
     )
 
     fun replacementFor(ctx: Context, pkg: String, cls: String): Replacement? {
+        if (pkg == ctx.packageName && cls.endsWith(".GamesActivity")) return Replacement(R.drawable.ic_ios_games, "Games")
         if (pkg == ctx.packageName) return Replacement(R.drawable.ic_ios_settings, "Settings")
         if (pkg == "com.android.settings") return Replacement(R.drawable.ic_ios_settings, "System")
         exact[pkg]?.let { return it }

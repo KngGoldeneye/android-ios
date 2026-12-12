@@ -15,8 +15,8 @@ android {
         // background broadcasts without the Android 10+ restrictions.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 7
-        versionName = "1.5"
+        versionCode = 9
+        versionName = "1.7"
         vectorDrawables.useSupportLibrary = false
         resourceConfigurations += listOf("en")
     }
@@ -57,4 +57,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
     implementation("com.github.bumptech.glide:glide:4.16.0")
+    testImplementation("junit:junit:4.13.2")
 }
