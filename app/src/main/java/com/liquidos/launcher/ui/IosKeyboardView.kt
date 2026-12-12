@@ -194,8 +194,11 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             if (pressedChip) { p.style = Paint.Style.FILL; p.color = 0x33FFFFFF; c.drawRoundRect(chipRect, 10 * d, 10 * d, p) }
             val isz = chipRect.height() * 0.78f; val ix = chipRect.left + 6 * d; val iy = chipRect.centerY() - isz / 2f
             p.style = Paint.Style.FILL; p.color = 0xFF6A7BFF.toInt(); c.drawRoundRect(RectF(ix, iy, ix + isz, iy + isz), 6 * d, 6 * d, p)
-            p.color = 0xFFFFFFFF.toInt(); p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.medium; p.textSize = isz * 0.5f
-            c.drawText("\uD83D\uDD17", ix + isz / 2f, iy + isz * 0.68f, p)
+            p.color = 0xFFFFFFFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d
+            c.drawRoundRect(RectF(ix + isz * 0.27f, iy + isz * 0.22f, ix + isz * 0.73f, iy + isz * 0.8f), 3 * d, 3 * d, p)
+            c.drawLine(ix + isz * 0.4f, iy + isz * 0.22f, ix + isz * 0.6f, iy + isz * 0.22f, p)
+            c.drawLine(ix + isz * 0.4f, iy + isz * 0.5f, ix + isz * 0.6f, iy + isz * 0.5f, p)
+            c.drawLine(ix + isz * 0.4f, iy + isz * 0.64f, ix + isz * 0.55f, iy + isz * 0.64f, p); p.style = Paint.Style.FILL
             val tx = ix + isz + 10 * d
             p.textAlign = Paint.Align.LEFT; p.color = 0xFFFFFFFF.toInt(); p.textSize = chipRect.height() * 0.36f
             c.drawText(android.text.TextUtils.ellipsize(clipPreview(clip!!), android.text.TextPaint(p), chipRect.right - tx - 8 * d, android.text.TextUtils.TruncateAt.END).toString(), tx, chipRect.top + chipRect.height() * 0.45f, p)
@@ -256,12 +259,36 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             Kind.PAGE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.32f; c.drawText(k.label, cx, cy + p.textSize * 0.35f, p) }
             Kind.SHIFT -> drawShift(c, cx, cy, k.r.height() * 0.42f, fg)
             Kind.BACK -> drawBack(c, cx, cy, k.r.height() * 0.46f, fg)
-            Kind.EMOJI_KEY -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText("\uD83D\uDE0A", cx, cy + p.textSize * 0.35f, p) }
-            Kind.CAT -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText(k.label.dropLast(1), cx, cy + p.textSize * 0.35f, p)
-                if (k.label.last() - '0' == emojiCat) { p.color = 0xFFFFFFFF.toInt(); c.drawRect(cx - k.r.width() * 0.2f, k.r.bottom - 5 * d, cx + k.r.width() * 0.2f, k.r.bottom - 3 * d, p) } }
+            Kind.EMOJI_KEY -> drawSmiley(c, cx, cy, k.r.height() * 0.27f, fg, true)
+            Kind.CAT -> { val i = k.label.last() - '0'; val on = i == emojiCat; val col = if (on) 0xFFFFFFFF.toInt() else 0x99FFFFFF.toInt(); val sz = k.r.height() * 0.26f
+                when (i) { 0 -> drawSmiley(c, cx, cy, sz, col, false); 1 -> drawHeart(c, cx, cy, sz, col); else -> drawStar(c, cx, cy, sz, col) } }
             Kind.GLOBE -> drawGlobe(c, cx, cy, k.r.height() * 0.5f, if (isP) 0xB3FFFFFF.toInt() else fg)
             Kind.MIC -> Glyphs.draw(c, Glyphs.G.MIC, cx, cy, k.r.height() * 0.5f, if (dictating) 0xFFFF453A.toInt() else fg)
         }
+    }
+
+    private fun drawSmiley(c: Canvas, cx: Float, cy: Float, r: Float, color: Int, filledEyes: Boolean) {
+        p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.strokeCap = Paint.Cap.ROUND
+        c.drawCircle(cx, cy, r, p)
+        c.drawArc(RectF(cx - r * 0.55f, cy - r * 0.45f, cx + r * 0.55f, cy + r * 0.6f), 20f, 140f, false, p)
+        p.style = Paint.Style.FILL
+        c.drawCircle(cx - r * 0.35f, cy - r * 0.3f, r * 0.12f, p); c.drawCircle(cx + r * 0.35f, cy - r * 0.3f, r * 0.12f, p)
+        p.strokeCap = Paint.Cap.BUTT
+    }
+    private fun drawHeart(c: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.strokeJoin = Paint.Join.ROUND
+        path.reset()
+        path.moveTo(cx, cy + r * 0.9f)
+        path.cubicTo(cx - r * 1.6f, cy - r * 0.1f, cx - r * 0.7f, cy - r * 1.1f, cx, cy - r * 0.35f)
+        path.cubicTo(cx + r * 0.7f, cy - r * 1.1f, cx + r * 1.6f, cy - r * 0.1f, cx, cy + r * 0.9f)
+        c.drawPath(path, p); p.style = Paint.Style.FILL
+    }
+    private fun drawStar(c: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * d; p.strokeJoin = Paint.Join.ROUND
+        path.reset()
+        for (i in 0 until 10) { val a = Math.PI / 5 * i - Math.PI / 2; val rr = if (i % 2 == 0) r * 1.05f else r * 0.45f
+            val x = cx + (Math.cos(a) * rr).toFloat(); val y = cy + (Math.sin(a) * rr).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+        path.close(); c.drawPath(path, p); p.style = Paint.Style.FILL
     }
 
     private fun drawGlobe(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
