@@ -105,4 +105,29 @@ class PackInstallerTest {
     @Test fun formatsSizes() {
         assertEquals("900 bytes", PackInstaller.format(900)); assertEquals("4.8 KB", PackInstaller.format(4915)); assertEquals("1.5 MB", PackInstaller.format(1572864))
     }
+
+    // ---- moving downloads between phone storage and the SD card
+    private fun game(root: java.io.File, id: String, text: String) { val d = java.io.File(root, id); java.io.File(d, "sub").mkdirs(); java.io.File(d, "index.html").writeText(text); java.io.File(d, "sub/a.js").writeText(text + text) }
+
+    @Test fun moveAllMovesInstalledGamesAndLeavesNothingBehind() {
+        val from = kotlin.io.path.createTempDirectory("from").toFile(); val to = kotlin.io.path.createTempDirectory("to").toFile()
+        game(from, "chess", "c"); game(from, "pool", "pp"); java.io.File(from, "junk").mkdirs(); java.io.File(from, ".tmp-x").mkdirs()
+        assertEquals(2, PackInstaller.moveAll(from, to))
+        assertTrue(PackInstaller.isInstalled(to, "chess") && PackInstaller.isInstalled(to, "pool"))
+        assertEquals("cc", java.io.File(to, "chess/sub/a.js").readText())
+        assertFalse(PackInstaller.isInstalled(from, "chess")); assertFalse(java.io.File(from, "pool").exists())
+        assertTrue(java.io.File(from, "junk").exists())      // not a game: left alone
+        assertEquals(emptyList<String>(), to.list().orEmpty().filter { it.startsWith(".tmp") })
+    }
+
+    @Test fun moveAllReplacesAnOlderCopyAtTheDestination() {
+        val from = kotlin.io.path.createTempDirectory("from").toFile(); val to = kotlin.io.path.createTempDirectory("to").toFile()
+        game(to, "chess", "old"); game(from, "chess", "new")
+        assertEquals(1, PackInstaller.moveAll(from, to)); assertEquals("new", java.io.File(to, "chess/index.html").readText())
+    }
+
+    @Test fun moveAllToTheSameFolderOrAMissingOneDoesNothing() {
+        val a = kotlin.io.path.createTempDirectory("a").toFile(); game(a, "chess", "c")
+        assertEquals(0, PackInstaller.moveAll(a, a)); assertEquals(0, PackInstaller.moveAll(java.io.File(a, "nope"), a)); assertTrue(PackInstaller.isInstalled(a, "chess"))
+    }
 }

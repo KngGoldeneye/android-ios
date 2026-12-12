@@ -83,6 +83,28 @@ object PackInstaller {
         return !d.exists() || d.deleteRecursively()
     }
 
+    /**
+     * Moves every installed game folder from [from] to [to] (downloads switching between phone storage and the SD card). Each game is
+     * copied to a temporary folder, checked by size and only then swapped in and deleted from the old place; a game that fails is left
+     * where it was. Returns how many were moved.
+     */
+    fun moveAll(from: File, to: File): Int {
+        if (!from.isDirectory || from.canonicalPath == to.canonicalPath) return 0
+        if (!to.isDirectory && !to.mkdirs()) return 0
+        var moved = 0
+        for (d in from.listFiles().orEmpty()) {
+            if (!d.isDirectory || !isInstalled(from, d.name)) continue
+            val tmp = File(to, ".tmp-move-${d.name}"); val dst = File(to, d.name)
+            try {
+                tmp.deleteRecursively(); d.copyRecursively(tmp, overwrite = true)
+                if (sizeOnDisk(tmp) != sizeOnDisk(d)) { tmp.deleteRecursively(); continue }
+                dst.deleteRecursively()
+                if (tmp.renameTo(dst)) { d.deleteRecursively(); moved++ } else tmp.deleteRecursively()
+            } catch (_: Exception) { tmp.deleteRecursively() }
+        }
+        return moved
+    }
+
     fun isInstalled(gamesDir: File, id: String) = isValidId(id) && File(gamesDir, "$id/index.html").isFile
 
     fun sizeOnDisk(dir: File): Long = if (!dir.exists()) 0L else dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }

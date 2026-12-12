@@ -133,6 +133,7 @@ object SystemStateMonitor {
         if (level >= 0 && scale > 0) batteryLevel = level * 100 / scale
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        UltraSaver.onBattery(batteryLevel, charging)
     }
 
     fun refreshRadios() {

@@ -28,6 +28,13 @@ internal fun IosSettingsActivity.buildAccessibility(): View = scrollPage {
     section("Motion", "Reduce Motion removes bounce from every spring, turns off wallpaper parallax and shortens transitions.") {
         switchRow("Reduce Motion", Glyphs.G.HAND, 0xFF007AFF.toInt(), Prefs.reduceMotion) { Prefs.reduceMotion = it }
     }
+    section("Battery", "Ultra Saver turns on Reduce Transparency and Reduce Motion together to cut shader work and animations. Tap Turn on at and Turn off at to choose the charge levels (20% and 25% to start with). Your own choices are put back when it turns off.") {
+        switchRow("Ultra Saver", Glyphs.G.BATTERY, 0xFF30D158.toInt(), com.liquidos.launcher.core.UltraSaver.active) { com.liquidos.launcher.core.UltraSaver.set(it) }
+        switchRow("Turn on automatically", Glyphs.G.BATTERY, 0xFF30D158.toInt(), Prefs.saverAuto) { Prefs.saverAuto = it; com.liquidos.launcher.core.UltraSaver.recheck() }
+        row("Turn on at", value = "${Prefs.saverOnAt}%", chevron = false, onClick = { com.liquidos.launcher.core.UltraSaver.cycleOnAt(); rebuildTop { buildAccessibility() } })
+        row("Turn off at", value = "${Prefs.saverOffAt}%", chevron = false, onClick = { com.liquidos.launcher.core.UltraSaver.cycleOffAt(); rebuildTop { buildAccessibility() } })
+        switchRow("Turn off when charging", Glyphs.G.BATTERY, 0xFF30D158.toInt(), Prefs.saverOffOnCharge) { Prefs.saverOffOnCharge = it; com.liquidos.launcher.core.UltraSaver.recheck() }
+    }
     section {
         row("More Accessibility Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }
