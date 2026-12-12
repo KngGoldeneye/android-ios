@@ -132,6 +132,15 @@ the screen width, so it looks the same on the 3" phone as on a big one.
   `games.json`. That catalog can only add or update downloadable games: built-in games and `baseUrl` always come from the APK, and every entry
   is validated and needs a real size and sha256 (see `GameCatalogTest`).
 - **27 games.** Built in: Snake, Tiles, Memory. Downloads (solo): Minesweeper, Sudoku, Lights Out, Slide 15, Breakout, Solitaire, Hangman, Word Guess, Ball Run, and the games below.
+- **Import HTML / ZIP.** *Library → Import HTML / ZIP* opens the system file picker (Storage Access Framework, so no storage permission) for a single `.html`
+  page or a `.zip` web bundle (index.html at the top, or inside one folder, or a single other .html page) from the phone or the SD card, asks for a title, and
+  copies it with a small buffer into `games/local-xxxxxxxx` (on the SD card when *Downloads on SD card* is on). It is listed under *Imported* with its size, a
+  **Heavy** badge if flagged, and Play / Remove. Before importing it looks at the size, the first 64 KB of a page or a zip's list of entries (read by seeking, nothing
+  unpacked) and warns about: over 20 MB (or over 40 MB unpacked), WebAssembly or a heavy 3D engine (`.wasm`, `AGFzbQ`, Emscripten, Unity, Babylon, three.js, ...), and
+  storage (blocked below 2.5x the archive in free space; a warning if it would take over 15% of the phone's free space). Limits: 150 MB unpacked, 5000 files, no `..` or
+  absolute paths, no hidden files, no program files (`.apk .so .jar ...`); the real bytes written are counted. Playing a heavy imported game on a phone with 2 GB of RAM or
+  less (or low memory), or in battery saver, shows a heads-up with *Don't warn again for this game*. Imported pages run with no internet access, with file access only inside the games folders
+  (`LocalGameImporter`, `LocalIndex`, `ImportSource`; unit-tested). They can be big, so *Remove all downloads* leaves them alone.
 - **Search.** Home and Together have a search field: every word must match a game's title, subtitle, description, category or players line ("chess", "2 players", "offline"), title matches first (`GameSearch`, unit-tested).
 - **Downloads on the SD card.** In Games settings, *Downloads on SD card* moves the downloaded games to the app's own folder on a removable card
   (`getExternalFilesDirs`, so no storage permission is needed) and keeps new downloads there. Take the card out and the games show as not

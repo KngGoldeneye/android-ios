@@ -37,6 +37,7 @@ object GameStore {
             .firstOrNull { Environment.isExternalStorageRemovable(it) && Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED }
             ?.let { File(it, "games") }
     } catch (_: Exception) { null }
+    val onSd: Boolean get() = Prefs.gamesOnSd && sdCardDir() != null
     /** Where downloads are kept: the SD card when you chose that and it is in, otherwise phone storage. */
     val dir: File get() = (if (Prefs.gamesOnSd) sdCardDir() else null) ?: internalDir
     /** Moves the downloads to the SD card (true) or back to phone storage (false). Call off the main thread. Returns how many games were moved. */
@@ -50,8 +51,26 @@ object GameStore {
     private var bundled: GameCatalog.Catalog = GameCatalog.Catalog("", emptyList())
     private val catalogFile: File get() = File(app.filesDir, "games-catalog.json")
 
+    // ---- games imported from a file on the phone or SD card (kept in games/local-xxxxxxxx next to the downloads, listed in a small index file)
+    private val indexFile: File get() = File(app.filesDir, "imported-games.json")
+    var imported: List<LocalIndex.Item> = emptyList(); private set
+    val importedGames: List<Game> get() = imported.map { LocalIndex.toGame(it) }
+    fun isImported(g: Game) = LocalGameImporter.isLocalId(g.id)
+    fun importedItem(id: String) = imported.firstOrNull { it.id == id }
+    fun find(id: String): Game? = games.firstOrNull { it.id == id } ?: importedGames.firstOrNull { it.id == id }
+    private fun loadImported() { imported = try { if (indexFile.isFile && indexFile.length() < 1_000_000) LocalIndex.parse(indexFile.readText()) else emptyList() } catch (_: Exception) { emptyList() } }
+    private fun saveImported() { try { val tmp = File(app.filesDir, "imported-games.json.tmp"); tmp.writeText(LocalIndex.toJson(imported)); tmp.renameTo(indexFile) } catch (_: Exception) {} }
+    fun addImported(item: LocalIndex.Item) { imported = imported.filter { it.id != item.id } + item; saveImported() }
+    fun setWarnOff(id: String) { imported = imported.map { if (it.id == id) LocalIndex.Item(it.id, it.title, it.size, it.heavy, it.at, true) else it }; saveImported() }
+    /** Free bytes where games are kept (the SD card folder when that is in use, else phone storage). */
+    fun freeBytes(): Long = try {
+        var d: File? = dir; while (d != null && !d.exists()) d = d.parentFile
+        if (d == null) 0L else android.os.StatFs(d.path).availableBytes
+    } catch (_: Exception) { 0L }
+
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        loadImported()
         bundled = try { GameCatalog.parse(app.assets.open("games/games.json").bufferedReader().use { it.readText() }) } catch (_: Exception) { null } ?: GameCatalog.Catalog("", emptyList())
         baseUrl = bundled.baseUrl
         val cached = try { if (catalogFile.isFile && catalogFile.length() < GameCatalog.MAX_CATALOG_BYTES) GameCatalog.parse(catalogFile.readText()) else null } catch (_: Exception) { null }
@@ -149,7 +168,12 @@ object GameStore {
         } finally { c.disconnect() }
     }
 
-    fun remove(g: Game): Boolean = !g.builtin && PackInstaller.remove(dir, g.id)
+    fun remove(g: Game): Boolean {
+        if (g.builtin) return false
+        val ok = PackInstaller.remove(dir, g.id)
+        if (ok && isImported(g)) { imported = imported.filter { it.id != g.id }; saveImported() }
+        return ok
+    }
     fun removeAll() { downloaded().forEach { remove(it) } }
 
     const val ASSET_BASE = "file:///android_asset/games/"
