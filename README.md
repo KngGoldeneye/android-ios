@@ -120,7 +120,9 @@ the screen width, so it looks the same on the 3" phone as on a big one.
 - **New games without a new APK.** When the Games app opens (at most every 6 hours, or *Check for new games* in its settings) it reads the published
   `games.json`. That catalog can only add or update downloadable games: built-in games and `baseUrl` always come from the APK, and every entry
   is validated and needs a real size and sha256 (see `GameCatalogTest`).
-- **16 games.** Built in: Snake, Tiles, Memory. Downloads: Minesweeper, Sudoku, Lights Out, Slide 15, Breakout (solo) and the games below.
+- **27 games.** Built in: Snake, Tiles, Memory. Downloads (solo): Minesweeper, Sudoku, Lights Out, Slide 15, Breakout, Solitaire, Hangman, Word Guess, Ball Run, and the games below.
+- **Search.** Home and Together have a search field: every word must match a game's title, subtitle, description, category or players line ("chess", "2 players", "offline"), title matches first (`GameSearch`, unit-tested).
+- **Two players on one phone.** 8-Ball Pool, Chess, Checkers, Archery, Ping Pong and Air Hockey; Mini Golf takes 1 to 4 players taking turns.
 - **2, 3 and 4 players.** Tic-Tac-Toe, Connect Four, Reversi and Mancala (2), Dots & Boxes and Snakes & Ladders (2 to 4) work on one phone or online;
   Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo, running on Render; its address ships as the default in `games.json`, and Games settings can
   override it): create a room, share the 5-letter code, friends join.

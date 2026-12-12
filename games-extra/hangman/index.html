@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hangman</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#menu{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.88);text-align:center;padding:56px 20px 20px}
+#menu.hide{display:none}
+h1{font-size:34px;letter-spacing:-.5px}p{opacity:.72;font-size:15px;line-height:1.35}
+button{background:#0a84ff;color:#fff;border:0;border-radius:16px;padding:12px 24px;font-size:17px;font-weight:600;min-height:46px;font-family:inherit}
+button:active{filter:brightness(.85)}
+button.alt{background:rgba(255,255,255,.14)}
+.seg{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.12);padding:10px 16px;min-height:42px}.seg button.on{background:#0a84ff}
+.top{position:absolute;left:52px;right:52px;top:0;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:2;text-align:center;line-height:1.1}
+body{display:flex;flex-direction:column;align-items:center}
+#bar{height:44px;width:100%;flex:none;display:flex;align-items:center;justify-content:center;padding:0 52px;font-size:15px;font-weight:600;text-align:center}
+#fig{flex:1 1 0;min-height:60px;width:100%;max-width:340px;display:flex;justify-content:center}svg{height:100%;max-width:100%}
+#word{flex:none;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:6px 8px;min-height:50px}
+#word span{width:clamp(20px,6.6vw,34px);height:clamp(30px,8.4vw,44px);border-bottom:3px solid #fff;display:flex;align-items:flex-end;justify-content:center;font-size:clamp(20px,6vw,30px);font-weight:700}
+#kb{flex:none;display:flex;flex-direction:column;gap:7px;padding:8px 4px 12px;width:100%;max-width:520px;touch-action:manipulation}
+.kr{display:flex;gap:5px;justify-content:center}.kr button{flex:1;max-width:46px;min-width:0;padding:0;height:44px;min-height:0;font-size:16px;border-radius:8px;background:rgba(255,255,255,.16)}
+.kr button.ok{background:#30d158}.kr button.no{background:#3a3a3c;color:#777}
+.g{stroke:#fff;stroke-width:5;stroke-linecap:round;fill:none}.part{display:none;stroke:#ff9f0a}.part.on{display:inline}
+</style></head><body>
+<div id="bar">Hangman</div>
+<div id="fig"><svg viewBox="0 0 200 220"><path class="g" d="M20 205H110M50 205V20H140V45"/><g id="parts"><circle class="g part" cx="140" cy="62" r="17"/><path class="g part" d="M140 79V135"/><path class="g part" d="M140 92L118 120"/><path class="g part" d="M140 92L162 120"/><path class="g part" d="M140 135L120 175"/><path class="g part" d="M140 135L160 175"/></g></svg></div>
+<div id="word"></div><div id="kb"></div>
+<div id="menu"><h1 id="mt">Hangman</h1><p id="ms">Guess the hidden word one letter at a time.<br>Six wrong guesses and the game is over.</p><div id="mx"></div><button id="go">Play</button></div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s), menu=$('#menu');
+const lowPower=()=>{try{return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower());}catch(e){return false;}};
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const store={get(k,d){try{const v=localStorage.getItem('lg.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('lg.'+k,JSON.stringify(v));}catch(e){}}};
+const loops=[];
+// A loop only runs while something is moving; it pauses by itself when the page is hidden and never goes above 30 frames a second.
+function Loop(fn){const L={t:null,want:false,last:0,
+  start(){L.want=true;if(L.t||document.hidden)return;L.last=performance.now();L.t=setInterval(()=>{const n=performance.now(),dt=Math.min(.05,(n-L.last)/1000);L.last=n;fn(dt);},1000/(lowPower()?20:30));},
+  stop(){L.want=false;clearInterval(L.t);L.t=null;},get on(){return L.want;}};loops.push(L);return L;}
+document.addEventListener('visibilitychange',()=>{for(const L of loops){if(document.hidden){clearInterval(L.t);L.t=null;}else if(L.want&&!L.t){L.want=false;L.start();}}});
+function showMenu(t,s,label){$('#mt').textContent=t;$('#ms').innerHTML=s;$('#go').textContent=label||'Play';menu.classList.remove('hide');}
+$('#go').onclick=()=>{menu.classList.add('hide');start();};
+function fitCanvas(cv){const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);return{W,H,dpr};}
+function rrect(c,x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+function seg(el,vals,cur,cb){el.innerHTML='';vals.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.n=v;if(v==cur)b.className='on';b.onclick=()=>{[...el.children].forEach(x=>x.className='');b.className='on';cb(v);};el.appendChild(b);});}
+
+const WORDS={Animals:'elephant giraffe penguin dolphin kangaroo octopus butterfly crocodile hedgehog squirrel flamingo gorilla leopard panther peacock rabbit turtle zebra cheetah hamster lobster mosquito reindeer sparrow tiger vulture walrus buffalo camel donkey falcon lizard monkey',
+Food:'pancake sandwich spaghetti broccoli chocolate avocado pineapple strawberry sausage pretzel popcorn burrito lemonade noodles pumpkin cucumber blueberry cinnamon dumpling mushroom omelette porridge raspberry sandwich waffle yoghurt biscuit cabbage coconut pepper tomato',
+Places:'australia mountain waterfall airport library castle desert island jungle harbour museum village volcano stadium bridge canyon glacier meadow pyramid rainforest skyscraper tunnel valley lighthouse playground aquarium farmhouse',
+Things:'umbrella backpack keyboard telescope bicycle compass lantern notebook scissors treasure trumpet blanket calendar camera candle diamond envelope fireplace guitar hammer helmet mirror necklace pillow rocket sunglasses toothbrush window ladder',
+Sports:'football baseball swimming gymnastics archery bowling cricket cycling fencing hockey karate netball rowing skiing surfing tennis volleyball wrestling badminton basketball climbing diving sailing skating snowboard softball'};
+const ROWS=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];let word,cat,got,miss,over,played=store.get('hang.played',0),wins=store.get('hang.wins',0);
+const wordEl=$('#word'),kb=$('#kb'),parts=[...document.querySelectorAll('.part')];
+ROWS.forEach(r=>{const d=document.createElement('div');d.className='kr';r.split('').forEach(ch=>{const b=document.createElement('button');b.textContent=ch;b.dataset.k=ch;d.appendChild(b);});kb.appendChild(d);});
+function pick(){const cats=Object.keys(WORDS);cat=cats[Math.floor(Math.random()*cats.length)];const l=WORDS[cat].split(' ');word=l[Math.floor(Math.random()*l.length)].toUpperCase();}
+function render(){wordEl.innerHTML=word.split('').map(c=>'<span>'+(got.has(c)||over?c:'')+'</span>').join('');
+  parts.forEach((p,i)=>p.classList.toggle('on',i<miss.size));
+  kb.querySelectorAll('button').forEach(b=>{const k=b.dataset.k;b.className=got.has(k)?'ok':miss.has(k)?'no':'';});
+  $('#bar').textContent=over?(over==='win'?'You got it!':'The word was '+word):'Category: '+cat+' · '+(6-miss.size)+' left';}
+function guess(ch){if(over||got.has(ch)||miss.has(ch)||!menu.classList.contains('hide'))return;
+  if(word.includes(ch)){got.add(ch);buzz(4);}else{miss.add(ch);buzz(15);}
+  if(word.split('').every(c=>got.has(c)))over='win';else if(miss.size>=6)over='lose';
+  render();
+  if(over){played++;if(over==='win')wins++;store.set('hang.played',played);store.set('hang.wins',wins);
+    setTimeout(()=>{showMenu(over==='win'?'You won!':'Game over','The word was <b>'+word+'</b><br>Won '+wins+' of '+played,'Next word');},900);}}
+function start(){pick();got=new Set();miss=new Set();over='';render();}
+kb.addEventListener('click',e=>{const b=e.target.closest('button');if(b)guess(b.dataset.k);});
+addEventListener('keydown',e=>{if(/^[a-z]$/i.test(e.key))guess(e.key.toUpperCase());});
+start();menu.classList.remove('hide');
+window.__hang={guess,get word(){return word},get over(){return over},get miss(){return miss.size},WORDS,start,set word(w){word=w.toUpperCase();render();}};
+
+})();
+</script></body></html>

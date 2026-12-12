@@ -383,6 +383,271 @@
       "size": 2889,
       "sha256": "e14216b14ea820a8fd010f3d5fe5c31927c5aac7ae1d95bc49ae7eb63fdf717a",
       "featured": false
+    },
+    {
+      "id": "pool",
+      "title": "8-Ball Pool",
+      "subtitle": "Pot your balls, then the 8.",
+      "description": "Two players share one phone. Drag back to aim and set power, then let go. Pot all your solids or stripes, then sink the 8-ball. A foul gives your opponent the cue ball anywhere.",
+      "icon": "🎱",
+      "color1": "#16a34a",
+      "color2": "#052e16",
+      "entry": "pool/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/pool.zip",
+      "size": 5230,
+      "sha256": "1b5c492600bc0bca7ac589126925bf0abca9af6baa195c4ed0c0d40bcbfec17d",
+      "featured": false
+    },
+    {
+      "id": "chess",
+      "title": "Chess",
+      "subtitle": "The classic, with every rule.",
+      "description": "Two players on one phone. Castling, en passant, promotion, check and checkmate are all in, and you can undo a move.",
+      "icon": "♟️",
+      "color1": "#a16207",
+      "color2": "#1c1917",
+      "entry": "chess/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/chess.zip",
+      "size": 5295,
+      "sha256": "1503c7c5b1e05d05a4a8b4ed53c0a37160673d211ab0e6119cdc31081c17afa2",
+      "featured": false
+    },
+    {
+      "id": "checkers",
+      "title": "Checkers",
+      "subtitle": "Jump, capture, make a king.",
+      "description": "Two players on one phone. You must jump when you can, chains of jumps count, and a piece that reaches the far side becomes a king.",
+      "icon": "🔴",
+      "color1": "#dc2626",
+      "color2": "#450a0a",
+      "entry": "checkers/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/checkers.zip",
+      "size": 4096,
+      "sha256": "6c6a11669666c41cf1680a76643acacb4153abeee1c76b16c7be6fb654b244d7",
+      "featured": false
+    },
+    {
+      "id": "archery",
+      "title": "Archery",
+      "subtitle": "Steady your aim. Mind the wind.",
+      "description": "Two players take five arrows each. The sight sways, so hold to steady your breath and let go to shoot. The wind pushes every arrow.",
+      "icon": "🏹",
+      "color1": "#0d9488",
+      "color2": "#042f2e",
+      "entry": "archery/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/archery.zip",
+      "size": 3689,
+      "sha256": "99136926772f79fad084de6cce61b66b22bef141def4cb78c7dc3e0248132121",
+      "featured": false
+    },
+    {
+      "id": "pingpong",
+      "title": "Ping Pong",
+      "subtitle": "Rally and smash it past them.",
+      "description": "Two players on one phone. Slide your bat around your half to hit the ball past your opponent, but keep it on the table. First to 11 wins.",
+      "icon": "🏓",
+      "color1": "#2563eb",
+      "color2": "#172554",
+      "entry": "pingpong/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/pingpong.zip",
+      "size": 3612,
+      "sha256": "39159894746018dde5e798a8784d84b512e85442e20d97d0d01bf1560b33fea9",
+      "featured": false
+    },
+    {
+      "id": "airhockey",
+      "title": "Air Hockey",
+      "subtitle": "Slide the puck into their goal.",
+      "description": "Two players on one phone. Slide your mallet on your half and bang the puck into the other goal. First to 7 wins.",
+      "icon": "🥅",
+      "color1": "#0ea5e9",
+      "color2": "#082f49",
+      "entry": "airhockey/index.html",
+      "category": "Together",
+      "players": {
+        "min": 2,
+        "max": 2
+      },
+      "modes": [
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/airhockey.zip",
+      "size": 3522,
+      "sha256": "4dc07ae91d9ddff894f83d217d9b660267984740c106e19bfdbe54e2e49f9ab7",
+      "featured": false
+    },
+    {
+      "id": "minigolf",
+      "title": "Mini Golf",
+      "subtitle": "Nine holes. Fewest strokes wins.",
+      "description": "One to four players take turns on nine holes with walls, sand and tight gaps. Drag back to aim, let go to putt.",
+      "icon": "⛳",
+      "color1": "#65a30d",
+      "color2": "#1a2e05",
+      "entry": "minigolf/index.html",
+      "category": "Together",
+      "players": {
+        "min": 1,
+        "max": 4
+      },
+      "modes": [
+        "solo",
+        "local"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/minigolf.zip",
+      "size": 4450,
+      "sha256": "f89e9075bf6a251c0d01a83ba9a2949ee218f219a764a58a1d79345b34b1f02e",
+      "featured": false
+    },
+    {
+      "id": "solitaire",
+      "title": "Solitaire",
+      "subtitle": "Classic Klondike.",
+      "description": "Tap a card, then tap where it goes. Build all four suits up from Ace to King. Undo as often as you like.",
+      "icon": "🃏",
+      "color1": "#15803d",
+      "color2": "#052e16",
+      "entry": "solitaire/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/solitaire.zip",
+      "size": 4386,
+      "sha256": "2d22b90d53e47c2ec57f78ef4010272d70ccb6455692ff5c32860b232020b1e3",
+      "featured": false
+    },
+    {
+      "id": "hangman",
+      "title": "Hangman",
+      "subtitle": "Guess the word before it is too late.",
+      "description": "Pick letters to uncover a hidden word. Six wrong guesses and you lose. The words come in five themes.",
+      "icon": "🔤",
+      "color1": "#f59e0b",
+      "color2": "#451a03",
+      "entry": "hangman/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/hangman.zip",
+      "size": 4000,
+      "sha256": "4e540a688d5b520e3672f13250db16064cc34d1ba654da65901fb90e0ab2bc00",
+      "featured": false
+    },
+    {
+      "id": "wordle",
+      "title": "Word Guess",
+      "subtitle": "Six tries to find the word.",
+      "description": "Guess the five-letter word. Green means right letter, right place. Yellow means right letter, wrong place.",
+      "icon": "🟩",
+      "color1": "#22c55e",
+      "color2": "#14532d",
+      "entry": "wordle/index.html",
+      "category": "Puzzle",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/wordle.zip",
+      "size": 5123,
+      "sha256": "2951a2f7707961f37b2ab93d692ab4c3b5cc1f1df997a2fe2b411face8788556",
+      "featured": false
+    },
+    {
+      "id": "ballrun",
+      "title": "Ball Run",
+      "subtitle": "Roll as far as you can.",
+      "description": "Steer a rolling ball through gaps in the walls, collect coins and beat your best distance. It gets faster the further you go.",
+      "icon": "🔵",
+      "color1": "#6366f1",
+      "color2": "#1e1b4b",
+      "entry": "ballrun/index.html",
+      "category": "Arcade",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "modes": [
+        "solo"
+      ],
+      "net": false,
+      "kind": "pack",
+      "pack": "packs/ballrun.zip",
+      "size": 3662,
+      "sha256": "cb18398b245d160c127699df54bc3e2cda84bb03efd12b4e62ddb5a4d6cfee83",
+      "featured": false
     }
   ]
 }

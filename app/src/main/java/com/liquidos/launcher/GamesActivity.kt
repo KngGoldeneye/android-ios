@@ -25,6 +25,11 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import com.liquidos.launcher.games.GameSearch
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -68,6 +73,8 @@ class GamesActivity : Activity() {
     private var player: FrameLayout? = null
     private var web: WebView? = null
     private var scroll: ScrollView? = null
+    private var query = ""                      // what is typed in the search field (kept when you switch tabs)
+    private var searchField: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -146,14 +153,53 @@ class GamesActivity : Activity() {
 
     private fun homePage(col: LinearLayout) {
         header(col, "Games", "Play right here.")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(searchBar { fillHome(body) }, LinearLayout.LayoutParams(-1, px(44f)).apply { bottomMargin = px(6f) })
+        col.addView(body)
+        fillHome(body)
+    }
+
+    /** Home's list: the featured game and the categories, or the search results while something is typed. */
+    private fun fillHome(body: LinearLayout) {
+        body.removeAllViews()
         val all = GameStore.games
-        all.firstOrNull { it.featured }?.let { col.addView(hero(it)) } ?: all.firstOrNull()?.let { col.addView(hero(it)) }
+        if (query.isNotBlank()) {
+            val found = GameSearch.filter(all, query)
+            body.addView(if (found.isEmpty()) empty("No games match \u201C${query.trim()}\u201D.") else group(found), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) })
+            return
+        }
+        all.firstOrNull { it.featured }?.let { body.addView(hero(it)) } ?: all.firstOrNull()?.let { body.addView(hero(it)) }
         for (c in listOf("Arcade", "Puzzle", "Together")) {
             val l = all.filter { it.category == c }; if (l.isEmpty()) continue
-            col.addView(text(c, 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
-            col.addView(group(l))
+            body.addView(text(c, 21f, 0xFFFFFFFF.toInt(), Fonts.bold), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(20f); bottomMargin = px(8f) })
+            body.addView(group(l))
         }
-        if (all.isEmpty()) col.addView(empty("No games found."))
+        if (all.isEmpty()) body.addView(empty("No games found."))
+    }
+
+    /** The search field. Typing only rebuilds the list under it, so the keyboard stays up. */
+    private fun searchBar(onChange: () -> Unit): View {
+        val hadFocus = searchField?.hasFocus() == true
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = round(0x1FFFFFFF, 14f); setPadding(px(12f), 0, px(6f), 0) }
+        row.addView(GamesIcons.Magnifier(this, u), LinearLayout.LayoutParams(px(18f), px(18f)))
+        val clear = text("\u2715", 14f, 0x99FFFFFF.toInt(), Fonts.medium).apply { gravity = Gravity.CENTER; setPadding(px(10f), px(8f), px(10f), px(8f)); visibility = if (query.isEmpty()) View.GONE else View.VISIBLE }
+        val f = EditText(this).apply {
+            setText(query); setSelection(text.length)
+            hint = "Search games"; setHintTextColor(0x80FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt()); typeface = Fonts.regular
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f * u); isSingleLine = true; background = null; setPadding(px(10f), px(8f), px(4f), px(8f))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { v, _, _ -> (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); v.clearFocus(); true }
+        }
+        f.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { query = s?.toString() ?: ""; clear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE; onChange() }
+        })
+        clear.setOnClickListener { Haptics.tick(clear); f.setText("") }
+        row.addView(f, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(clear)
+        searchField = f
+        if (hadFocus) f.post { f.requestFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(f, 0) }
+        return row
     }
 
     private fun togetherPage(col: LinearLayout) {
@@ -168,10 +214,16 @@ class GamesActivity : Activity() {
         }
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(chips) },
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12f) })
-        val list = GameStore.games.filter { it.maxPlayers > 1 }.filter {
-            when (filter) { 1 -> it.minPlayers <= 2 && it.maxPlayers >= 2; 2 -> it.maxPlayers >= 3; 3 -> "online" in it.modes; else -> true }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun fill() {
+            box.removeAllViews()
+            val list = GameSearch.filter(GameStore.games.filter { it.maxPlayers > 1 }, query).filter {
+                when (filter) { 1 -> it.minPlayers <= 2 && it.maxPlayers >= 2; 2 -> it.maxPlayers >= 3; 3 -> "online" in it.modes; else -> true }
+            }
+            box.addView(if (list.isEmpty()) empty("No games match.") else group(list))
         }
-        col.addView(if (list.isEmpty()) empty("No games match.") else group(list))
+        col.addView(searchBar { fill() }, 2, LinearLayout.LayoutParams(-1, px(44f)).apply { bottomMargin = px(12f) })
+        col.addView(box); fill()
     }
 
     private fun libraryPage(col: LinearLayout) {
