@@ -101,6 +101,18 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 
 Not done yet from the earlier list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
 
+## Games app
+
+The launcher has its own **Games** app (the rocket icon, shown in the App Library's Games group). It lists the games in
+`app/src/main/assets/games/` (see `games.json` there) and plays each one full-screen inside the launcher, in a locked-down
+web view: scripts and local storage are on (for best scores), but the page can't load anything from the network or from outside
+the games folder. Nothing is installed and no other app is started. Android can't run one APK inside another, which is why the games
+are web games.
+
+The games are made in their own repo, [KngGoldeneye/liquid-games](https://github.com/KngGoldeneye/liquid-games) (private for now).
+To ship them, run `tools/sync-to-launcher.sh /path/to/android-ios` there, which validates and copies them into `assets/games/`,
+then build the app. Included: Snake, Tiles and Memory. The preview page does not have this app.
+
 Not verified: all of the above is compile-checked only; it has not been run on a device. Exact fidelity to a specific iOS release can't be verified from here, and `preview_3inch.html` is not kept in sync with these features.
 
 ## Build the APK

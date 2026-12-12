@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tiles</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#16131f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(56px,env(safe-area-inset-top)) 14px 14px;gap:14px}
+  #top{width:min(94vw,440px);display:flex;justify-content:space-between;align-items:center}
+  #top h1{font-size:34px;letter-spacing:-.5px}
+  .box{background:#2a2540;border-radius:12px;padding:6px 14px;text-align:center;min-width:76px}
+  .box small{display:block;font-size:10px;letter-spacing:1px;opacity:.6}.box b{font-size:20px}
+  #row{display:flex;gap:8px}
+  #board{position:relative;width:min(94vw,440px);aspect-ratio:1;background:#2a2540;border-radius:18px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
+  .c{background:#3a3458;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(20px,7.4vw,34px);transition:background .08s}
+  .pop{animation:pop .16s ease-out}
+  @keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+  #msg{position:absolute;inset:0;border-radius:18px;background:rgba(22,19,31,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  #msg.on{display:flex}#msg h2{font-size:32px}
+  button{background:#8b5cf6;color:#fff;border:0;border-radius:14px;padding:10px 22px;font-size:16px;font-weight:600}
+  #hint{font-size:13px;opacity:.5}
+</style></head><body>
+<div id="app">
+  <div id="top"><h1>Tiles</h1><div id="row"><div class="box"><small>SCORE</small><b id="score">0</b></div><div class="box"><small>BEST</small><b id="best">0</b></div></div></div>
+  <div id="board"></div>
+  <div id="hint">Swipe to slide the tiles. Equal tiles merge.</div>
+  <button id="new">New game</button>
+</div>
+<script>
+(()=>{
+const N=4, boardEl=document.getElementById('board');
+const COL={0:['#3a3458','#fff'],2:['#d8cffb','#2a2540'],4:['#c4b5fd','#2a2540'],8:['#a78bfa','#fff'],16:['#8b5cf6','#fff'],32:['#7c3aed','#fff'],64:['#6d28d9','#fff'],
+128:['#f59e0b','#fff'],256:['#f97316','#fff'],512:['#ef4444','#fff'],1024:['#ec4899','#fff'],2048:['#10b981','#fff']};
+let g, score, best=0, won=false, over=false, keepGoing=false;
+try{best=+localStorage.getItem('tiles.best')||0}catch(e){}
+const cells=[]; for(let i=0;i<N*N;i++){ const d=document.createElement('div'); d.className='c'; boardEl.appendChild(d); cells.push(d); }
+const msg=document.createElement('div'); msg.id='msg'; boardEl.appendChild(msg);
+
+function empty(){ const e=[]; g.forEach((r,y)=>r.forEach((v,x)=>{ if(!v)e.push([x,y]); })); return e; }
+function spawn(){ const e=empty(); if(!e.length)return null; const [x,y]=e[Math.floor(Math.random()*e.length)]; g[y][x]=Math.random()<.9?2:4; return [x,y]; }
+function newGame(){ g=Array.from({length:N},()=>Array(N).fill(0)); score=0; won=false; over=false; keepGoing=false; spawn(); spawn(); render(); msg.classList.remove('on'); }
+function render(fresh){
+  g.forEach((r,y)=>r.forEach((v,x)=>{
+    const d=cells[y*N+x], c=COL[v]||['#10b981','#fff'];
+    d.textContent=v||''; d.style.background=c[0]; d.style.color=c[1];
+    d.style.fontSize=v>=1024?'clamp(16px,5.6vw,26px)':v>=128?'clamp(18px,6.4vw,30px)':'';
+    d.classList.remove('pop'); if(fresh&&fresh.some(f=>f[0]===x&&f[1]===y)){ void d.offsetWidth; d.classList.add('pop'); }
+  }));
+  document.getElementById('score').textContent=score; document.getElementById('best').textContent=best;
+}
+// slide one row to the left; returns [newRow, gained, moved, mergedAtIndexes]
+function slide(row){
+  const v=row.filter(Boolean), out=[], merged=[]; let gain=0;
+  for(let i=0;i<v.length;i++){
+    if(v[i]===v[i+1]){ out.push(v[i]*2); gain+=v[i]*2; merged.push(out.length-1); i++; } else out.push(v[i]);
+  }
+  while(out.length<N)out.push(0);
+  return [out,gain,out.some((x,i)=>x!==row[i]),merged];
+}
+function move(dir){          // 0 left, 1 up, 2 right, 3 down
+  if(over||(won&&!keepGoing))return false;
+  let moved=false, gained=0; const marks=[];
+  const get=(i,j)=> dir===0?[j,i]: dir===2?[N-1-j,i]: dir===1?[i,j]:[i,N-1-j];   // [x,y] of the j-th cell of line i, from the "front"
+  for(let i=0;i<N;i++){
+    const line=[]; for(let j=0;j<N;j++){ const [x,y]=get(i,j); line.push(g[y][x]); }
+    const [res,gain,m,mg]=slide(line); gained+=gain; if(m)moved=true;
+    for(let j=0;j<N;j++){ const [x,y]=get(i,j); g[y][x]=res[j]; }
+    mg.forEach(j=>marks.push(get(i,j)));
+  }
+  if(!moved)return false;
+  score+=gained; if(score>best){best=score; try{localStorage.setItem('tiles.best',best)}catch(e){}}
+  const s=spawn(); if(s)marks.push(s);
+  render(marks);
+  if(gained&&navigator.vibrate)navigator.vibrate(8);
+  if(!won&&g.some(r=>r.includes(2048))){ won=true; show('You made 2048!','<button id="go">Keep going</button>'); document.getElementById('go').onclick=()=>{keepGoing=true;msg.classList.remove('on')}; }
+  else if(!canMove()){ over=true; show('No moves left','<button id="again">Try again</button>'); document.getElementById('again').onclick=newGame; }
+  return true;
+}
+function canMove(){
+  if(empty().length)return true;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){ if(x+1<N&&g[y][x]===g[y][x+1])return true; if(y+1<N&&g[y][x]===g[y+1][x])return true; }
+  return false;
+}
+function show(title,html){ msg.innerHTML='<h2>'+title+'</h2><p>Score '+score+'</p>'+html; msg.classList.add('on'); }
+
+let sx=0,sy=0,sid=null;
+addEventListener('pointerdown',e=>{ if(e.target.closest('button'))return; sx=e.clientX; sy=e.clientY; sid=e.pointerId; });
+addEventListener('pointerup',e=>{
+  if(e.pointerId!==sid)return; sid=null;
+  const dx=e.clientX-sx, dy=e.clientY-sy; if(Math.hypot(dx,dy)<24)return;
+  if(Math.abs(dx)>Math.abs(dy)) move(dx<0?0:2); else move(dy<0?1:3);
+});
+addEventListener('keydown',e=>{ const k={ArrowLeft:0,ArrowUp:1,ArrowRight:2,ArrowDown:3,a:0,w:1,d:2,s:3}[e.key]; if(k!==undefined){ move(k); e.preventDefault(); } });
+document.getElementById('new').onclick=newGame;
+newGame();
+window.__tiles={get grid(){return g},get score(){return score},move,newGame,set grid(v){g=v;render()}};
+})();
+</script></body></html>

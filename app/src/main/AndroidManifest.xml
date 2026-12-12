@@ -64,6 +64,22 @@
             </intent-filter>
         </activity>
 
+        <!-- The launcher's own "Games" app: plays the games in assets/games in a locked-down WebView. -->
+        <activity
+            android:name=".GamesActivity"
+            android:exported="true"
+            android:label="@string/games_label"
+            android:icon="@drawable/ic_ios_games"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="portrait"
+            android:taskAffinity="com.liquidos.launcher.games"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- The launcher's own iOS-style "Settings" app. -->
         <activity
             android:name=".IosSettingsActivity"

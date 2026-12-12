@@ -102,7 +102,7 @@ object AppRepository {
             user = info.user,
             label = rep?.label ?: info.label.toString(),
             icon = IosIconPackManager.makeIcon(app, info, iconSize),
-            category = categorize(ai, info.componentName.packageName),
+            category = if (info.componentName.className.endsWith(".GamesActivity")) AppCategory.GAMES else categorize(ai, info.componentName.packageName),
             installTime = info.firstInstallTime,
             isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
         )

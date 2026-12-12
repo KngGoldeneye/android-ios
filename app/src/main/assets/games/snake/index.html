@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Snake</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#0b1410;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+  #app{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(56px,env(safe-area-inset-top)) 12px 12px}
+  #bar{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:baseline;padding:0 6px 10px}
+  #bar b{font-size:30px;font-weight:700;letter-spacing:-.5px}
+  #bar span{font-size:14px;opacity:.65}
+  #wrap{position:relative;flex:0 1 auto}
+  canvas{display:block;border-radius:16px;background:#10211a}
+  #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,14,10,.72);border-radius:16px;text-align:center;gap:8px}
+  #msg h1{font-size:34px}#msg p{opacity:.75;font-size:15px}
+  #msg.hide{display:none}
+  #hint{margin-top:12px;font-size:13px;opacity:.5}
+</style></head><body>
+<div id="app">
+  <div id="bar"><b id="score">0</b><span id="best">Best 0</span></div>
+  <div id="wrap"><canvas id="c"></canvas>
+    <div id="msg"><h1 id="t">Snake</h1><p id="s">Swipe to steer. Tap to start.</p></div></div>
+  <div id="hint">Swipe anywhere to turn</div>
+</div>
+<script>
+(()=>{
+const COLS=16, ROWS=22;
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const msg=document.getElementById('msg'), t=document.getElementById('t'), s=document.getElementById('s');
+const scoreEl=document.getElementById('score'), bestEl=document.getElementById('best');
+let cell=24, snake, dir, next, food, score, best=0, timer=null, state='ready', speed;
+try{best=+localStorage.getItem('snake.best')||0}catch(e){}
+bestEl.textContent='Best '+best;
+
+function fit(){
+  const bar=document.getElementById('bar').offsetHeight+document.getElementById('hint').offsetHeight+40;
+  const w=Math.min(window.innerWidth-24,480), h=window.innerHeight-bar-70;
+  cell=Math.max(10,Math.floor(Math.min(w/COLS,h/ROWS)));
+  cv.width=cell*COLS; cv.height=cell*ROWS; draw();
+}
+function reset(){
+  snake=[{x:8,y:11},{x:7,y:11},{x:6,y:11}]; dir={x:1,y:0}; next=dir; score=0; speed=150;
+  scoreEl.textContent=0; placeFood();
+}
+function placeFood(){
+  do{ food={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)}; }
+  while(snake.some(p=>p.x===food.x&&p.y===food.y));
+}
+function start(){ reset(); state='play'; msg.classList.add('hide'); loop(); }
+function loop(){ clearTimeout(timer); timer=setTimeout(()=>{ step(); if(state==='play') loop(); },speed); }
+function step(){
+  dir=next;
+  const h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(h.x<0||h.y<0||h.x>=COLS||h.y>=ROWS||snake.some(p=>p.x===h.x&&p.y===h.y)){ return over(); }
+  snake.unshift(h);
+  if(h.x===food.x&&h.y===food.y){
+    score++; scoreEl.textContent=score; speed=Math.max(70,speed-3); placeFood();
+    if(navigator.vibrate)navigator.vibrate(12);
+  } else snake.pop();
+  draw();
+}
+function over(){
+  state='over'; clearTimeout(timer);
+  if(score>best){best=score; try{localStorage.setItem('snake.best',best)}catch(e){} bestEl.textContent='Best '+best;}
+  t.textContent='Game over'; s.textContent='Score '+score+'. Tap to play again.'; msg.classList.remove('hide');
+  if(navigator.vibrate)navigator.vibrate([30,40,30]);
+  draw();
+}
+function turn(x,y){
+  if(state!=='play')return;
+  if(x===-dir.x&&y===-dir.y)return;      // no instant reversal
+  next={x,y};
+}
+// rounded rectangle that also works in older WebViews (no ctx.roundRect there)
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  if(ctx.roundRect){ ctx.roundRect(x,y,w,h,r); }
+  else { r=Math.min(r,w/2,h/2); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  ctx.fill();
+}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    ctx.fillStyle=(x+y)%2?'#112219':'#0f1f17'; ctx.fillRect(x*cell,y*cell,cell,cell);
+  }
+  if(!snake)return;
+  ctx.fillStyle='#ff453a'; ctx.beginPath();
+  ctx.arc(food.x*cell+cell/2,food.y*cell+cell/2,cell*.36,0,7); ctx.fill();
+  snake.forEach((p,i)=>{
+    ctx.fillStyle=i===0?'#7dff9a':'#30d158';
+    const r=cell*(i===0?.34:.28), m=cell*.06;
+    rr(p.x*cell+m,p.y*cell+m,cell-m*2,cell-m*2,r);
+  });
+}
+// input: swipe anywhere, keys for desktop
+let sx=0,sy=0,sid=null;
+addEventListener('pointerdown',e=>{ sx=e.clientX; sy=e.clientY; sid=e.pointerId; });
+addEventListener('pointerup',e=>{
+  if(e.pointerId!==sid)return; sid=null;
+  const dx=e.clientX-sx, dy=e.clientY-sy;
+  if(Math.hypot(dx,dy)<18){ if(state!=='play')start(); return; }
+  if(Math.abs(dx)>Math.abs(dy)) turn(dx>0?1:-1,0); else turn(0,dy>0?1:-1);
+});
+addEventListener('pointermove',e=>{                 // steer as soon as the finger has moved far enough
+  if(sid===null||e.pointerId!==sid)return;
+  const dx=e.clientX-sx, dy=e.clientY-sy;
+  if(Math.hypot(dx,dy)>34){ if(Math.abs(dx)>Math.abs(dy)) turn(dx>0?1:-1,0); else turn(0,dy>0?1:-1); sx=e.clientX; sy=e.clientY; }
+});
+addEventListener('keydown',e=>{
+  const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],a:[-1,0],d:[1,0],w:[0,-1],s:[0,1]}[e.key];
+  if(k){ if(state!=='play')start(); else turn(k[0],k[1]); e.preventDefault(); }
+  else if(e.key===' '&&state!=='play')start();
+});
+addEventListener('resize',fit);
+reset(); fit();
+window.__snake={get state(){return state},get score(){return score},start,turn};
+})();
+</script></body></html>

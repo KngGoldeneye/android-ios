@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "games": [
+    { "id": "snake",  "title": "Snake",  "subtitle": "Swipe to steer. Eat, grow, don't crash.", "icon": "🐍", "color1": "#34c759", "color2": "#0f8a3a", "entry": "snake/index.html" },
+    { "id": "tiles",  "title": "Tiles",  "subtitle": "Slide and merge equal tiles.",            "icon": "🔢", "color1": "#a78bfa", "color2": "#6d28d9", "entry": "tiles/index.html" },
+    { "id": "memory", "title": "Memory", "subtitle": "Flip cards and find the pairs.",          "icon": "🃏", "color1": "#38bdf8", "color2": "#2563eb", "entry": "memory/index.html" }
+  ]
+}
