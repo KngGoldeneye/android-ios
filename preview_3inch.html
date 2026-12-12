@@ -796,10 +796,10 @@ function tallPath(d, x, y, sx, sy){ const t = d.match(/[MLCAZ]|-?[\d.]+/g); let 
     else { const k = cmd === 'C' ? 3 : 1, pts = []; for (let j = 0; j < k; j++) pts.push(`${x+n()*sx},${y+n()*sy}`); o.push(cmd + pts.join(' ')); } }
   return o.join(' '); }
 // Glass lens: the current wallpaper, slightly magnified and softened, shows through the clear numerals (like the real Liquid Glass clock)
-function clockLens(W, ch, uid){ let m = null; try { m = wallBg(S.wall >= 0 ? S.wall : 0).match(/^url\((data:[^)]*)\)/); } catch (e) {} if (!m) return '';
+function clockLens(W, ch, uid, hi){ let m = null; try { m = wallBg(S.wall >= 0 ? S.wall : 0).match(/^url\((data:[^)]*)\)/); } catch (e) {} if (!m) return '';
   const H = document.getElementById('lock').offsetHeight || 1040, top = DEV.it + DEV.ih + 6 + 42, cy = ch/2;
-  return `<filter id="clb${uid}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation=".5"/><feColorMatrix type="saturate" values="1.1"/></filter>
-   <pattern id="cll${uid}" patternUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${ch}"><g filter="url(#clb${uid})"><image href="${m[1]}" x="0" y="${-top}" width="${W}" height="${H}" preserveAspectRatio="none" transform="translate(${W/2} ${cy}) scale(1.06 1.16) translate(${-W/2} ${-cy})"/></g></pattern>`; }
+  return `<filter id="clb${uid}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${hi ? 2.2 : .5}"/><feColorMatrix type="saturate" values="${hi ? 1.3 : 1.1}"/></filter>
+   <pattern id="cll${uid}" patternUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${ch}"><g filter="url(#clb${uid})"><image href="${m[1]}" x="0" y="${-top}" width="${W}" height="${H}" preserveAspectRatio="none" transform="translate(${W/2} ${cy}) scale(${hi ? "1.08" : "1.06 1.16"}) translate(${-W/2} ${-cy})"/></g></pattern>`; }
 function tallClockSVG(text, col, uid = ''){ const W = 480, sw = .062*W, ch = .70*W, cw = .21*W, c1 = .14*W, cc = .07*W, gap = .028*W;
   const cells = [...text].map(c => ({ c, w: c === ':' ? cc : c === '1' ? c1 : c === '4' ? .235*W : cw }));
   let total = cells.reduce((a, c) => a + c.w, 0) + gap*(cells.length-1); const k = Math.min(1, .78*W/total); total *= k;
@@ -813,9 +813,9 @@ function tallClockSVG(text, col, uid = ''){ const W = 480, sw = .062*W, ch = .70
     x += w + gap*k; });
   const HI = !!clockCfg().clockHi;      // thin bright edges, sheen and highlight (Lock Screen Clock > Highlights; off by default)
   const SHAPE = `<g fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="#fff">${dots}</g>`;
-  const lens = col ? '' : clockLens(W, ch, uid), glass = !!lens, st = (o, a) => `<stop offset="${o}" stop-color="${col||'#fff8ec'}" stop-opacity="${a}"/>`;
+  const lens = col ? '' : clockLens(W, ch, uid, HI), glass = !!lens, st = (o, a) => `<stop offset="${o}" stop-color="${col||'#fff8ec'}" stop-opacity="${a}"/>`;
   // glass: a thin warm tint over the lens; solid colours keep the stronger fill
-  const tint = glass ? [.19, .12, .06, .09, .05] : [.98, .9, .7, .86, .66];
+  const tint = glass ? (HI ? [.42, .27, .13, .2, .11] : [.19, .12, .06, .09, .05]) : [.98, .9, .7, .86, .66];
   const hl = (u, c) => `<g fill="none" stroke="${c}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">`;
   return `<svg width="${W}" height="${ch}" viewBox="0 0 ${W} ${ch}" style="overflow:visible;display:block"><defs>${lens}
    <linearGradient id="clg${uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${ch}">${[0,.18,.4,.55,1].map((o,i)=>st(o,tint[i])).join('')}</linearGradient>
@@ -827,7 +827,7 @@ function tallClockSVG(text, col, uid = ''){ const W = 480, sw = .062*W, ch = .70
 </defs>
    ${glass ? `<g fill="none" stroke="url(#cll${uid})" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="url(#cll${uid})">${dots}</g>` : ''}
    <g fill="none" stroke="url(#clg${uid})" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="1.6">${paths}</g><g fill="url(#clg${uid})">${dots}</g>
-   ${glass ? `<g mask="url(#cln${uid})"><g filter="url(#egf${uid})">${SHAPE}</g></g>` : ''}
+   ${glass ? (HI ? `<g mask="url(#cln${uid})"><g fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="${sw*.55}" filter="url(#cli${uid})" stroke-linecap="butt" stroke-linejoin="miter">${paths}</g></g>` : `<g mask="url(#cln${uid})"><g filter="url(#egf${uid})">${SHAPE}</g></g>`) : ''}
    ${HI ? `<rect x="-20" y="-20" width="${W+40}" height="${ch+40}" fill="url(#clr${uid})" mask="url(#clm${uid})"/>` : ''}</svg>`; }
 function fitClock(){ const t=document.getElementById('ltime'), tall=clockCfg().clockTall, txt=hm(new Date());
   if (tall) { t.classList.add('tall'); t.style.fontSize=''; t.style.transform='none'; t.style.background=''; t.style.fontWeight=''; { const c=clockCfg().clockColor, w=clockCfg().wall<0?0:clockCfg().wall; t.innerHTML=tallClockSVG(txt, !c||c==='glass'?null:c==='wallpaper'?WACC[w]:c); } return; }

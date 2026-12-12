@@ -193,28 +193,30 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         fill.style = Paint.Style.FILL
         val glassy = Prefs.clockColor == Prefs.CLOCK_GLASS && !A11y.reduceTransparency && GlassEngine.blurred?.isRecycled == false
         val gradTop = top - base
+        val hi = Prefs.clockHighlights
         if (glassy) {
-            // clear glass numerals like the iOS 27 Lock Screen: the wallpaper shows through almost undisturbed (a little stretched downwards, as if refracted), with a soft cream glow just inside the edges
-            val b = GlassEngine.wallpaper?.takeIf { !it.isRecycled } ?: GlassEngine.blurred!!
+            // Highlights off: clear glass like the iOS 27 Lock Screen: the wallpaper shows through almost undisturbed (a little stretched downwards, as if refracted), with a soft cream glow just inside the edges.
+            // Highlights on: the earlier frosted glass (blurred wallpaper behind a warm tint) with a thin bright rim.
+            val b = if (hi) GlassEngine.blurred!! else (GlassEngine.wallpaper?.takeIf { !it.isRecycled } ?: GlassEngine.blurred!!)
             getLocationOnScreen(loc)
             lensM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
             lensM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
-            lensM.postScale(1.06f, 1.16f, 0f, -g.capH / 2f)      // slight magnification, stretched down: the glass refracts what is behind it
+            if (hi) lensM.postScale(1.08f, 1.08f, 0f, -g.capH / 2f) else lensM.postScale(1.06f, 1.16f, 0f, -g.capH / 2f)      // slight magnification (stretched down when clear): the glass refracts what is behind it
             lens.style = Paint.Style.FILL
             lens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(lensM) }
-            lens.colorFilter = lensCF
-            lens.setShadowLayer(dp(12f), 0f, dp(3f), 0x30000000)
+            lens.colorFilter = if (hi) null else lensCF
+            if (hi) lens.setShadowLayer(dp(14f), 0f, dp(4f), 0x40000000) else lens.setShadowLayer(dp(12f), 0f, dp(3f), 0x30000000)
             c.drawPath(g.path, lens)
             lens.clearShadowLayer()
         }
         // clear glass: only a thin warm tint over the lens; solid colours keep the stronger fill
         fill.shader = android.graphics.LinearGradient(0f, gradTop, 0f, 0f,
-            if (glassy) intArrayOf(0x30FFF8EC, 0x1AFFF8EC, 0x0EFFF6E8) else fillColors(),
+            if (glassy) (if (hi) intArrayOf(0x6BFFF8EC, 0x45FFF8EC, 0x21FFF6E8) else intArrayOf(0x30FFF8EC, 0x1AFFF8EC, 0x0EFFF6E8)) else fillColors(),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
-        if (glassy) {
+        if (glassy && !hi) {
             // the soft glow just inside the edges: nested strokes clipped to the numerals, so it is strongest at the edge and fades inwards (no crisp line)
             c.save(); c.clipPath(g.path)
             glow.style = Paint.Style.STROKE; glow.strokeJoin = Paint.Join.ROUND; glow.color = 0xFFFFF4E0.toInt(); glow.alpha = 30
@@ -223,7 +225,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
             c.restore()
         }
         // the thin bright rim around the numerals (Settings > Lock Screen Clock > Highlights; off by default)
-        if (Prefs.clockHighlights) {
+        if (hi) {
         rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.1f, dp(1.0f)); rim.strokeJoin = Paint.Join.ROUND
         // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
         rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xC8FFFFFF.toInt(), 0xB0FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
