@@ -221,6 +221,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         if (!glassy) fill.setShadowLayer(dp(14f), 0f, dp(4f), 0x30000000)
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
+        val hi = Prefs.clockHighlights
         if (glassy) {
             val b = GlassEngine.blurred!!
             c.save(); c.clipPath(g.path)
@@ -228,28 +229,29 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
             edgeM.setScale(GlassEngine.screenW / b.width.toFloat(), GlassEngine.screenH / b.height.toFloat())
             edgeM.postTranslate(-loc[0].toFloat() - w / 2, -loc[1].toFloat() - base)
             edgeM.postScale(1.3f, 1.3f, 0f, -g.capH / 2f)
-            edgeLens.style = Paint.Style.STROKE; edgeLens.strokeWidth = w * 0.0245f; edgeLens.strokeJoin = Paint.Join.ROUND
+            edgeLens.style = Paint.Style.STROKE; edgeLens.strokeWidth = w * 0.014f; edgeLens.strokeJoin = Paint.Join.ROUND
             edgeLens.shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { it.setLocalMatrix(edgeM) }
             edgeLens.colorFilter = edgeCF; edgeLens.alpha = 210
-            c.drawPath(g.path, edgeLens)
+            if (hi) c.drawPath(g.path, edgeLens)
             // 2. a soft shade just inside the lower-right edges
             shade.style = Paint.Style.STROKE; shade.strokeWidth = w * 0.029f; shade.strokeJoin = Paint.Join.ROUND
             shade.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0x00000000, 0x00000000, 0x2E201848, 0x42201848), floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
             c.drawPath(g.path, shade)
             // 3. a bright inner edge, strongest on the top-left and bottom-right
-            hiEdge.style = Paint.Style.STROKE; hiEdge.strokeWidth = w * 0.0155f; hiEdge.strokeJoin = Paint.Join.ROUND
+            hiEdge.style = Paint.Style.STROKE; hiEdge.strokeWidth = w * 0.0085f; hiEdge.strokeJoin = Paint.Join.ROUND
             hiEdge.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xE6FFFFFF.toInt(), 0x66FFFFFF, 0x52FFFFFF, 0xCCFFFFFF.toInt()), floatArrayOf(0f, 0.32f, 0.66f, 1f), Shader.TileMode.CLAMP)
-            c.drawPath(g.path, hiEdge)
+            if (hi) c.drawPath(g.path, hiEdge)
             // 4. a diagonal sheen across the numerals, and a liquid highlight along their top
             sheen.style = Paint.Style.FILL
             sheen.shader = android.graphics.LinearGradient(-w * 0.45f, gradTop, w * 0.2f, gradTop * 0.15f, intArrayOf(0x00FFFFFF, 0x2AFFFFFF, 0x00FFFFFF), floatArrayOf(0.25f, 0.45f, 0.62f), Shader.TileMode.CLAMP)
-            c.drawPath(g.path, sheen)
+            if (hi) c.drawPath(g.path, sheen)
             topHi.style = Paint.Style.FILL
             topHi.shader = android.graphics.LinearGradient(0f, gradTop, 0f, gradTop + g.capH * 0.34f, intArrayOf(0x4DFFFFFF, 0x14FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            c.drawPath(g.path, topHi)
+            if (hi) c.drawPath(g.path, topHi)
             c.restore()
         }
-        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.8f, dp(1.7f)); rim.strokeJoin = Paint.Join.ROUND
+        if (hi) {
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.1f, dp(1.0f)); rim.strokeJoin = Paint.Join.ROUND
         // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
         rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xC8FFFFFF.toInt(), 0xB0FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
@@ -257,6 +259,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         c.drawPath(g.path, rim)
         rim.clearShadowLayer()
         c.drawPath(g.path, rim)
+        }
         c.restore()
     }
 }

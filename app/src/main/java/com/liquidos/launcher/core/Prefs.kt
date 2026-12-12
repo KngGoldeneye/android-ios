@@ -99,6 +99,10 @@ object Prefs {
     var clockWeight: Int
         get() = sp.getInt("clock_weight", 2)
         set(v) = sp.edit().putInt("clock_weight", v.coerceIn(0, 4)).apply()
+    /** Thin bright edges, a sheen and a highlight on the glass clock numerals (off by default: just the glass). */
+    var clockHighlights: Boolean
+        get() = sp.getBoolean("clock_highlights", false)
+        set(v) = sp.edit().putBoolean("clock_highlights", v).apply()
     var clockTall: Boolean
         get() = sp.getBoolean("clock_tall", true)
         set(v) = sp.edit().putBoolean("clock_tall", v).apply()
