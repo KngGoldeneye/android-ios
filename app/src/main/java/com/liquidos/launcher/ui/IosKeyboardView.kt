@@ -44,7 +44,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
     private var lastShiftTap = 0L
 
     private class Key(val label: String, val r: RectF, val kind: Kind, val special: Boolean = false)
-    private enum class Kind { CHAR, SHIFT, BACK, PAGE, SPACE, RETURN, EMOJI_KEY, MIC, CAT }
+    private enum class Kind { CHAR, SHIFT, BACK, PAGE, SPACE, RETURN, EMOJI_KEY, MIC, CAT, GLOBE }
     private val keys = ArrayList<Key>()
     private var pressed: Key? = null
 
@@ -103,7 +103,8 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
     private val rowsNumbers = listOf("1234567890", "-/:;()$&@\"", ".,?!'")
     private val rowsSymbols = listOf("[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'")
 
-    fun desiredHeight(width: Int) = (width * 0.60f + 10 * d + width * 0.115f).toInt()
+    private fun footH() = width * 0.085f
+    fun desiredHeight(width: Int) = (width * 0.60f + 10 * d + width * 0.115f + width * 0.085f).toInt()
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { layoutKeys(); super.onSizeChanged(w, h, ow, oh) }
 
@@ -112,8 +113,8 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0f) return
         val top = barH()
-        val pad = 3 * d; val gap = 5 * d
-        val rowH = (h - top - 2 * pad - 3 * gap) / 4f
+        val pad = 4 * d; val gap = 6 * d
+        val foot = footH(); val rowH = (h - top - foot - 2 * pad - 3 * gap) / 4f
         val kw = (w - 2 * pad - 9 * gap) / 10f
         if (page == Page.EMOJI) {
             val cols = 8; val ew = (w - 2 * pad - (cols - 1) * gap) / cols
@@ -128,6 +129,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             val cats = listOf("😀", "👍", "🍎"); val cw = kw * 1.5f; var cx = pad + bw + gap * 3
             for ((i, e) in cats.withIndex()) { keys.add(Key(e + i, RectF(cx, y4, cx + cw, y4 + rowH), Kind.CAT, true)); cx += cw + gap }
             keys.add(Key("back", RectF(w - pad - bw, y4, w - pad, y4 + rowH), Kind.BACK, true))
+            addFooter(w, h)
             return
         }
         val rows = when (page) { Page.LETTERS -> rowsLetters; Page.NUMBERS -> rowsNumbers; else -> rowsSymbols }
@@ -147,22 +149,30 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         var x = pad + sideW + gap * 1.5f
         for (ch in row3) { keys.add(Key(ch.toString(), RectF(x, y3, x + kw3, y3 + rowH), Kind.CHAR)); x += kw3 + gap }
         keys.add(Key("back", RectF(w - pad - sideW, y3, w - pad, y3 + rowH), Kind.BACK, true))
-        // row 4: 123 | emoji | space | mic | return
+        // row 4: 123 | emoji | space | return; globe and mic sit in a strip underneath (iOS 27)
         val y4 = top + pad + 3 * (rowH + gap)
-        val b123 = kw * 1.5f; val bem = kw * 1.2f; val bmic = kw * 1.2f; val bret = kw * 2.0f
+        val b123 = kw * 1.5f; val bem = kw * 1.2f; val bret = kw * 2.0f
         var xx = pad
         keys.add(Key(if (page == Page.LETTERS) "123" else "ABC", RectF(xx, y4, xx + b123, y4 + rowH), Kind.PAGE, true)); xx += b123 + gap
         keys.add(Key("emoji", RectF(xx, y4, xx + bem, y4 + rowH), Kind.EMOJI_KEY, true)); xx += bem + gap
-        val spaceR = w - pad - bret - gap - bmic - gap
+        val spaceR = w - pad - bret - gap
         keys.add(Key("space", RectF(xx, y4, spaceR, y4 + rowH), Kind.SPACE))
-        keys.add(Key("mic", RectF(spaceR + gap, y4, spaceR + gap + bmic, y4 + rowH), Kind.MIC, true))
         keys.add(Key("return", RectF(w - pad - bret, y4, w - pad, y4 + rowH), Kind.RETURN, true))
+        addFooter(w, h)
+    }
+
+    private fun addFooter(w: Float, h: Float) {
+        val fh = footH(); val y = h - fh - 2 * d; val s = fh * 1.1f
+        keys.add(Key("globe", RectF(18 * d, y, 18 * d + s, y + fh), Kind.GLOBE, true))
+        keys.add(Key("mic", RectF(w - 18 * d - s, y, w - 18 * d, y + fh), Kind.MIC, true))
     }
 
     override fun onDraw(c: Canvas) {
         if (keys.isEmpty()) layoutKeys()
-        path.reset(); path.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+        path.reset(); val cr = 22 * d
+        path.addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat() + cr), cr, cr, Path.Direction.CW)
         glass.draw(c, path, height.toFloat(), dark = true, extraTint = 0.35f)
+        p.style = Paint.Style.FILL; p.color = 0xEB1C1C1E.toInt(); c.drawPath(path, p)
         drawBar(c)
         for (k in keys) drawKey(c, k)
     }
@@ -179,14 +189,18 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
         val w = width.toFloat(); val bh = barH()
         sugRects.clear(); chipRect.setEmpty()
         if (pasteVisible()) {
-            val m = 6 * d
-            chipRect.set(m, 4 * d, w - m, bh - 3 * d)
-            p.style = Paint.Style.FILL; p.color = if (pressedChip) 0x66FFFFFF else 0x40FFFFFF
-            c.drawRoundRect(chipRect, chipRect.height() / 2f, chipRect.height() / 2f, p)
-            p.textAlign = Paint.Align.CENTER; p.color = 0xFFFFFFFF.toInt(); p.typeface = Fonts.medium; p.textSize = chipRect.height() * 0.36f
-            c.drawText(android.text.TextUtils.ellipsize(clipPreview(clip!!), android.text.TextPaint(p), chipRect.width() - 24 * d, android.text.TextUtils.TruncateAt.END).toString(), chipRect.centerX(), chipRect.top + chipRect.height() * 0.42f, p)
-            p.typeface = Fonts.regular; p.color = 0xB3FFFFFF.toInt(); p.textSize = chipRect.height() * 0.28f
-            c.drawText("Paste from Clipboard", chipRect.centerX(), chipRect.top + chipRect.height() * 0.80f, p)
+            val m = 8 * d
+            chipRect.set(m, 3 * d, w - m, bh - 2 * d)
+            if (pressedChip) { p.style = Paint.Style.FILL; p.color = 0x33FFFFFF; c.drawRoundRect(chipRect, 10 * d, 10 * d, p) }
+            val isz = chipRect.height() * 0.78f; val ix = chipRect.left + 6 * d; val iy = chipRect.centerY() - isz / 2f
+            p.style = Paint.Style.FILL; p.color = 0xFF6A7BFF.toInt(); c.drawRoundRect(RectF(ix, iy, ix + isz, iy + isz), 6 * d, 6 * d, p)
+            p.color = 0xFFFFFFFF.toInt(); p.textAlign = Paint.Align.CENTER; p.typeface = Fonts.medium; p.textSize = isz * 0.5f
+            c.drawText("\uD83D\uDD17", ix + isz / 2f, iy + isz * 0.68f, p)
+            val tx = ix + isz + 10 * d
+            p.textAlign = Paint.Align.LEFT; p.color = 0xFFFFFFFF.toInt(); p.textSize = chipRect.height() * 0.36f
+            c.drawText(android.text.TextUtils.ellipsize(clipPreview(clip!!), android.text.TextPaint(p), chipRect.right - tx - 8 * d, android.text.TextUtils.TruncateAt.END).toString(), tx, chipRect.top + chipRect.height() * 0.45f, p)
+            p.typeface = Fonts.regular; p.color = 0x8CFFFFFF.toInt(); p.textSize = chipRect.height() * 0.28f
+            c.drawText("Paste from Clipboard", tx, chipRect.top + chipRect.height() * 0.82f, p)
             return
         }
         if (!Prefs.predictiveText) return
@@ -213,16 +227,17 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
 
     private fun drawKey(c: Canvas, k: Key) {
         val isP = k === pressed
-        val rr = 6 * d
+        val rr = 9 * d
         val special = k.special || k.kind == Kind.SPACE && false
         p.style = Paint.Style.FILL
         p.color = when {
+            k.kind == Kind.GLOBE || k.kind == Kind.MIC -> 0x00000000
             page == Page.EMOJI && k.kind == Kind.CHAR -> if (isP) 0x44FFFFFF else 0x00FFFFFF
             k.kind == Kind.RETURN -> if (isP) 0xFF0A6FE0.toInt() else 0xFF0A84FF.toInt()
             k.kind == Kind.SHIFT && shift > 0 -> 0xFFFFFFFF.toInt()
-            isP -> if (special) 0x66FFFFFF else 0x44FFFFFF
-            special -> 0x40FFFFFF
-            else -> 0x66FFFFFF
+            isP -> 0xFF636366.toInt()
+            special -> 0xFF2C2C2E.toInt()
+            else -> 0xFF3A3A3C.toInt()
         }
         c.drawRoundRect(k.r, rr, rr, p)
         val cx = k.r.centerX(); val cy = k.r.centerY()
@@ -235,7 +250,8 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
                 c.drawText(t, cx, cy + p.textSize * 0.35f, p)
                 if (isP && k.kind == Kind.CHAR && page != Page.EMOJI) drawPopup(c, k, t)
             }
-            Kind.SPACE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.3f; c.drawText("space", cx, cy + p.textSize * 0.35f, p) }
+            Kind.SPACE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.3f; c.drawText("space", cx, cy + p.textSize * 0.35f, p)
+                p.textAlign = Paint.Align.RIGHT; p.textSize = k.r.height() * 0.18f; p.color = 0x99FFFFFF.toInt(); c.drawText("EN", k.r.right - 7 * d, k.r.bottom - 5 * d, p); p.textAlign = Paint.Align.CENTER }
             Kind.RETURN -> { p.typeface = Fonts.medium; p.color = 0xFFFFFFFF.toInt(); p.textSize = k.r.height() * 0.32f; c.drawText(returnLabel, cx, cy + p.textSize * 0.35f, p) }
             Kind.PAGE -> { p.typeface = Fonts.regular; p.color = fg; p.textSize = k.r.height() * 0.32f; c.drawText(k.label, cx, cy + p.textSize * 0.35f, p) }
             Kind.SHIFT -> drawShift(c, cx, cy, k.r.height() * 0.42f, fg)
@@ -243,8 +259,19 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             Kind.EMOJI_KEY -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText("\uD83D\uDE0A", cx, cy + p.textSize * 0.35f, p) }
             Kind.CAT -> { p.typeface = android.graphics.Typeface.DEFAULT; p.color = fg; p.textSize = k.r.height() * 0.46f; c.drawText(k.label.dropLast(1), cx, cy + p.textSize * 0.35f, p)
                 if (k.label.last() - '0' == emojiCat) { p.color = 0xFFFFFFFF.toInt(); c.drawRect(cx - k.r.width() * 0.2f, k.r.bottom - 5 * d, cx + k.r.width() * 0.2f, k.r.bottom - 3 * d, p) } }
+            Kind.GLOBE -> drawGlobe(c, cx, cy, k.r.height() * 0.5f, if (isP) 0xB3FFFFFF.toInt() else fg)
             Kind.MIC -> Glyphs.draw(c, Glyphs.G.MIC, cx, cy, k.r.height() * 0.5f, if (dictating) 0xFFFF453A.toInt() else fg)
         }
+    }
+
+    private fun drawGlobe(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
+        p.color = color; p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d
+        c.drawCircle(cx, cy, s * 0.9f, p)
+        c.drawOval(RectF(cx - s * 0.38f, cy - s * 0.9f, cx + s * 0.38f, cy + s * 0.9f), p)
+        c.drawLine(cx - s * 0.9f, cy, cx + s * 0.9f, cy, p)
+        c.drawLine(cx - s * 0.78f, cy - s * 0.45f, cx + s * 0.78f, cy - s * 0.45f, p)
+        c.drawLine(cx - s * 0.78f, cy + s * 0.45f, cx + s * 0.78f, cy + s * 0.45f, p)
+        p.style = Paint.Style.FILL
     }
 
     private fun drawPopup(c: Canvas, k: Key, t: String) {
@@ -385,6 +412,7 @@ class IosKeyboardView(context: Context) : View(context), GlassSampler {
             Kind.EMOJI_KEY -> { page = Page.EMOJI; layoutKeys(); updateSuggestions() }
             Kind.CAT -> { emojiCat = k.label.last() - '0'; layoutKeys() }
             Kind.MIC -> onDictate()
+            Kind.GLOBE -> onGlobe()
             Kind.BACK -> {}
         }
     }
