@@ -28,7 +28,7 @@ import java.util.Locale
 object TallDigits {
     private val paths = mapOf(
         '0' to "M0,.2 C0,.06 .2,0 .5,0 C.8,0 1,.06 1,.2 L1,.8 C1,.94 .8,1 .5,1 C.2,1 0,.94 0,.8 Z",
-        '1' to "M1,-.049 L1,1.049 M1,-.009 L.05,.086",
+        '1' to "M1,-.049 L1,1.049",      // the stem only; the flag is a thinner polygon added in build()
         '2' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 C1,.34 .3,.66 0,1 L1,1",
         '3' to "M0,.125 C0,.035 .22,0 .5,0 C.78,0 1,.035 1,.125 L1,.31 C1,.4 .85,.46 .42,.46 C.88,.46 1,.54 1,.65 L1,.875 C1,.965 .78,1 .5,1 C.22,1 0,.965 0,.875",
         '4' to "M.64,1.049 L.64,-.049 L0,.78 L1,.78",
@@ -49,7 +49,7 @@ object TallDigits {
         var total = cells.sumOf { it.second.toDouble() }.toFloat() + gap * (cells.size - 1)
         val k = minOf(1f, 0.78f * w / total); total *= k
         var x = -total / 2f
-        val centre = Path(); val dots = Path()
+        val centre = Path(); val dots = Path()      // dots also carries the colons' circles and the 1's flag (filled shapes)
         val m = android.graphics.Matrix()
         for ((c, cellW) in cells) {
             val cwK = cellW * k
@@ -59,6 +59,13 @@ object TallDigits {
                 val p = androidx.core.graphics.PathParser.createPathFromPathData(d)
                 m.reset(); m.setScale(cwK - sw, ch - sw); m.postTranslate(x + sw / 2f, sw / 2f)
                 p.transform(m); centre.addPath(p)
+                if (c == '1') {
+                    // the flag: a thin parallelogram from the top-left corner of the stem, down and to the left (like the iOS 1), thinner than the stem and sitting high
+                    val xl = x + cwK - sw                    // the stem's left edge (its centre line is at the cell's right edge less half a stroke)
+                    val yT = -0.049f * (ch - sw) + sw / 2f   // the stem's top
+                    val len = sw * 1.18f; val drop = len * 0.92f; val tv = sw * 0.82f
+                    dots.moveTo(xl, yT); dots.lineTo(xl - len, yT + drop); dots.lineTo(xl - len, yT + drop + tv); dots.lineTo(xl, yT + tv); dots.close()
+                }
             }
             x += cwK + gap * k
         }
