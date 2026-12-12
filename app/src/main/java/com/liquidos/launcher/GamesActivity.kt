@@ -101,6 +101,7 @@ class GamesActivity : Activity() {
             true
         }
         render()
+        GameStore.refreshCatalog { if (!isFinishing) render() }      // new and updated games from the games site (at most every 6 hours)
     }
 
     private fun px(v: Float) = (v * u + 0.5f).toInt()
@@ -334,12 +335,12 @@ class GamesActivity : Activity() {
         b.addView(text("Games settings", 24f, 0xFFFFFFFF.toInt(), Fonts.bold))
         b.addView(text("Online server", 15f, 0xC7FFFFFF.toInt(), Fonts.regular), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) })
         val input = EditText(this).apply {
-            setText(GameStore.relay); hint = "wss://your-server.example"; setHintTextColor(0x66FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt())
+            setText(GameStore.customRelay); hint = GameStore.defaultRelay.ifEmpty { "wss://your-server.example" }; setHintTextColor(0x66FFFFFF.toInt()); setTextColor(0xFFFFFFFF.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u); isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             background = round(0x1AFFFFFF, 12f); setPadding(px(12f), px(12f), px(12f), px(12f))
         }
         b.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f); bottomMargin = px(8f) })
-        b.addView(text("Online rooms need a small relay server (see the relay folder in the liquid-games repo). Paste its wss:// address here. Without one, games still work on one phone.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
+        b.addView(text("Online rooms use a small relay server" + (if (GameStore.defaultRelay.isNotEmpty()) ". The grey address is the one that comes with the app; leave this empty to use it, or paste your own wss:// address." else " (see the relay folder in the liquid-games repo). Paste its wss:// address here.") + " Without one, games still work on one phone.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular))
         fun big(t: String, fill: Int, fg: Int, click: () -> Unit) = text(t, 17f, fg, Fonts.bold).apply {
             gravity = Gravity.CENTER; setPadding(0, px(14f), 0, px(14f)); background = round(fill, 16f); setOnClickListener { Haptics.tick(this); click() }
         }
@@ -349,6 +350,9 @@ class GamesActivity : Activity() {
             if (v.isNotEmpty() && !GameStore.validRelay(v)) Toast.makeText(this, "That should start with wss:// (or ws:// on your own network)", Toast.LENGTH_LONG).show()
             else { GameStore.relay = v; closeSheet() }
         }, lp().apply { topMargin = px(14f) })
+        b.addView(big("Check for new games", 0x1FFFFFFF, 0xFF0A84FF.toInt()) {
+            GameStore.refreshCatalog(force = true) { m -> if (m != null) Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); if (!isFinishing) render() }
+        }, lp())
         val n = GameStore.downloaded().size
         b.addView(big("Remove all downloads" + if (n > 0) " ($n)" else "", 0x1FFFFFFF, if (n > 0) 0xFFFF453A.toInt() else 0x66FF453A) { if (n > 0) { GameStore.removeAll(); closeSheet(); render() } }, lp())
         b.addView(big("Done", 0x1FFFFFFF, 0xFFFFFFFF.toInt()) { closeSheet() }, lp())

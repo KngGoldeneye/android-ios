@@ -1,33 +1,15 @@
 package com.liquidos.launcher.games
 
 import android.content.Context
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import com.liquidos.launcher.core.Background
 import com.liquidos.launcher.core.Prefs
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-
-/** One game from games.json (see the liquid-games repo). */
-class Game(
-    val id: String, val title: String, val subtitle: String, val description: String, val icon: String,
-    val color1: Int, val color2: Int, val entry: String, val category: String,
-    val minPlayers: Int, val maxPlayers: Int, val modes: List<String>, val net: Boolean,
-    val builtin: Boolean, val pack: String, val size: Long, val sha256: String, val featured: Boolean
-) {
-    val playersText: String get() = when {
-        minPlayers == maxPlayers && maxPlayers == 1 -> "Solo"
-        minPlayers == maxPlayers -> "$maxPlayers players"
-        else -> "$minPlayers–$maxPlayers players"
-    }
-    val modesText: String get() = modes.joinToString(" · ") { when (it) { "solo" -> "Offline"; "local" -> "On this phone"; else -> "Online" } }
-    val meta: String get() = "$playersText · $modesText"
-}
 
 /**
  * The Games app's catalog and downloads.
@@ -46,27 +28,43 @@ object GameStore {
     /** Where downloaded games are unpacked. */
     val dir: File get() = File(app.filesDir, "games")
 
+    private var bundled: GameCatalog.Catalog = GameCatalog.Catalog("", emptyList())
+    private val catalogFile: File get() = File(app.filesDir, "games-catalog.json")
+
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        try {
-            val o = JSONObject(app.assets.open("games/games.json").bufferedReader().use { it.readText() })
-            baseUrl = o.optString("baseUrl").takeIf { it.startsWith("https://") && it.endsWith("/") } ?: ""
-            val a = o.getJSONArray("games")
-            games = (0 until a.length()).mapNotNull { parse(a.getJSONObject(it)) }
-        } catch (_: Exception) { games = emptyList() }
+        bundled = try { GameCatalog.parse(app.assets.open("games/games.json").bufferedReader().use { it.readText() }) } catch (_: Exception) { null } ?: GameCatalog.Catalog("", emptyList())
+        baseUrl = bundled.baseUrl
+        val cached = try { if (catalogFile.isFile && catalogFile.length() < GameCatalog.MAX_CATALOG_BYTES) GameCatalog.parse(catalogFile.readText()) else null } catch (_: Exception) { null }
+        games = GameCatalog.merge(bundled, cached)
     }
 
-    private fun color(s: String, def: Int) = try { Color.parseColor(s) } catch (_: Exception) { def }
-
-    private fun parse(o: JSONObject): Game? {
-        val id = o.optString("id"); val entry = o.optString("entry")
-        if (!PackInstaller.isValidId(id) || entry.isEmpty() || entry.startsWith("/") || entry.contains("..") || entry.contains(":") || !entry.startsWith("$id/")) return null
-        val pl = o.optJSONObject("players")
-        val modes = o.optJSONArray("modes")?.let { m -> (0 until m.length()).map { m.getString(it) } } ?: listOf("solo")
-        return Game(id, o.optString("title", id), o.optString("subtitle"), o.optString("description"), o.optString("icon", "🎮"),
-            color(o.optString("color1"), 0xFF5E5CE6.toInt()), color(o.optString("color2"), 0xFF3634A3.toInt()), entry, o.optString("category", "Arcade"),
-            pl?.optInt("min", 1) ?: 1, pl?.optInt("max", 1) ?: 1, modes, o.optBoolean("net"),
-            o.optString("kind") != "pack", o.optString("pack"), o.optLong("size"), o.optString("sha256"), o.optBoolean("featured"))
+    /**
+     * Asks the games site for its current catalog (at most every 6 hours unless [force]) so new and updated games appear without a new APK.
+     * Needs [baseUrl]; silent when offline. [done] runs on the main thread with a short message, or null when nothing was asked.
+     */
+    fun refreshCatalog(force: Boolean = false, done: (String?) -> Unit) {
+        if (baseUrl.isEmpty()) { done(if (force) "No games site is set up." else null); return }
+        val last = (Prefs.getString("games_catalog_at", "0") ?: "0").toLongOrNull() ?: 0L
+        if (!force && System.currentTimeMillis() - last < 6 * 3600_000L) { done(null); return }
+        Background.io.execute {
+            var msg: String? = null
+            try {
+                val text = String(fetch(baseUrl + "games.json", GameCatalog.MAX_CATALOG_BYTES.toLong()) { }, Charsets.UTF_8)
+                val remote = GameCatalog.parse(text)
+                if (remote == null) msg = "The games list couldn't be read."
+                else {
+                    val before = games.associate { it.id to it.sha256 + it.title }
+                    val merged = GameCatalog.merge(bundled, remote)
+                    val tmp = File(app.filesDir, "games-catalog.json.tmp"); tmp.writeText(text); tmp.renameTo(catalogFile)
+                    Prefs.putString("games_catalog_at", System.currentTimeMillis().toString())
+                    val changed = merged.count { before[it.id] != it.sha256 + it.title }
+                    main.post { games = merged }
+                    msg = if (changed > 0) "$changed new or updated game${if (changed == 1) "" else "s"}." else "You're up to date."
+                }
+            } catch (_: Exception) { msg = if (force) "Couldn't reach the games site." else null }
+            main.post { done(msg) }
+        }
     }
 
     fun installed(g: Game) = g.builtin || PackInstaller.isInstalled(dir, g.id)
@@ -80,11 +78,14 @@ object GameStore {
     /** Every address a game's page may load from: the bundled games and the downloaded ones. */
     fun allowedPrefixes(): List<String> = listOf(ASSET_BASE, dir.toURI().toString().replaceFirst("file:/", "file:///"))
 
-    // ---- the online server for rooms (optional, set in the Games settings)
+    // ---- the online server for rooms: what you set in Games settings, else the default that ships with the app (games.json)
     var relay: String
-        get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: ""
+        get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: bundled.relay
         set(v) = Prefs.putString("games_relay", if (validRelay(v.trim())) v.trim() else "")
-    fun validRelay(s: String) = (s.startsWith("wss://") || s.startsWith("ws://")) && s.length in 8..200 && s.none { it.isWhitespace() || it == '"' || it == '\'' || it == '<' }
+    /** What you typed yourself (empty = using the default). */
+    val customRelay: String get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: ""
+    val defaultRelay: String get() = bundled.relay
+    fun validRelay(s: String) = GameCatalog.validRelay(s)
 
     // ---- downloads
     /** Fetches, verifies and unpacks [g] on the shared background pool. [onChange] runs on the main thread after every progress step. */
@@ -93,8 +94,12 @@ object GameStore {
         busy[g.id] = 0
         Background.io.execute {
             val result = try {
-                val bytes = if (baseUrl.isNotEmpty()) fetch(baseUrl + g.pack) { p -> busy[g.id] = p; main.post(onChange) }
-                else app.assets.open(g.pack).use { it.readBytes() }
+                val bundledCopy = { app.assets.open(g.pack).use { it.readBytes() } }
+                val hasBundled = app.assets.list("packs")?.contains(g.id + ".zip") == true
+                val bytes = if (baseUrl.isNotEmpty()) {
+                    try { fetch(baseUrl + g.pack, PackInstaller.MAX_PACK_BYTES) { p -> busy[g.id] = p; main.post(onChange) } }
+                    catch (e: Exception) { if (hasBundled) bundledCopy() else throw e }      // the games site isn't reachable: use the copy in the APK, if there is one
+                } else bundledCopy()
                 busy[g.id] = 100; main.post(onChange)
                 PackInstaller.install(bytes, g.size, g.sha256, dir, g.id)
             } catch (e: Exception) { PackInstaller.Result(false, "Couldn't download. Check your connection and try again.") }
@@ -103,20 +108,20 @@ object GameStore {
         }
     }
 
-    private fun fetch(url: String, progress: (Int) -> Unit): ByteArray {
+    private fun fetch(url: String, maxBytes: Long, progress: (Int) -> Unit): ByteArray {
         require(url.startsWith("https://"))
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000; c.readTimeout = 15_000; c.instanceFollowRedirects = true
             if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
             val total = c.contentLengthLong
-            if (total > PackInstaller.MAX_PACK_BYTES) throw java.io.IOException("too big")
+            if (total > maxBytes) throw java.io.IOException("too big")
             val out = ByteArrayOutputStream(if (total > 0) total.toInt() else 16 * 1024)
             val buf = ByteArray(16 * 1024); var read = 0L; var last = -1
             c.inputStream.use { i ->
                 while (true) {
                     val n = i.read(buf); if (n < 0) break
-                    read += n; if (read > PackInstaller.MAX_PACK_BYTES) throw java.io.IOException("too big")
+                    read += n; if (read > maxBytes) throw java.io.IOException("too big")
                     out.write(buf, 0, n)
                     if (total > 0) { val p = (read * 100 / total).toInt(); if (p != last) { last = p; progress(p.coerceAtMost(99)) } }
                 }
