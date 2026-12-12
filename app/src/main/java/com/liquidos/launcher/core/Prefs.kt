@@ -99,6 +99,10 @@ object Prefs {
     var clockWeight: Int
         get() = sp.getInt("clock_weight", 2)
         set(v) = sp.edit().putInt("clock_weight", v.coerceIn(0, 4)).apply()
+    /** A thicker bright rim around the glass clock numerals (the default is the thin one). */
+    var clockThickRim: Boolean
+        get() = sp.getBoolean("clock_thick_rim", false)
+        set(v) = sp.edit().putBoolean("clock_thick_rim", v).apply()
     var clockTall: Boolean
         get() = sp.getBoolean("clock_tall", true)
         set(v) = sp.edit().putBoolean("clock_tall", v).apply()

@@ -524,6 +524,9 @@ class IosSettingsActivity : Activity() {
             switchRow("Tall Numerals", null, 0, Prefs.clockTall) { Prefs.clockTall = it }
             switchRow("Depth Effect", null, 0, Prefs.depthEffect) { Prefs.depthEffect = it }
         }
+        section("Highlight", "The bright edge around the numerals is thin. Turn this on for a thicker one.") {
+            switchRow("Thicker Highlight", null, 0, Prefs.clockThickRim) { Prefs.clockThickRim = it }
+        }
         section("Colour", "Glass is translucent white. Wallpaper tints the clock from the dominant colour of your wallpaper.") {
             row("Glass", accessory = checkAccessory { Prefs.clockColor == Prefs.CLOCK_GLASS }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockColor = Prefs.CLOCK_GLASS; all.forEach { v -> v.invalidate() } })
             row("Wallpaper", accessory = checkAccessory { Prefs.clockColor == Prefs.CLOCK_WALLPAPER }.also { all.add(it) }, chevron = false, onClick = { Prefs.clockColor = Prefs.CLOCK_WALLPAPER; all.forEach { v -> v.invalidate() } })

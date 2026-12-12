@@ -212,7 +212,7 @@ class GlassClockView(context: Context) : View(context), SystemStateMonitor.Liste
         c.drawPath(g.path, fill)
         fill.clearShadowLayer()
         // the thin bright rim around the numerals
-        rim.style = Paint.Style.STROKE; rim.strokeWidth = maxOf(1.1f, dp(1.0f)); rim.strokeJoin = Paint.Join.ROUND
+        rim.style = Paint.Style.STROKE; rim.strokeWidth = if (Prefs.clockThickRim) maxOf(1.8f, dp(1.7f)) else maxOf(1.1f, dp(1.0f)); rim.strokeJoin = Paint.Join.ROUND
         // diagonal specular: brightest on the top-left and bottom-right edges, like light catching real glass
         rim.shader = android.graphics.LinearGradient(-w / 2f, gradTop, w / 2f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xC8FFFFFF.toInt(), 0xB0FFFFFF.toInt(), 0xF2FFFFFF.toInt()), floatArrayOf(0f, 0.3f, 0.68f, 1f), Shader.TileMode.CLAMP)
         // soft outer glow, then the crisp bright rim on top
