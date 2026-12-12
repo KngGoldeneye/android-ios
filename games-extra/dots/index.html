@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dots &amp; Boxes</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#1c1530;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(56px,env(safe-area-inset-top)) 16px 16px}
+  .screen.on{display:flex}
+  h1{font-size:34px;letter-spacing:-.5px}
+  p.sub{opacity:.65;font-size:15px;text-align:center}
+  button{background:#a855f7;color:#fff;border:0;border-radius:16px;padding:14px 22px;font-size:17px;font-weight:600;min-width:220px;min-height:48px}
+  button.alt{background:rgba(255,255,255,.14)}
+  .seg{display:flex;gap:8px}.seg button{min-width:64px;padding:10px 0;font-size:18px;background:rgba(255,255,255,.14)}.seg button.sel{background:#a855f7}
+  input{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:14px;padding:12px;font-size:26px;letter-spacing:6px;text-align:center;width:220px;text-transform:uppercase}
+  #code{font-size:46px;font-weight:800;letter-spacing:8px}
+  #scores{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .pl{min-width:62px;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.1);text-align:center;border:2px solid transparent;transition:border-color .15s}
+  .pl b{display:block;font-size:22px}.pl small{font-size:11px;opacity:.7}.pl.cur{border-color:#fff}
+  svg{display:block;touch-action:manipulation}
+  .hit{stroke:transparent;stroke-width:34;stroke-linecap:round;cursor:pointer}
+  .ln{stroke:rgba(255,255,255,.18);stroke-width:5;stroke-linecap:round}
+  #msg{font-size:17px;font-weight:600;min-height:24px;text-align:center}
+</style></head><body>
+<div id="menu" class="screen on">
+  <h1>Dots &amp; Boxes</h1><p class="sub">Draw lines. Close a box to score and go again.</p>
+  <p class="sub">Players</p>
+  <div class="seg" id="np"><button data-n="2" class="sel">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
+  <button id="local">Play on this phone</button>
+  <button id="online" class="alt">Play online</button>
+  <p class="sub" id="netnote"></p>
+</div>
+<div id="lobby" class="screen">
+  <h1>Play online</h1>
+  <div id="lobbybody" style="display:flex;flex-direction:column;align-items:center;gap:12px"></div>
+  <button class="alt" id="lback">Back</button>
+</div>
+<div id="game" class="screen" style="gap:10px">
+  <div id="scores"></div>
+  <svg id="svg"></svg>
+  <div id="msg"></div>
+  <button id="again" class="alt" style="display:none">Play again</button>
+  <button id="quit" class="alt" style="min-width:140px;min-height:40px;padding:8px 18px;font-size:15px">Menu</button>
+</div>
+<script src="net.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), D=5, B=D-1;      // 5 x 5 dots = 4 x 4 boxes
+const COL=['#ef4444','#3b82f6','#22c55e','#f59e0b'];
+let N=2, mode='local', room=null, me=0, started=false;
+let H,V,owner,score,turn,over,unit;
+function show(id){ ['menu','lobby','game'].forEach(s=>$(s).classList.toggle('on',s===id)); }
+document.querySelectorAll('#np button').forEach(b=>b.onclick=()=>{ N=+b.dataset.n; document.querySelectorAll('#np button').forEach(x=>x.classList.toggle('sel',x===b)); });
+
+function build(){
+  H=Array.from({length:D},()=>Array(B).fill(-1)); V=Array.from({length:B},()=>Array(D).fill(-1));
+  owner=Array.from({length:B},()=>Array(B).fill(-1)); score=Array(N).fill(0); turn=0; over=false; started=true;
+  const w=Math.min(innerWidth-32,440), h=innerHeight-300; unit=Math.floor(Math.min(w,h)/(D))*1;
+  const size=unit*D, svg=$('svg'); svg.setAttribute('width',size); svg.setAttribute('height',size); svg.setAttribute('viewBox','0 0 '+size+' '+size);
+  const p=i=>unit*(i+.5);
+  let html='';
+  for(let r=0;r<B;r++)for(let c=0;c<B;c++) html+='<rect id="b'+r+'_'+c+'" x="'+(p(c)+5)+'" y="'+(p(r)+5)+'" width="'+(unit-10)+'" height="'+(unit-10)+'" rx="10" fill="transparent"/><text id="t'+r+'_'+c+'" x="'+(p(c)+unit/2)+'" y="'+(p(r)+unit/2+8)+'" text-anchor="middle" font-size="'+Math.round(unit*.4)+'" font-weight="700" fill="#fff"></text>';
+  for(let r=0;r<D;r++)for(let c=0;c<B;c++) html+='<line id="h'+r+'_'+c+'" class="ln" x1="'+p(c)+'" y1="'+p(r)+'" x2="'+p(c+1)+'" y2="'+p(r)+'"/>';
+  for(let r=0;r<B;r++)for(let c=0;c<D;c++) html+='<line id="v'+r+'_'+c+'" class="ln" x1="'+p(c)+'" y1="'+p(r)+'" x2="'+p(c)+'" y2="'+p(r+1)+'"/>';
+  for(let r=0;r<D;r++)for(let c=0;c<D;c++) html+='<circle cx="'+p(c)+'" cy="'+p(r)+'" r="'+Math.max(5,unit*.07)+'" fill="#fff"/>';
+  for(let r=0;r<D;r++)for(let c=0;c<B;c++) html+='<line class="hit" data-k="h" data-r="'+r+'" data-c="'+c+'" x1="'+(p(c)+unit*.18)+'" y1="'+p(r)+'" x2="'+(p(c+1)-unit*.18)+'" y2="'+p(r)+'"/>';
+  for(let r=0;r<B;r++)for(let c=0;c<D;c++) html+='<line class="hit" data-k="v" data-r="'+r+'" data-c="'+c+'" x1="'+p(c)+'" y1="'+(p(r)+unit*.18)+'" x2="'+p(c)+'" y2="'+(p(r+1)-unit*.18)+'"/>';
+  svg.innerHTML=html;
+  svg.querySelectorAll('.hit').forEach(l=>l.addEventListener('click',()=>tap(l.dataset.k,+l.dataset.r,+l.dataset.c)));
+  $('again').style.display='none'; hud();
+}
+function name(i){ return mode==='online'?(i===me?'You':'P'+(i+1)):'P'+(i+1); }
+function hud(msg){
+  $('scores').innerHTML=score.map((s,i)=>'<div class="pl'+(i===turn&&!over?' cur':'')+'" style="color:'+COL[i]+'"><small>'+name(i)+'</small><b>'+s+'</b></div>').join('');
+  $('msg').textContent=msg|| (over?'': mode==='online'?(turn===me?'Your turn':'Waiting for '+name(turn)+'…'):name(turn)+', draw a line');
+}
+function tap(k,r,c){
+  if(over||!started)return;
+  if(mode==='online'&&turn!==me)return;
+  if(draw(k,r,c)&&mode==='online')room.send({k,r,c});
+}
+function draw(k,r,c){
+  const a=k==='h'?H:V; if(a[r][c]>=0)return false;
+  a[r][c]=turn; const el=$(k+r+'_'+c); el.style.stroke=COL[turn]; el.style.strokeWidth=7;
+  let got=0;
+  const boxes=k==='h'?[[r-1,c],[r,c]]:[[r,c-1],[r,c]];
+  for(const [y,x] of boxes){
+    if(y<0||x<0||y>=B||x>=B||owner[y][x]>=0)continue;
+    if(H[y][x]>=0&&H[y+1][x]>=0&&V[y][x]>=0&&V[y][x+1]>=0){
+      owner[y][x]=turn; got++; score[turn]++;
+      $('b'+y+'_'+x).setAttribute('fill',COL[turn]+'55'); const t=$('t'+y+'_'+x); t.textContent=turn+1; t.setAttribute('fill',COL[turn]);
+    }
+  }
+  if(navigator.vibrate)navigator.vibrate(got?[10,30,10]:6);
+  if(score.reduce((a,b)=>a+b,0)===B*B){
+    over=true; const best=Math.max(...score), w=score.map((s,i)=>s===best?i:-1).filter(i=>i>=0);
+    hud(w.length>1?'A tie!':(mode==='online'?(w[0]===me?'You win!':name(w[0])+' wins'):name(w[0])+' wins!')); $('again').style.display='block'; return true;
+  }
+  if(!got)turn=(turn+1)%N;
+  hud(); return true;
+}
+$('again').onclick=()=>{ build(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ if(room){room.close();room=null;} started=false; show('menu'); };
+$('local').onclick=()=>{ mode='local'; show('game'); build(); };
+$('online').onclick=()=>lobby();
+$('netnote').textContent=LiquidNet.available()?'':'Online play needs a server: set one in Games > Settings.';
+function lobby(){
+  if(!LiquidNet.available()){ $('netnote').textContent='Online play needs a server: set one in Games > Settings.'; return; }
+  show('lobby');
+  $('lobbybody').innerHTML='<button id="mk">Create a room for '+N+'</button><p class="sub">or enter a friend\'s code</p><input id="jc" maxlength="5" placeholder="CODE" autocomplete="off"><button id="jn" class="alt">Join</button><p class="sub" id="err"></p>';
+  $('mk').onclick=()=>connect(()=>LiquidNet.create(N));
+  $('jn').onclick=()=>connect(()=>LiquidNet.join($('jc').value));
+}
+$('lback').onclick=()=>{ if(room){room.close();room=null;} show('menu'); };
+function connect(open){
+  $('err').textContent='Connecting…';
+  open().then(r=>{
+    room=r; me=r.id; mode='online'; N=r.n;
+    room.on('msg',(from,d)=>{ if(d.n){ build(); return; } if(d.k&&from===turn&&!over)draw(d.k,d.r,d.c); });
+    room.on('players',n=>{ if(!started&&n>=N){ show('game'); build(); } else if(started&&!over)hud(n<N?'A player left':undefined); });
+    room.on('closed',()=>{ if(started&&!over){ over=true; hud('Connection lost'); $('again').style.display='none'; } });
+    if(room.players>=N){ show('game'); build(); }
+    else $('lobbybody').innerHTML='<p class="sub">Tell your friends this code</p><div id="code">'+room.code+'</div><p class="sub" id="wait">Waiting for players ('+room.players+'/'+N+')…</p>';
+    room.on('players',n=>{ const w=$('wait'); if(w)w.textContent='Waiting for players ('+n+'/'+N+')…'; });
+  }).catch(e=>{ const el=$('err'); if(el)el.textContent=e.message; });
+}
+window.__dots={get score(){return score},get turn(){return turn},get over(){return over},tap,setN(n){N=n},build,setMode(m){mode=m}};
+})();
+</script></body></html>

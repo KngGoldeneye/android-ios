@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pong</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#06080f;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  #menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,8,15,.82);text-align:center;padding:56px 20px 20px}
+  #menu.hide{display:none}
+  h1{font-size:38px;letter-spacing:-.5px}p{opacity:.7;font-size:15px}
+  button{background:#10b981;color:#fff;border:0;border-radius:16px;padding:14px 26px;font-size:18px;font-weight:600;min-height:48px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="menu"><h1 id="mt">Pong</h1><p id="ms">Two players, one phone.<br>Each player slides a thumb on their own half.<br>First to 7 wins.</p><button id="go">Start</button></div>
+<script>
+(()=>{
+const cv=document.getElementById('c'), ctx=cv.getContext('2d'), menu=document.getElementById('menu');
+let W=0,H=0,dpr=1, paddleW, paddleH, ballR, topX, botX, bx,by,vx,vy, sTop=0,sBot=0, state='menu', timer=null, last=0, serve=1;
+const WIN=7;
+const lowPower=()=>{ try{ return !!(window.LiquidHost&&LiquidHost.lowPower&&LiquidHost.lowPower()); }catch(e){ return false; } };
+const FPS=()=>lowPower()?20:30;                      // the loop only runs while a rally is on, and never faster than this
+
+function size(){
+  dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  paddleW=W*.24; paddleH=Math.max(12,H*.016); ballR=Math.max(7,W*.02);
+  if(state==='menu'||state==='wait'){ topX=botX=W/2; bx=W/2; by=H/2; }
+  draw();
+}
+function resetBall(dir){ bx=W/2; by=H/2; const a=(Math.random()*.6-.3); const sp=H*.55; vx=Math.sin(a)*sp; vy=Math.cos(a)*sp*dir; }
+function startRound(){ resetBall(serve); state='play'; last=performance.now(); loop(true); }
+function loop(on){ clearInterval(timer); timer=null; if(on)timer=setInterval(tick,1000/FPS()); }
+function tick(){
+  const now=performance.now(); let dt=Math.min(.05,(now-last)/1000); last=now;
+  bx+=vx*dt; by+=vy*dt;
+  if(bx<ballR){ bx=ballR; vx=Math.abs(vx); } if(bx>W-ballR){ bx=W-ballR; vx=-Math.abs(vx); }
+  const topY=H*.08, botY=H*.92;
+  // paddles
+  if(vy>0&&by+ballR>=botY-paddleH/2&&by<botY+paddleH&&Math.abs(bx-botX)<paddleW/2+ballR){ hit(botX,-1,botY-paddleH/2-ballR); }
+  if(vy<0&&by-ballR<=topY+paddleH/2&&by>topY-paddleH&&Math.abs(bx-topX)<paddleW/2+ballR){ hit(topX,1,topY+paddleH/2+ballR); }
+  if(by<-ballR*2){ point('bot'); } else if(by>H+ballR*2){ point('top'); }
+  draw();
+}
+function hit(px,dir,y){
+  const rel=(bx-px)/(paddleW/2), sp=Math.min(H*1.25,Math.hypot(vx,vy)*1.06);
+  const ang=rel*.9; vx=Math.sin(ang)*sp; vy=Math.cos(ang)*sp*dir; by=y;
+  if(navigator.vibrate)navigator.vibrate(6);
+}
+function point(who){
+  loop(false); if(who==='bot')sBot++; else sTop++; serve=who==='bot'?-1:1; state='wait'; bx=W/2; by=H/2;
+  if(navigator.vibrate)navigator.vibrate(20);
+  draw();
+  if(sBot>=WIN||sTop>=WIN){ state='menu'; document.getElementById('mt').textContent=(sBot>=WIN?'Bottom':'Top')+' player wins!'; document.getElementById('ms').textContent=sTop+' – '+sBot; document.getElementById('go').textContent='Play again'; menu.classList.remove('hide'); }
+}
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle='#06080f'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=3; ctx.setLineDash([10,12]); ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,255,255,.22)'; ctx.font='700 '+Math.round(W*.2)+'px -apple-system,Roboto,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.save(); ctx.translate(W/2,H*.3); ctx.rotate(Math.PI); ctx.fillText(sTop,0,0); ctx.restore();       // the top player reads it upside down
+  ctx.fillText(sBot,W/2,H*.7);
+  ctx.fillStyle='#38bdf8'; rr(topX-paddleW/2,H*.08-paddleH/2,paddleW,paddleH,paddleH/2);
+  ctx.fillStyle='#f472b6'; rr(botX-paddleW/2,H*.92-paddleH/2,paddleW,paddleH,paddleH/2);
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(bx,by,ballR,0,7); ctx.fill();
+  if(state==='wait'){ ctx.fillStyle='rgba(255,255,255,.8)'; ctx.font='600 '+Math.round(W*.045)+'px -apple-system,Roboto,sans-serif'; ctx.fillText('Tap to serve',W/2,H*.5+ballR*4); }
+}
+function rr(x,y,w,h,r){ ctx.beginPath(); if(ctx.roundRect)ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill(); }
+
+// each pointer drives the paddle on its own half; the paddle only moves while the loop is not running if needed
+const owner={};
+function move(e){ const o=owner[e.pointerId]; if(!o)return; const x=Math.max(paddleW/2,Math.min(W-paddleW/2,e.clientX)); if(o==='top')topX=x; else botX=x; if(state!=='play')draw(); }
+addEventListener('pointerdown',e=>{
+  if(menu.classList.contains('hide')===false)return;
+  owner[e.pointerId]=e.clientY<H/2?'top':'bot'; move(e);
+  if(state==='wait')startRound();
+});
+addEventListener('pointermove',move);
+addEventListener('pointerup',e=>{ delete owner[e.pointerId]; }); addEventListener('pointercancel',e=>{ delete owner[e.pointerId]; });
+addEventListener('keydown',e=>{ if(state==='wait')startRound(); const k={ArrowLeft:-1,ArrowRight:1}[e.key]; if(k)botX=Math.max(paddleW/2,Math.min(W-paddleW/2,botX+k*30)); const a={a:-1,d:1}[e.key]; if(a)topX=Math.max(paddleW/2,Math.min(W-paddleW/2,topX+a*30)); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&state==='play'){ loop(false); state='paused'; } else if(!document.hidden&&state==='paused'){ state='wait'; draw(); } });
+document.getElementById('go').onclick=()=>{ sTop=sBot=0; serve=1; state='wait'; menu.classList.add('hide'); size(); };
+addEventListener('resize',size); size();
+window.__pong={get state(){return state},get score(){return [sTop,sBot]},tick,startRound,get timer(){return timer},set ball(v){bx=v[0];by=v[1];vx=v[2];vy=v[3]}};
+})();
+</script></body></html>

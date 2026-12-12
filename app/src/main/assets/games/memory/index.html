@@ -11,7 +11,7 @@
   #stats{display:flex;gap:8px}
   .box{background:#1a2c3b;border-radius:12px;padding:6px 14px;text-align:center;min-width:70px}
   .box small{display:block;font-size:10px;letter-spacing:1px;opacity:.6}.box b{font-size:20px}
-  #grid{width:min(94vw,440px);display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:800px}
+  #grid{width:min(94vw,440px,calc((100vh - 235px)/1.36));display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:800px}
   .card{aspect-ratio:3/4;position:relative;transform-style:preserve-3d;transition:transform .35s;cursor:pointer}
   .card.up,.card.done{transform:rotateY(180deg)}
   .face{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}

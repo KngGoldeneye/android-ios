@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Connect Four</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{height:100%;background:#0d1b3a;color:#fff;font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:manipulation}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(56px,env(safe-area-inset-top)) 16px 16px}
+  .screen.on{display:flex}
+  h1{font-size:34px;letter-spacing:-.5px}
+  p.sub{opacity:.65;font-size:15px;text-align:center}
+  button{background:#3b82f6;color:#fff;border:0;border-radius:16px;padding:14px 22px;font-size:17px;font-weight:600;min-width:220px;min-height:48px}
+  button.alt{background:rgba(255,255,255,.14)}button:disabled{opacity:.4}
+  input{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:14px;padding:12px;font-size:26px;letter-spacing:6px;text-align:center;width:220px;text-transform:uppercase}
+  #code{font-size:46px;font-weight:800;letter-spacing:8px}
+  #bar{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;min-height:34px}
+  .chip{width:22px;height:22px;border-radius:50%}
+  #board{display:grid;grid-template-columns:repeat(7,1fr);gap:calc(var(--c)*.08);padding:calc(var(--c)*.1);background:#1d4ed8;border-radius:18px;width:calc(var(--c)*7.9);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+  .cell{width:var(--c);height:var(--c);border-radius:50%;background:#0d1b3a;position:relative;overflow:hidden}
+  .disc{position:absolute;inset:6%;border-radius:50%}
+  .p1{background:#ef4444}.p2{background:#fde047}
+  .drop{animation:drop .28s cubic-bezier(.5,0,.9,.6)}
+  @keyframes drop{from{transform:translateY(calc(var(--r)*-1*var(--c)*1.1))}to{transform:none}}
+  .win .disc{animation:pulse .45s 3;box-shadow:0 0 0 3px #fff}
+  @keyframes pulse{50%{transform:scale(.82)}}
+  #hint{opacity:.6;font-size:14px;min-height:20px;text-align:center}
+</style></head><body>
+<div id="menu" class="screen on">
+  <h1>Connect Four</h1><p class="sub">Line up four in a row.</p>
+  <button id="local">Play on this phone</button>
+  <button id="online" class="alt">Play online</button>
+  <p class="sub" id="netnote"></p>
+</div>
+<div id="lobby" class="screen">
+  <h1 id="lt">Play online</h1>
+  <div id="lobbybody" style="display:flex;flex-direction:column;align-items:center;gap:12px"></div>
+  <button class="alt" id="lback">Back</button>
+</div>
+<div id="game" class="screen" style="gap:10px">
+  <div id="bar"><span class="chip" id="chip"></span><span id="turn"></span></div>
+  <div id="board"></div>
+  <div id="hint"></div>
+  <button id="again" class="alt" style="display:none">Play again</button>
+  <button id="quit" class="alt" style="min-width:140px;min-height:40px;padding:8px 18px;font-size:15px">Menu</button>
+</div>
+<script src="net.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const ROWS=6, COLS=7;
+let board, turn, over, mode='local', room=null, me=0, started=false;
+const cs=()=>{ // cell size from the space left on the screen
+  const w=innerWidth, h=innerHeight;
+  const c=Math.floor(Math.min((w-24)/7.9, (h-250)/6.9)); document.documentElement.style.setProperty('--c',Math.max(24,c)+'px');
+};
+function show(id){ ['menu','lobby','game'].forEach(s=>$(s).classList.toggle('on',s===id)); }
+function newGame(){
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(0)); turn=1; over=false; started=true;
+  const b=$('board'); b.innerHTML='';
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){ const d=document.createElement('div'); d.className='cell'; d.dataset.r=r; d.dataset.c=c; d.addEventListener('click',()=>tap(c)); b.appendChild(d); }
+  $('again').style.display='none'; cs(); label();
+}
+function cell(r,c){ return $('board').children[r*COLS+c]; }
+function label(msg){
+  const name=p=> mode==='online' ? (p-1===me?'You':'Opponent') : (p===1?'Red':'Yellow');
+  $('chip').className='chip p'+turn; $('chip').style.visibility=over?'hidden':'visible';
+  $('turn').textContent=msg|| (name(turn)+(mode==='online'&&turn-1===me?'  your turn':mode==='online'?'  thinking…':"'s turn"));
+  $('hint').textContent = over?'' : (mode==='online'?'Room '+room.code : 'Tap a column to drop a disc');
+}
+function tap(c){
+  if(over||!started)return;
+  if(mode==='online'&&turn-1!==me)return;
+  if(play(c)&&mode==='online')room.send({c});
+}
+function play(c){
+  let r=-1; for(let i=ROWS-1;i>=0;i--)if(!board[i][c]){r=i;break;}
+  if(r<0)return false;
+  board[r][c]=turn;
+  const d=document.createElement('div'); d.className='disc p'+turn+' drop'; d.style.setProperty('--r',r+1); cell(r,c).appendChild(d);
+  if(navigator.vibrate)navigator.vibrate(8);
+  const line=win(r,c);
+  if(line){ over=true; line.forEach(([y,x])=>cell(y,x).classList.add('win')); const w=turn; $('chip').className='chip p'+w; $('chip').style.visibility='visible';
+    $('turn').textContent = mode==='online' ? (w-1===me?'You win!':'You lose') : (w===1?'Red wins!':'Yellow wins!'); $('hint').textContent=''; endButtons(); }
+  else if(board[0].every(Boolean)){ over=true; label('A draw'); $('chip').style.visibility='hidden'; endButtons(); }
+  else { turn=3-turn; label(); }
+  return true;
+}
+function win(r,c){
+  const p=board[r][c];
+  for(const [dy,dx] of [[0,1],[1,0],[1,1],[1,-1]]){
+    const cells=[[r,c]];
+    for(const s of [1,-1]){ let y=r+dy*s,x=c+dx*s; while(y>=0&&y<ROWS&&x>=0&&x<COLS&&board[y][x]===p){ cells.push([y,x]); y+=dy*s; x+=dx*s; } }
+    if(cells.length>=4)return cells;
+  }
+  return null;
+}
+function endButtons(){ $('again').style.display='block'; }
+$('again').onclick=()=>{ newGame(); if(mode==='online')room.send({n:1}); };
+$('quit').onclick=()=>{ if(room){room.close();room=null;} started=false; show('menu'); };
+
+$('local').onclick=()=>{ mode='local'; show('game'); newGame(); };
+$('online').onclick=()=>lobby();
+$('netnote').textContent = LiquidNet.available() ? '' : 'Online play needs a server: set one in Games > Settings.';
+function lobby(){
+  if(!LiquidNet.available()){ $('netnote').textContent='Online play needs a server: set one in Games > Settings.'; return; }
+  show('lobby'); $('lt').textContent='Play online';
+  $('lobbybody').innerHTML='<button id="mk">Create a room</button><p class="sub">or enter a friend\'s code</p><input id="jc" maxlength="5" placeholder="CODE" autocomplete="off"><button id="jn" class="alt">Join</button><p class="sub" id="err"></p>';
+  $('mk').onclick=()=>connect(()=>LiquidNet.create(2));
+  $('jn').onclick=()=>connect(()=>LiquidNet.join($('jc').value));
+}
+$('lback').onclick=()=>{ if(room){room.close();room=null;} show('menu'); };
+function connect(open){
+  $('err').textContent='Connecting…';
+  open().then(r=>{
+    room=r; me=r.id; mode='online';
+    room.on('msg',(from,d)=>{ if(d.n){ newGame(); return; } if(typeof d.c==='number'&&turn-1===from&&!over)play(d.c); });
+    room.on('players',n=>{ if(!started&&n>=2){ show('game'); newGame(); } else if(started&&n<2&&!over){ $('hint').textContent='Your friend left.'; } });
+    room.on('closed',()=>{ if(started&&!over){ over=true; label('Connection lost'); endButtons(); } });
+    if(room.players>=2){ show('game'); newGame(); }
+    else $('lobbybody').innerHTML='<p class="sub">Tell your friend this code</p><div id="code">'+room.code+'</div><p class="sub">Waiting for them to join…</p>';
+  }).catch(e=>{ const el=$('err'); if(el)el.textContent=e.message; });
+}
+addEventListener('resize',cs); cs();
+window.__c4={get board(){return board},play,newGame,get turn(){return turn},get over(){return over},setMode(m){mode=m}};
+})();
+</script></body></html>
