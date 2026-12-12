@@ -28,6 +28,10 @@ internal fun IosSettingsActivity.buildAccessibility(): View = scrollPage {
     section("Motion", "Reduce Motion removes bounce from every spring, turns off wallpaper parallax and shortens transitions.") {
         switchRow("Reduce Motion", Glyphs.G.HAND, 0xFF007AFF.toInt(), Prefs.reduceMotion) { Prefs.reduceMotion = it }
     }
+    section("Battery", "Ultra Saver turns on Reduce Transparency and Reduce Motion together to cut shader work and animations. It can turn itself on at 20% and off again when charging, and puts your own choices back.") {
+        switchRow("Ultra Saver", Glyphs.G.BATTERY, 0xFF30D158.toInt(), com.liquidos.launcher.core.UltraSaver.active) { com.liquidos.launcher.core.UltraSaver.set(it) }
+        switchRow("Turn on at 20%", Glyphs.G.BATTERY, 0xFF30D158.toInt(), Prefs.saverAuto) { Prefs.saverAuto = it }
+    }
     section {
         row("More Accessibility Settings", titleColor = 0xFF007AFF.toInt(), chevron = false, onClick = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
     }

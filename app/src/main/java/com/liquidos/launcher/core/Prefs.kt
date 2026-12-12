@@ -166,6 +166,28 @@ object Prefs {
     var reduceMotion: Boolean
         get() = sp.getBoolean("a11y_motion", false)
         set(v) = sp.edit().putBoolean("a11y_motion", v).apply()
+    /** Game downloads live in the app's folder on the SD card (when one is mounted) instead of phone storage. */
+    var gamesOnSd: Boolean
+        get() = sp.getBoolean("games_on_sd", false)
+        set(v) = sp.edit().putBoolean("games_on_sd", v).apply()
+
+    // Ultra Saver (Control Center tile): Reduce Transparency + Reduce Motion together, see UltraSaver
+    var saverActive: Boolean
+        get() = sp.getBoolean("saver_active", false)
+        set(v) = sp.edit().putBoolean("saver_active", v).apply()
+    /** Turn Ultra Saver on by itself at 20% (and off again when charging or above 25%). */
+    var saverAuto: Boolean
+        get() = sp.getBoolean("saver_auto", true)
+        set(v) = sp.edit().putBoolean("saver_auto", v).apply()
+    var saverByAuto: Boolean
+        get() = sp.getBoolean("saver_by_auto", false)
+        set(v) = sp.edit().putBoolean("saver_by_auto", v).apply()
+    var saverPrevTransparency: Boolean
+        get() = sp.getBoolean("saver_prev_t", false)
+        set(v) = sp.edit().putBoolean("saver_prev_t", v).apply()
+    var saverPrevMotion: Boolean
+        get() = sp.getBoolean("saver_prev_m", false)
+        set(v) = sp.edit().putBoolean("saver_prev_m", v).apply()
     /** Stronger glass edges, opaque-ish tint and darker secondary text. */
     var increaseContrast: Boolean
         get() = sp.getBoolean("a11y_contrast", false)

@@ -25,6 +25,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import com.liquidos.launcher.core.Background
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.inputmethod.EditorInfo
@@ -405,6 +406,23 @@ class GamesActivity : Activity() {
         b.addView(big("Check for new games", 0x1FFFFFFF, 0xFF0A84FF.toInt()) {
             GameStore.refreshCatalog(force = true) { m -> if (m != null) Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); if (!isFinishing) render() }
         }, lp())
+        val sd = GameStore.sdCardDir()
+        if (sd == null) {
+            b.addView(text(if (Prefs.gamesOnSd) "SD card not found. Downloads are on the phone until it is back." else "No SD card found for downloads.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular), lp())
+        } else {
+            val on = Prefs.gamesOnSd
+            b.addView(big("Downloads on SD card: " + if (on) "On" else "Off", 0x1FFFFFFF, if (on) 0xFF30D158.toInt() else 0xFF0A84FF.toInt()) {
+                val toSd = !Prefs.gamesOnSd
+                Background.io.execute {
+                    val moved = GameStore.moveDownloads(toSd)
+                    runOnUiThread {
+                        Toast.makeText(this, (if (toSd) "Downloads now go to the SD card" else "Downloads now go to the phone") + if (moved > 0) ". Moved $moved game${if (moved == 1) "" else "s"}." else ".", Toast.LENGTH_SHORT).show()
+                        if (!isFinishing) { closeSheet(); render() }
+                    }
+                }
+            }, lp())
+            b.addView(text("Games stay on the card. Without the card they show as not downloaded and come back when it is in again.", 12.5f, 0x80FFFFFF.toInt(), Fonts.regular), lp())
+        }
         val n = GameStore.downloaded().size
         b.addView(big("Remove all downloads" + if (n > 0) " ($n)" else "", 0x1FFFFFFF, if (n > 0) 0xFFFF453A.toInt() else 0x66FF453A) { if (n > 0) { GameStore.removeAll(); closeSheet(); render() } }, lp())
         b.addView(big("Done", 0x1FFFFFFF, 0xFFFFFFFF.toInt()) { closeSheet() }, lp())

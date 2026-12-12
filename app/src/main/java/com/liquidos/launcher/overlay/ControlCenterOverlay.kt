@@ -27,6 +27,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.liquidos.launcher.core.LiveActivities
 import com.liquidos.launcher.core.Prefs
+import com.liquidos.launcher.core.UltraSaver
 import com.liquidos.launcher.ui.ConnPanelView
 import com.liquidos.launcher.ui.ControlGalleryView
 import com.liquidos.launcher.ui.HomePagerView
@@ -112,6 +113,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
     private val darkMode = CcButton(context, Glyphs.G.HALF, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val haptics = CcButton(context, Glyphs.G.HAPTICS, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val lowPower = CcButton(context, Glyphs.G.LOW_POWER, 0xFFFFD60A.toInt(), 0xFF1C1C1E.toInt())
+    private val saver = CcButton(context, Glyphs.G.BATTERY, 0xFF30D158.toInt(), 0xFF1C1C1E.toInt())
     private val hotspot = CcButton(context, Glyphs.G.HOTSPOT, 0xFFFFFFFF.toInt(), 0xFF1C1C1E.toInt())
     private val screenRecord = CcButton(context, Glyphs.G.RECORD, 0xFFFFFFFF.toInt(), 0xFFFF3B30.toInt())
     private val stopwatch = CcButton(context, Glyphs.G.STOPWATCH, 0xFFFF9F0A.toInt(), 0xFF1C1C1E.toInt())
@@ -215,12 +217,12 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         carrier.setTextColor(0xFFFFFFFF.toInt()); carrier.typeface = Fonts.medium
         carrier.textSize = 11f
         listOf(status, carrier, connectivity, nowPlaying, rotation, silent, mirror, qr, brightness, volume, flashlight, timer, calculator, camera, dnd,
-            darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
+            darkMode, haptics, lowPower, saver, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear, plus, power).forEach { content.addView(it, LayoutParams(0, 0)) }
         page2.addView(bigNp, LayoutParams(0, 0)); page3.addView(bigConn, LayoutParams(0, 0))
         listOf(doneBtn, addBtn).forEach { editLayer.addView(it, LayoutParams(0, 0)) }
         listOf(plus, power).forEach { it.circle = true }
         // iOS 26/27 look: round glass buttons; Calculator is red, Camera blue, Rotation Lock turns green when on
-        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
+        listOf(rotation, silent, mirror, qr, flashlight, timer, calculator, camera, darkMode, haptics, lowPower, saver, hotspot, alarm, stopwatch, magnifier, screenRecord, screenTime, gear).forEach { it.circle = true; it.glyphScale = 0.46f }
         calculator.baseColor = 0xFFFF3B30.toInt(); camera.baseColor = 0xFF0A84FF.toInt()
 
         ctls += Ctl("connectivity", "Connectivity", Glyphs.G.WIFI, 2, 2, connectivity)
@@ -240,6 +242,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         ctls += Ctl("darkmode", "Dark Mode", Glyphs.G.HALF, 1, 1, darkMode)
         ctls += Ctl("haptics", "Haptics", Glyphs.G.HAPTICS, 1, 1, haptics)
         ctls += Ctl("lowpower", "Low Power Mode", Glyphs.G.LOW_POWER, 1, 1, lowPower)
+        ctls += Ctl("saver", "Ultra Saver", Glyphs.G.BATTERY, 1, 1, saver)
         ctls += Ctl("hotspot", "Personal Hotspot", Glyphs.G.HOTSPOT, 1, 1, hotspot)
         ctls += Ctl("screenrecord", "Screen Recording", Glyphs.G.RECORD, 1, 1, screenRecord)
         ctls += Ctl("stopwatch", "Stopwatch", Glyphs.G.STOPWATCH, 1, 1, stopwatch)
@@ -331,6 +334,11 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         stopwatch.setOnLongClickListener { Stopwatch.reset(); Haptics.heavy(it); updateStopwatch(); true }
         alarm.setOnClickListener { host.startIntentSafely(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }
         magnifier.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        saver.setOnClickListener { Haptics.tick(it); UltraSaver.set(!UltraSaver.active); refresh() }
+        saver.setOnLongClickListener { Haptics.heavy(it); showDetail(saver, "Ultra Saver",
+            DetailPanelView.Row("Ultra Saver", checked = { UltraSaver.active }) { UltraSaver.set(!UltraSaver.active) },
+            DetailPanelView.Row("Turn on at 20%", checked = { Prefs.saverAuto }) { Prefs.saverAuto = !Prefs.saverAuto; UltraSaver.onBattery(SystemStateMonitor.batteryLevel, SystemStateMonitor.charging) },
+            DetailPanelView.Row("Reduce Transparency + Motion", value = { if (UltraSaver.active) "On" else "Off" }) {}); true }
         lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
         gear.setOnClickListener {
             close()
@@ -830,6 +838,7 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         darkMode.active = Prefs.isDarkNow()
         haptics.active = Prefs.hapticsEnabled
         lowPower.active = s.powerSave
+        saver.active = Prefs.saverActive
         screenRecord.active = ScreenRecordService.recording
         updateAlarm()
         carrier.text = if (s.airplaneOn) "Airplane Mode" else s.carrier.ifEmpty { if (s.hasSim) "" else "No SIM" }

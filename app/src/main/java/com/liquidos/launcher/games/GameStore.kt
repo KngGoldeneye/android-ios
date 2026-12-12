@@ -1,6 +1,7 @@
 package com.liquidos.launcher.games
 
 import android.content.Context
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import com.liquidos.launcher.core.Background
@@ -26,7 +27,25 @@ object GameStore {
     private val busy = ConcurrentHashMap<String, Int>()
 
     /** Where downloaded games are unpacked. */
-    val dir: File get() = File(app.filesDir, "games")
+    private val internalDir: File get() = File(app.filesDir, "games")
+    /**
+     * The games folder inside this app's own space on a removable SD card, or null when there is none (or it is not mounted).
+     * getExternalFilesDirs needs no storage permission on Android 9.
+     */
+    fun sdCardDir(): File? = try {
+        app.getExternalFilesDirs(null).filterNotNull()
+            .firstOrNull { Environment.isExternalStorageRemovable(it) && Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED }
+            ?.let { File(it, "games") }
+    } catch (_: Exception) { null }
+    /** Where downloads are kept: the SD card when you chose that and it is in, otherwise phone storage. */
+    val dir: File get() = (if (Prefs.gamesOnSd) sdCardDir() else null) ?: internalDir
+    /** Moves the downloads to the SD card (true) or back to phone storage (false). Call off the main thread. Returns how many games were moved. */
+    fun moveDownloads(toSd: Boolean): Int {
+        val sd = sdCardDir() ?: return 0
+        val n = if (toSd) PackInstaller.moveAll(internalDir, sd) else PackInstaller.moveAll(sd, internalDir)
+        Prefs.gamesOnSd = toSd
+        return n
+    }
 
     private var bundled: GameCatalog.Catalog = GameCatalog.Catalog("", emptyList())
     private val catalogFile: File get() = File(app.filesDir, "games-catalog.json")
