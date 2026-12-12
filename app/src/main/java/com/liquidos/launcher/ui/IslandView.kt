@@ -91,12 +91,14 @@ class IslandView(context: Context) : View(context) {
     private val listener: () -> Unit = { refresh() }
     private val tick = object : Runnable {
         override fun run() {
+            if (windowVisibility != View.VISIBLE) return      // no wakeups while another app or the screen-off is in front; coming back restarts it
             if (!musicActive && !timerActive && !stopActive && !flashing()) { refresh(); return }
             invalidate()
             if (++ticks % 12 == 0) refresh()
             postDelayed(this, 80)
         }
     }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility == View.VISIBLE) refresh() else removeCallbacks(tick) }
     private val autoCollapse = Runnable { if (!ringing) setExpanded(false) }
 
     override fun onAttachedToWindow() {

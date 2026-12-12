@@ -74,11 +74,12 @@ class TimerPanelView(context: Context) : LiquidGlassView(context) {
     private val chips = Array(6) { RectF() }
     private val action = RectF()
     private val listener: () -> Unit = { invalidate() }
-    private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 250) } }
+    private val tick = object : Runnable { override fun run() { if (windowVisibility != VISIBLE) return; invalidate(); postDelayed(this, 250) } }
 
     init { glassStyle = STYLE_DARK }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { cornerRadius = w * 0.1f; super.onSizeChanged(w, h, oldw, oldh) }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); LiveActivities.add(listener); post(tick) }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); removeCallbacks(tick); if (visibility == VISIBLE) post(tick) }
     override fun onDetachedFromWindow() { LiveActivities.remove(listener); removeCallbacks(tick); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
@@ -137,11 +138,12 @@ class NowPlayingPanelView(context: Context) : LiquidGlassView(context) {
     private val rect = RectF()
     private val m = Matrix()
     private val bar = RectF(); private val prev = RectF(); private val play = RectF(); private val next = RectF()
-    private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 500) } }
+    private val tick = object : Runnable { override fun run() { if (windowVisibility != VISIBLE) return; invalidate(); postDelayed(this, 500) } }
 
     init { glassStyle = STYLE_DARK }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { cornerRadius = w * 0.1f; super.onSizeChanged(w, h, oldw, oldh) }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); post(tick) }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); removeCallbacks(tick); if (visibility == VISIBLE) post(tick) }
     override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
 
     fun update(t: String?, a: String?, b: Bitmap?, isPlaying: Boolean) { title = t; artist = a; art = b; playing = isPlaying; invalidate() }

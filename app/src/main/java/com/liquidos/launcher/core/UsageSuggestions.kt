@@ -54,7 +54,7 @@ object UsageSuggestions {
     /** Recomputes the ranking on the shared background pool (at most every five minutes unless [force]). */
     fun refresh(force: Boolean = false) {
         if (!::app.isInitialized || running || !Prefs.usageSuggestions || !hasAccess()) return
-        if (!force && System.currentTimeMillis() - refreshedAt < MIN_REFRESH_MS) return
+        if (!force && System.currentTimeMillis() - refreshedAt < (if (UltraSaver.active) 6 * MIN_REFRESH_MS else MIN_REFRESH_MS)) return
         running = true
         Background.io.execute {
             val result = try { compute() } catch (_: Throwable) { emptyList() }

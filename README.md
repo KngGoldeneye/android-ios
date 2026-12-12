@@ -101,6 +101,17 @@ Views, `Canvas` and `RecyclerView`. It doesn't use Compose or AppCompat.
 
 Not done yet from the earlier list: resizable widget sizes, paged folders, per-app Screen Time limits, third-party *controls* beyond launching an app.
 
+## Battery on a small LCD phone
+
+On an LCD the backlight is the big cost (dark pixels still use it), then wakeups. What the launcher does about it:
+
+- **Ultra Saver** (Control Center tile / Accessibility): Reduce Transparency + Reduce Motion, plus, if *Modify System Settings* is granted, system brightness capped at 35% and the screen timeout shortened to 15 s. It only lowers values that are higher, and only puts back what is still the value it set (`SaverRule`, unit-tested). Without the permission it only does the first part.
+- **Lock Screen dims after 4 s instead of 9 s while on battery** (*Dim sooner on battery*). The dimmed state drops the panel to its minimum backlight. Android 9 gives a launcher no permission-free way to switch the screen fully off, so that is as far as it goes; the system screen timeout (15 s in Ultra Saver) does the rest.
+- **No idle wakeups when you are not looking:** the analogue clock, the live-activity cards, the Dynamic Island and the edit-mode wobble stop while the launcher's window is hidden (another app or screen off). The clock ticks once a minute when it has no second hand (seconds off, or Ultra Saver).
+- **Weather** is kept for 2 hours, and is not fetched in the background at 20% battery or lower (when not charging), with Data Saver on, or in Ultra Saver; tapping the widget still refreshes (`WeatherPolicy`, unit-tested).
+- **Usage stats** (Siri Suggestions, Screen Time) are only read when Spotlight, the App Library or Screen Time is opened, at most every 5 minutes (every 30 in Ultra Saver); never on a timer.
+- **Games** drop to about 20 fps in Android's battery saver or Ultra Saver: the games' own loops use `LiquidHost.lowPower()`, and any game that uses `requestAnimationFrame` is capped by a script the Games app injects.
+
 ## Games app
 
 The launcher has its own **Games** app (the rocket icon), laid out like the iOS Games app: **Home** (a featured game, then the rest by

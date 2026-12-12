@@ -317,7 +317,7 @@ class LockScreenOverlay(context: Context, host: OverlayHost) : SystemOverlay(con
 
     private fun scheduleDim() {
         removeCallbacks(dimRun)
-        if (locked && Prefs.lockAod && editor.visibility != View.VISIBLE && mode == Mode.NORMAL) postDelayed(dimRun, 9000)
+        if (locked && Prefs.lockAod && editor.visibility != View.VISIBLE && mode == Mode.NORMAL) postDelayed(dimRun, if (Prefs.lockDimSooner && !com.liquidos.launcher.core.SystemStateMonitor.charging) 4000L else 9000L)
     }
 
     /** Always-On style dim: notifications, buttons and indicators fade out, the clock stays at half strength, the wallpaper darkens and the panel brightness drops. */
