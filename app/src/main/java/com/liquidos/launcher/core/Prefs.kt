@@ -179,6 +179,17 @@ object Prefs {
     var saverAuto: Boolean
         get() = sp.getBoolean("saver_auto", true)
         set(v) = sp.edit().putBoolean("saver_auto", v).apply()
+    /** Charge (percent) at or below which Ultra Saver turns itself on, and the charge at which it turns itself off again. */
+    var saverOnAt: Int
+        get() = sp.getInt("saver_on_at", 20)
+        set(v) = sp.edit().putInt("saver_on_at", v).apply()
+    var saverOffAt: Int
+        get() = sp.getInt("saver_off_at", 25)
+        set(v) = sp.edit().putInt("saver_off_at", v).apply()
+    /** Also turn an automatic Ultra Saver off as soon as the phone is charging. */
+    var saverOffOnCharge: Boolean
+        get() = sp.getBoolean("saver_off_charge", true)
+        set(v) = sp.edit().putBoolean("saver_off_charge", v).apply()
     var saverByAuto: Boolean
         get() = sp.getBoolean("saver_by_auto", false)
         set(v) = sp.edit().putBoolean("saver_by_auto", v).apply()

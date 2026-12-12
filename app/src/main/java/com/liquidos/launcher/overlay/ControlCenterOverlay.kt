@@ -337,8 +337,10 @@ class ControlCenterOverlay(context: Context, host: OverlayHost) : SystemOverlay(
         saver.setOnClickListener { Haptics.tick(it); UltraSaver.set(!UltraSaver.active); refresh() }
         saver.setOnLongClickListener { Haptics.heavy(it); showDetail(saver, "Ultra Saver",
             DetailPanelView.Row("Ultra Saver", checked = { UltraSaver.active }) { UltraSaver.set(!UltraSaver.active) },
-            DetailPanelView.Row("Turn on at 20%", checked = { Prefs.saverAuto }) { Prefs.saverAuto = !Prefs.saverAuto; UltraSaver.onBattery(SystemStateMonitor.batteryLevel, SystemStateMonitor.charging) },
-            DetailPanelView.Row("Reduce Transparency + Motion", value = { if (UltraSaver.active) "On" else "Off" }) {}); true }
+            DetailPanelView.Row("Turn on automatically", checked = { Prefs.saverAuto }) { Prefs.saverAuto = !Prefs.saverAuto; UltraSaver.recheck() },
+            DetailPanelView.Row("Turn on at", value = { Prefs.saverOnAt.toString() + "%" }) { UltraSaver.cycleOnAt() },
+            DetailPanelView.Row("Turn off at", value = { Prefs.saverOffAt.toString() + "%" }) { UltraSaver.cycleOffAt() },
+            DetailPanelView.Row("Turn off when charging", checked = { Prefs.saverOffOnCharge }) { Prefs.saverOffOnCharge = !Prefs.saverOffOnCharge; UltraSaver.recheck() }); true }
         lowPower.setOnClickListener { host.startIntentSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
         gear.setOnClickListener {
             close()

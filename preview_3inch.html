@@ -1338,7 +1338,7 @@ const sPages = {
   cell: () => `<h1>Mobile Data</h1><div class="grp">${row('Mobile Data','','',S.cell&&!S.air?'On':'Off',"toast('Opens Android mobile data settings on the phone')")}${row('Airplane Mode','','',S.air?'On':'Off',"sset('air',!S.air,true)")}</div><div class="foot">Android doesn't let apps switch these; on the phone the buttons open the system screens. Here Airplane Mode is simulated.</div>`,
   display: () => `<h1>Display & Brightness</h1><div class="grp">${rng('Brightness','bright',10,100,pct)}${row('More Display Settings','','','',"toast('Opens Android display settings on the phone')",false).replace('class="row"','class="row" style="color:#007aff"')}</div><div class="foot">Adjusts the system brightness.</div>`,
   sounds: () => `<h1>Sounds & Haptics</h1><div class="grp">${rng('Media Volume','vol',0,100,pct)}${sw('Silent Mode','bell','#ff2d55','silent')}${sw('Haptics','hand','#ff2d55','haptics')}${row('More Sound Settings','','','',"toast('Opens Android sound settings on the phone')",false).replace('class="row"','class="row" style="color:#007aff"')}</div>`,
-  battery: () => `<h1>Battery</h1><div class="grp">${rng('Battery Level','batt',5,100,pct)}${row('Charging','','',S.batt>=100?'Yes':'No',null)}${sw('Low Power Mode','','','lowp')}${row('Battery Usage','','','',"toast('Opens Android battery usage on the phone')",false).replace('class="row"','class="row" style="color:#007aff"')}</div><div class="foot">On the phone this shows the real battery and Low Power Mode is controlled by Android; here the slider simulates the charge.</div>`,
+  battery: () => `<h1>Battery</h1><div class="grp">${rng('Battery Level','batt',5,100,pct)}${row('Charging','','',S.batt>=100?'Yes':'No',null)}${sw('Low Power Mode','','','lowp')}${sw('Ultra Saver','','','saver')}${sw('Turn on automatically','','','saverAutoOn')}${rng('Turn on at','saverOn',5,50,v=>Math.round(v)+'%')}${rng('Turn off at','saverOff',10,100,v=>Math.round(v)+'%')}${row('Battery Usage','','','',"toast('Opens Android battery usage on the phone')",false).replace('class="row"','class="row" style="color:#007aff"')}</div><div class="foot">On the phone this shows the real battery and Low Power Mode is controlled by Android; here the slider simulates the charge.</div>`,
   detox: () => `<h1>Hidden Apps</h1><div class="foot" style="margin:0 0 14px">Hidden apps disappear from the Home Screen, App Library and Spotlight. They stay installed. Protected by your passcode.</div>
      <div class="grp">${ALL.filter(k=>k!=='settings').map(k=>`<div class="row" onclick="togHide('${k}')"><div class="ico app-ic" style="background:none;padding:0">${icon(k)}</div>${name(k)}<div class="sw ${S.hidden.includes(k)?'on':''}"></div></div>`).join('')}</div>
      <div class="grp">${row('Change Passcode','','','',"pinPad('set')",false).replace('class="row"','class="row" style="color:#007aff"')}${row('Turn Passcode Off','','','',"S.pin=null;S.hidden=[];apply();toast('Passcode removed');sback()",false).replace('class="row"','class="row" style="color:#ff3b30"')}</div>`
@@ -1786,6 +1786,7 @@ ccApplyOff();
 // ---- Control Center extras (mirror ControlCenterOverlay.kt): the controls the app offers in "Add a Control", the wallpaper-accent
 // wash, and drag-to-reorder in edit mode. Only "Launcher Settings" is on by default; the rest are added from the gallery.
 const CCNEW_OFF = ['darkmode','haptics','lowpower','hotspot','screenrecord','stopwatch','alarm','magnifier'];
+if (S.saverOn == null) { S.saverOn = 20; S.saverOff = 25; S.saverAutoOn = true; save(); }
 if (!S.ccSaver) { S.ccSaver = 1; S.ccOff = [...new Set([...(S.ccOff || []), 'saver'])]; save(); }
 if (!S.ccNew) { S.ccNew = 1; S.ccOff = [...new Set([...(S.ccOff || []), ...CCNEW_OFF])]; save(); }
 const SW = { run: false, base: 0, t0: 0 };
@@ -1796,8 +1797,8 @@ function nextAlarmText(){ if (!S.alarm) return ''; const a = new Date(S.alarm.at
 function ccSync(){ try {
   const q = id => ccGrid.querySelector(`[data-ct="${id}"]`), on = (id, v) => q(id).classList.toggle('on', !!v);
   on('darkmode', isDark()); on('haptics', S.haptics); on('lowpower', S.lowp); on('saver', S.saver); on('hotspot', S.hotspot); on('screenrecord', rec); on('stopwatch', SW.run); on('alarm', S.alarm);
-  // Ultra Saver turns itself on at 20% and off again above 25% (only if it was the one that turned it on)
-  { const lv = (typeof batPct !== 'undefined' && batPct !== null) ? batPct : S.batt; window.__autoSaver = 1; if (!S.saver && lv <= 20 && S.saverAutoOn !== false) { sset('saver', 1); S.saverAuto = 1; } else if (S.saver && S.saverAuto && lv >= 25) { sset('saver', 0); S.saverAuto = 0; } window.__autoSaver = 0; on('saver', S.saver); }
+  // Ultra Saver turns itself on at the chosen charge (20% to start with) and off again at another (25%), only if it was the one that turned it on
+  { const lv = (typeof batPct !== 'undefined' && batPct !== null) ? batPct : S.batt; window.__autoSaver = 1; const onAt = Math.round(S.saverOn || 20), offAt = Math.max(Math.round(S.saverOff || 25), onAt + 1); if (!S.saver && lv <= onAt && S.saverAutoOn !== false) { sset('saver', 1); S.saverAuto = 1; } else if (S.saver && S.saverAuto && lv >= offAt) { sset('saver', 0); S.saverAuto = 0; } window.__autoSaver = 0; on('saver', S.saver); }
   const cap = (id, t) => { const el = q(id); el.querySelector('.cap').textContent = t || ''; el.classList.toggle('hascap', !!t); };
   cap('stopwatch', SW.run || SW.base ? swFmt(swElapsed()) : ''); cap('alarm', nextAlarmText());
 } catch (e) {} }

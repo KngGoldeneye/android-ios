@@ -126,8 +126,9 @@ the screen width, so it looks the same on the 3" phone as on a big one.
   (`getExternalFilesDirs`, so no storage permission is needed) and keeps new downloads there. Take the card out and the games show as not
   downloaded until it is back; the setting is only offered while a card is mounted. The move is copy, check size, swap, then delete (`PackInstaller.moveAll`).
 - **Ultra Saver.** A Control Center tile (add it with the edit mode) and an Accessibility switch that turn on Reduce Transparency and Reduce Motion
-  together, and put your own choices back when it is switched off. *Turn on at 20%* does it by itself below 20% when not charging and releases it
-  above 25% or when charging, but only if it was the one that turned it on (`SaverRule`, unit-tested). The preview has the tile too.
+  together, and put your own choices back when it is switched off. *Turn on automatically* does it by itself when the charge drops to a level you choose (*Turn on at*, 20% to start with, tap to step through 5–50%) and
+  releases it at *Turn off at* (25% to start with, always above the on level) or, if *Turn off when charging* is on, as soon as you plug in; it only releases a saver
+  that it turned on itself (`SaverRule`, unit-tested). The same options are in the tile's long-press panel. The preview has the tile and the sliders too.
 - **Two players on one phone.** 8-Ball Pool, Chess, Checkers, Archery, Ping Pong and Air Hockey; Mini Golf takes 1 to 4 players taking turns.
 - **2, 3 and 4 players.** Tic-Tac-Toe, Connect Four, Reversi and Mancala (2), Dots & Boxes and Snakes & Ladders (2 to 4) work on one phone or online;
   Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo, running on Render; its address ships as the default in `games.json`, and Games settings can
