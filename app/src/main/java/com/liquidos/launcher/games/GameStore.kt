@@ -78,11 +78,14 @@ object GameStore {
     /** Every address a game's page may load from: the bundled games and the downloaded ones. */
     fun allowedPrefixes(): List<String> = listOf(ASSET_BASE, dir.toURI().toString().replaceFirst("file:/", "file:///"))
 
-    // ---- the online server for rooms (optional, set in the Games settings)
+    // ---- the online server for rooms: what you set in Games settings, else the default that ships with the app (games.json)
     var relay: String
-        get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: ""
+        get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: bundled.relay
         set(v) = Prefs.putString("games_relay", if (validRelay(v.trim())) v.trim() else "")
-    fun validRelay(s: String) = (s.startsWith("wss://") || s.startsWith("ws://")) && s.length in 8..200 && s.none { it.isWhitespace() || it == '"' || it == '\'' || it == '<' }
+    /** What you typed yourself (empty = using the default). */
+    val customRelay: String get() = (Prefs.getString("games_relay", "") ?: "").takeIf { validRelay(it) } ?: ""
+    val defaultRelay: String get() = bundled.relay
+    fun validRelay(s: String) = GameCatalog.validRelay(s)
 
     // ---- downloads
     /** Fetches, verifies and unpacks [g] on the shared background pool. [onChange] runs on the main thread after every progress step. */

@@ -44,6 +44,12 @@ class GameCatalogTest {
         assertEquals("https://x/", GameCatalog.parse(doc("https://x/", builtin("a")))!!.baseUrl)
     }
 
+    @Test fun readsAValidRelayAndIgnoresABadOne() {
+        fun withRelay(r: String) = GameCatalog.parse(doc("", builtin("a")).replace("\"baseUrl\"", "\"relay\":\"$r\",\"baseUrl\""))!!.relay
+        assertEquals("wss://r.example.com", withRelay("wss://r.example.com")); assertEquals("ws://192.168.1.5:8080", withRelay("ws://192.168.1.5:8080"))
+        for (bad in listOf("https://r.example.com", "wss://a b", "javascript:alert(1)", "")) assertEquals("'$bad'", "", withRelay(bad))
+    }
+
     @Test fun anUnknownColourFallsBackInsteadOfCrashing() {
         val c = GameCatalog.parse(doc("", pack("a").replace("#112233", "red")))!!
         assertEquals(0xFF5E5CE6.toInt(), c.games[0].color1)

@@ -122,8 +122,8 @@ the screen width, so it looks the same on the 3" phone as on a big one.
   is validated and needs a real size and sha256 (see `GameCatalogTest`).
 - **16 games.** Built in: Snake, Tiles, Memory. Downloads: Minesweeper, Sudoku, Lights Out, Slide 15, Breakout (solo) and the games below.
 - **2, 3 and 4 players.** Tic-Tac-Toe, Connect Four, Reversi and Mancala (2), Dots & Boxes and Snakes & Ladders (2 to 4) work on one phone or online;
-  Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo): create a
-  room, share the 5-letter code, friends join.
+  Pong (2) and Quick Draw (2 to 4) are one-phone games with the top players' text turned upside down. Online rooms use a small relay (`relay/` in the games repo, running on Render; its address ships as the default in `games.json`, and Games settings can
+  override it): create a room, share the 5-letter code, friends join.
 - **Light on the battery and processor.** Turn-based games are event-driven (nothing runs while you think); Pong's loop runs only during a
   rally at 30 fps (20 when battery saver is on); animations are short and finite; and the launcher pauses all page timers whenever the Games
   app is in the background. The 3" 480 x 854 screen and small ones down to 320 x 568 are tested for every game.

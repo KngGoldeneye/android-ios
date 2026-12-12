@@ -2288,7 +2288,8 @@ sync();
   function play(id) {
     const g = cat().find(x => x.id === id); if (!g || !have(g)) return;
     closeSheet();
-    const src = g.kind === 'builtin' ? 'app/src/main/assets/games/' + g.entry : 'games-extra/' + g.entry;
+    const relay = LS.get('liquid.relay', '') || localStorage.getItem('liquid.relay') || (window.GAMES_CATALOG && window.GAMES_CATALOG.relay) || '';
+    const src = (g.kind === 'builtin' ? 'app/src/main/assets/games/' + g.entry : 'games-extra/' + g.entry) + (g.net && relay ? '?relay=' + encodeURIComponent(relay) : '');
     const p = document.createElement('div'); p.className = 'g-play';
     p.innerHTML = `<iframe src="${src}" title="${g.title}" allow="vibrate"></iframe><div class="g-back">‹  Games</div>`;
     p.querySelector('.g-back').onclick = () => { p.remove(); };

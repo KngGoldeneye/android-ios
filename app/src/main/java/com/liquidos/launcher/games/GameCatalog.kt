@@ -30,7 +30,10 @@ object GameCatalog {
     private val HEX64 = Regex("[0-9a-fA-F]{64}")
     private val COLOR = Regex("#[0-9a-fA-F]{6}")
 
-    class Catalog(val baseUrl: String, val games: List<Game>)
+    class Catalog(val baseUrl: String, val games: List<Game>, val relay: String = "")
+
+    /** A room-server address: wss:// (or ws:// for your own network), no spaces or quotes. */
+    fun validRelay(s: String) = (s.startsWith("wss://") || s.startsWith("ws://")) && s.length in 8..200 && s.none { it.isWhitespace() || it == '"' || it == '\'' || it == '<' }
 
     private fun color(s: String, def: Int): Int = if (COLOR.matches(s)) (0xFF000000L or s.substring(1).toLong(16)).toInt() else def
 
@@ -56,7 +59,7 @@ object GameCatalog {
             val base = o.optString("baseUrl").takeIf { it.startsWith("https://") && it.endsWith("/") && it.length < 200 && it.none { c -> c.isWhitespace() || c == '"' || c == '\'' } } ?: ""
             val a = o.getJSONArray("games")
             val games = (0 until a.length()).mapNotNull { parseGame(a.getJSONObject(it)) }.distinctBy { it.id }
-            Catalog(base, games)
+            Catalog(base, games, o.optString("relay").takeIf { validRelay(it) } ?: "")
         }
     } catch (_: Exception) { null }
 
