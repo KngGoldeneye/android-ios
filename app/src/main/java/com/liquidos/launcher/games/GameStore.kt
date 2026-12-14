@@ -28,6 +28,8 @@ object GameStore {
 
     /** Where downloaded games are unpacked. */
     private val internalDir: File get() = File(app.filesDir, "games")
+    /** Large single-file games stay in stable internal storage. */
+    private val largeDir: File get() = File(app.filesDir, "large-games")
     /**
      * The games folder inside this app's own space on a removable SD card, or null when there is none (or it is not mounted).
      * getExternalFilesDirs needs no storage permission on Android 9.
@@ -105,16 +107,39 @@ object GameStore {
         }
     }
 
-    fun installed(g: Game) = g.builtin || PackInstaller.isInstalled(dir, g.id)
+    fun installed(g: Game) = g.builtin || if (g.isLarge)
+        LargeGameInstaller.isInstalled(largeDir, g.id)
+    else PackInstaller.isInstalled(dir, g.id)
     fun progress(g: Game): Int? = busy[g.id]
-    fun usedBytes() = PackInstaller.sizeOnDisk(dir)
+    fun usedBytes() = PackInstaller.sizeOnDisk(dir) + LargeGameInstaller.sizeOnDisk(largeDir)
     fun downloaded() = games.filter { !it.builtin && installed(it) }
 
     /** The address the WebView loads. */
-    fun url(g: Game): String = if (g.builtin) ASSET_BASE + g.entry else File(dir, g.entry).toURI().toString().replaceFirst("file:/", "file:///")
+    fun url(g: Game): String = when {
+        g.builtin -> ASSET_BASE + g.entry
+        g.isLarge -> "https://appassets.androidplatform.net/eagler/${g.id}/index.html"
+        else -> File(dir, g.entry).toURI().toString().replaceFirst("file:/", "file:///")
+    }
+
+    /** Returns only the installed entry file for a validated large game. */
+    fun largeGameFile(g: Game): File? {
+        if (!g.isLarge || !installed(g)) return null
+        return try {
+            val root = largeDir.canonicalFile
+            val file = File(root, "${g.id}/index.html").canonicalFile
+            if (!file.path.startsWith(root.path + File.separator)) null
+            else file.takeIf { it.isFile }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** Every address a game's page may load from: the bundled games and the downloaded ones. */
-    fun allowedPrefixes(): List<String> = listOf(ASSET_BASE, dir.toURI().toString().replaceFirst("file:/", "file:///"))
+    fun allowedPrefixes(): List<String> = listOf(
+        ASSET_BASE,
+        dir.toURI().toString().replaceFirst("file:/", "file:///"),
+        "https://appassets.androidplatform.net/eagler/"
+    )
 
     // ---- the online server for rooms: what you set in Games settings, else the default that ships with the app (games.json)
     var relay: String
@@ -132,17 +157,95 @@ object GameStore {
         busy[g.id] = 0
         Background.io.execute {
             val result = try {
-                val bundledCopy = { app.assets.open(g.pack).use { it.readBytes() } }
-                val hasBundled = app.assets.list("packs")?.contains(g.id + ".zip") == true
-                val bytes = if (baseUrl.isNotEmpty()) {
-                    try { fetch(baseUrl + g.pack, PackInstaller.MAX_PACK_BYTES) { p -> busy[g.id] = p; main.post(onChange) } }
-                    catch (e: Exception) { if (hasBundled) bundledCopy() else throw e }      // the games site isn't reachable: use the copy in the APK, if there is one
-                } else bundledCopy()
-                busy[g.id] = 100; main.post(onChange)
-                PackInstaller.install(bytes, g.size, g.sha256, dir, g.id)
-            } catch (e: Exception) { PackInstaller.Result(false, "Couldn't download. Check your connection and try again.") }
+                if (g.isLarge) {
+                    downloadLarge(g) { p ->
+                        busy[g.id] = p
+                        main.post(onChange)
+                    }
+                } else {
+                    val bundledCopy = { app.assets.open(g.pack).use { it.readBytes() } }
+                    val hasBundled = app.assets.list("packs")?.contains(g.id + ".zip") == true
+                    val bytes = if (baseUrl.isNotEmpty()) {
+                        try {
+                            fetch(baseUrl + g.pack, PackInstaller.MAX_PACK_BYTES) { p ->
+                                busy[g.id] = p
+                                main.post(onChange)
+                            }
+                        } catch (e: Exception) {
+                            if (hasBundled) bundledCopy() else throw e
+                        }
+                    } else bundledCopy()
+                    busy[g.id] = 100
+                    main.post(onChange)
+                    PackInstaller.install(bytes, g.size, g.sha256, dir, g.id)
+                }
+            } catch (e: Exception) {
+                PackInstaller.Result(false, "Couldn't download. Check your connection and try again.")
+            }
             busy.remove(g.id)
             main.post { onChange(); onDone(result) }
+        }
+    }
+
+    private fun downloadLarge(g: Game, progress: (Int) -> Unit): PackInstaller.Result {
+        if (baseUrl.isBlank()) throw java.io.IOException("No download server configured.")
+        val source = File(app.cacheDir, "${g.id}.download")
+        try {
+            fetchToFile(
+                baseUrl.trimEnd('/') + "/" + g.largeFile,
+                LargeGameInstaller.MAX_BYTES,
+                source,
+                progress
+            )
+            return LargeGameInstaller.install(source, g.size, g.sha256, largeDir, g.id)
+        } finally {
+            source.delete()
+        }
+    }
+
+    private fun fetchToFile(
+        url: String,
+        maxBytes: Long,
+        destination: File,
+        progress: (Int) -> Unit
+    ) {
+        require(url.startsWith("https://"))
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 20_000
+            c.readTimeout = 30_000
+            c.instanceFollowRedirects = true
+            if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+            if (c.url.protocol != "https") throw java.io.IOException("Insecure redirect blocked.")
+            val total = c.contentLengthLong
+            if (total > maxBytes) throw java.io.IOException("Download too large.")
+            destination.parentFile?.mkdirs()
+            var read = 0L
+            var last = -1
+            c.inputStream.use { input ->
+                java.io.FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        read += n
+                        if (read > maxBytes) throw java.io.IOException("Download too large.")
+                        output.write(buffer, 0, n)
+                        if (total > 0) {
+                            val value = (read * 100 / total).toInt().coerceAtMost(99)
+                            if (value != last) {
+                                last = value
+                                progress(value)
+                            }
+                        }
+                    }
+                    output.fd.sync()
+                }
+            }
+            if (total >= 0 && read != total) throw java.io.IOException("Incomplete download.")
+            progress(100)
+        } finally {
+            c.disconnect()
         }
     }
 
@@ -170,7 +273,8 @@ object GameStore {
 
     fun remove(g: Game): Boolean {
         if (g.builtin) return false
-        val ok = PackInstaller.remove(dir, g.id)
+        val ok = if (g.isLarge) LargeGameInstaller.remove(largeDir, g.id)
+        else PackInstaller.remove(dir, g.id)
         if (ok && isImported(g)) { imported = imported.filter { it.id != g.id }; saveImported() }
         return ok
     }

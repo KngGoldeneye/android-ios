@@ -24,6 +24,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import android.widget.EditText
 import com.liquidos.launcher.ui.GameAlert
 import com.liquidos.launcher.games.LocalIndex
@@ -581,19 +582,31 @@ class GamesActivity : Activity() {
         closeSheet()
         val frame = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()); isClickable = true }
         val allowed = GameStore.allowedPrefixes()
+        val largeAssetLoader = if (g.isLarge) {
+            WebViewAssetLoader.Builder()
+                .addPathHandler("/eagler/", object : WebViewAssetLoader.PathHandler {
+                    override fun handle(path: String): WebResourceResponse? {
+                        if (path != "${g.id}/index.html") return null
+                        val file = GameStore.largeGameFile(g) ?: return null
+                        return WebResourceResponse("text/html", "UTF-8", file.inputStream())
+                    }
+                })
+                .build()
+        } else null
+
         val wv = WebView(this).apply {
             setBackgroundColor(0xFF000000.toInt()); overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
             settings.apply {
-                javaScriptEnabled = true            // the games are scripts
-                domStorageEnabled = true            // best scores (localStorage)
-                allowFileAccess = true              // only the games folders; see shouldInterceptRequest
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = !g.isLarge
                 allowContentAccess = false
-                // an imported page may load its own files (scripts, images, .wasm) from its folder; every request is still held to the games folders below
-                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = GameStore.isImported(g)
-                databaseEnabled = GameStore.isImported(g)
+                @Suppress("DEPRECATION") allowFileAccessFromFileURLs =
+                    !g.isLarge && GameStore.isImported(g)
+                databaseEnabled = g.isLarge || GameStore.isImported(g)
                 @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
-                blockNetworkLoads = !g.net          // offline games can't reach the internet at all
+                blockNetworkLoads = !g.net
                 javaScriptCanOpenWindowsAutomatically = false
                 setSupportMultipleWindows(false); setSupportZoom(false); builtInZoomControls = false
                 mediaPlaybackRequiresUserGesture = false
@@ -604,11 +617,31 @@ class GamesActivity : Activity() {
             addJavascriptInterface(Host(), "LiquidHost")
             webViewClient = object : WebViewClient() {
                 private fun ok(url: String) = allowed.any { url.startsWith(it) }
-                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !ok(r.url.toString())
-                // in battery saver / Ultra Saver, any game that animates with requestAnimationFrame is held to about 20 frames a second
-                override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) { v.evaluateJavascript(RAF_CAP, null) }
-                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
-                    if (ok(r.url.toString())) null else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                private fun isEaglerOrigin(uri: Uri) =
+                    uri.scheme == "https" &&
+                    uri.host == "appassets.androidplatform.net" &&
+                    uri.path?.startsWith("/eagler/${g.id}/") == true
+                private fun blocked() = WebResourceResponse(
+                    "text/plain", "utf-8", 403, "Blocked", emptyMap(),
+                    java.io.ByteArrayInputStream(ByteArray(0))
+                )
+
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) =
+                    if (g.isLarge) !isEaglerOrigin(r.url) else !ok(r.url.toString())
+
+                // In battery saver / Ultra Saver, cap requestAnimationFrame to about 20 FPS.
+                override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    v.evaluateJavascript(RAF_CAP, null)
+                }
+
+                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                    if (g.isLarge) {
+                        largeAssetLoader?.shouldInterceptRequest(r.url)?.let { return it }
+                        if (r.url.host == "appassets.androidplatform.net") return blocked()
+                        return if (g.net) null else blocked()
+                    }
+                    return if (ok(r.url.toString())) null else blocked()
+                }
             }
         }
         web = wv

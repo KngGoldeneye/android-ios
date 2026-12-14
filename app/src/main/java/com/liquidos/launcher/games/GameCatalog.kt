@@ -7,7 +7,8 @@ class Game(
     val id: String, val title: String, val subtitle: String, val description: String, val icon: String,
     val color1: Int, val color2: Int, val entry: String, val category: String,
     val minPlayers: Int, val maxPlayers: Int, val modes: List<String>, val net: Boolean,
-    val builtin: Boolean, val pack: String, val size: Long, val sha256: String, val featured: Boolean
+    val builtin: Boolean, val pack: String, val size: Long, val sha256: String, val featured: Boolean,
+    val largeFile: String = "", val isLarge: Boolean = false
 ) {
     val playersText: String get() = when {
         minPlayers == maxPlayers && maxPlayers == 1 -> "Solo"
@@ -21,7 +22,7 @@ class Game(
 /**
  * Reads games.json, the bundled one and the one published at baseUrl, and merges them. No Android classes, so it is unit-tested.
  *
- * The published catalog is not trusted more than it has to be: it can add or update *download* games (packs) only. Built-in games always come
+ * The published catalog is not trusted more than it has to be: it can add or update downloadable games (packs and large files) only. Built-in games always come
  * from the APK (their files are in it), and baseUrl always comes from the APK, so a changed catalog can't redirect downloads somewhere else.
  * Every entry is validated like a bundled one, plus a download needs a real size and a 64-digit sha256.
  */
@@ -41,16 +42,29 @@ object GameCatalog {
         val id = o.optString("id"); val entry = o.optString("entry")
         if (!PackInstaller.isValidId(id) || entry.isEmpty() || entry.startsWith("/") || entry.contains("..") || entry.contains(":") || !entry.startsWith("$id/")) return null
         val kind = o.optString("kind")
-        if (kind != "pack" && kind != "builtin") return null
+        if (kind != "pack" && kind != "builtin" && kind != "large") return null
         val pl = o.optJSONObject("players")
         val modes = o.optJSONArray("modes")?.let { m -> (0 until m.length()).map { m.optString(it) } }?.filter { it == "solo" || it == "local" || it == "online" }?.takeIf { it.isNotEmpty() } ?: listOf("solo")
         val min = (pl?.optInt("min", 1) ?: 1).coerceIn(1, 4); val max = (pl?.optInt("max", 1) ?: 1).coerceIn(min, 4)
         val builtin = kind == "builtin"
-        val pack = o.optString("pack"); val size = o.optLong("size"); val sha = o.optString("sha256")
-        if (!builtin && (pack != "packs/$id.zip" || size <= 0 || size > PackInstaller.MAX_PACK_BYTES || !HEX64.matches(sha))) return null
+        val isLarge = kind == "large"
+        val pack = o.optString("pack")
+        val largeFile = o.optString("large")
+        val size = o.optLong("size")
+        val sha = o.optString("sha256")
+
+        if (kind == "pack" &&
+            (pack != "packs/$id.zip" || size <= 0 ||
+             size > PackInstaller.MAX_PACK_BYTES || !HEX64.matches(sha))) return null
+
+        if (isLarge &&
+            (largeFile != "large/$id.html" || size <= 0 ||
+             size > 100L * 1024L * 1024L || !HEX64.matches(sha))) return null
+
         return Game(id, o.optString("title", id).take(60), o.optString("subtitle").take(120), o.optString("description").take(500), o.optString("icon", "🎮").take(8),
             color(o.optString("color1"), 0xFF5E5CE6.toInt()), color(o.optString("color2"), 0xFF3634A3.toInt()), entry, o.optString("category", "Arcade").take(20),
-            min, max, modes, o.optBoolean("net"), builtin, pack, size, sha.lowercase(), o.optBoolean("featured"))
+            min, max, modes, o.optBoolean("net"), builtin, pack, size, sha.lowercase(), o.optBoolean("featured"),
+            largeFile, isLarge)
     }
 
     fun parse(json: String): Catalog? = try {
