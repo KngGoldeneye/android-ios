@@ -71,7 +71,7 @@
             android:label="@string/games_label"
             android:icon="@drawable/ic_ios_games"
             android:hardwareAccelerated="true"
-            android:screenOrientation="portrait"
+            android:screenOrientation="sensor"
             android:taskAffinity="com.liquidos.launcher.games"
             android:windowSoftInputMode="adjustPan|stateHidden"
             android:configChanges="orientation|screenSize|keyboardHidden">
