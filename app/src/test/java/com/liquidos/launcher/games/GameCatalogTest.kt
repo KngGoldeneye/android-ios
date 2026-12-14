@@ -14,6 +14,8 @@ class GameCatalogTest {
     private fun pack(id: String, size: Long = 5000, hash: String = sha, extra: String = "") =
         """{"id":"$id","title":"P $id","subtitle":"s","description":"d","icon":"x","color1":"#112233","color2":"#445566","entry":"$id/index.html","category":"Puzzle","players":{"min":2,"max":4},"modes":["local","online"],"net":true,"kind":"pack","pack":"packs/$id.zip","size":$size,"sha256":"$hash"$extra}"""
     private fun doc(base: String, vararg games: String, version: Int = 2) = """{"version":$version,"baseUrl":"$base","games":[${games.joinToString(",")}]}"""
+    private fun large(id: String, size: Long = 76_315_884, hash: String = sha, path: String = "large/$id.html") =
+        """{"id":"$id","title":"Large $id","subtitle":"s","description":"d","icon":"x","color1":"#112233","color2":"#445566","entry":"$id/index.html","category":"Arcade","players":{"min":1,"max":1},"modes":["solo"],"net":false,"kind":"large","large":"$path","size":$size,"sha256":"$hash"}"""
 
     @Test fun parsesAGoodCatalog() {
         val c = GameCatalog.parse(doc("https://x.github.io/g/", builtin("snake"), pack("dots")))!!
@@ -71,6 +73,40 @@ class GameCatalogTest {
         val remote = GameCatalog.parse(doc("", pack("snake")))!!
         val merged = GameCatalog.merge(bundled, remote)
         assertEquals(1, merged.size); assertTrue(merged[0].builtin)
+    }
+
+
+    @Test fun parsesAValidLargeDownload() {
+        val c = GameCatalog.parse(doc("https://real.example/games/", large("eaglercraft-zeus")))!!
+        val g = c.games.single()
+        assertFalse(g.builtin)
+        assertTrue(g.isLarge)
+        assertEquals("", g.pack)
+        assertEquals("large/eaglercraft-zeus.html", g.largeFile)
+        assertEquals(76_315_884L, g.size)
+        assertEquals(sha, g.sha256)
+    }
+
+    @Test fun rejectsInvalidLargeDownloadPathsSizesAndHashes() {
+        val bad = listOf(
+            large("badpath", path = "https://evil.example/game.html"),
+            large("wrongpath", path = "large/other.html"),
+            large("traversal", path = "large/../game.html"),
+            large("empty", size = 0),
+            large("too-big", size = 101L * 1024L * 1024L),
+            large("bad-hash", hash = "not-a-hash")
+        )
+        val c = GameCatalog.parse(doc("https://real.example/", *bad.toTypedArray()))!!
+        assertTrue(c.games.isEmpty())
+    }
+
+    @Test fun remoteCatalogCanAddLargeDownloads() {
+        val bundled = GameCatalog.parse(doc("https://real.example/", builtin("snake")))!!
+        val remote = GameCatalog.parse(doc("https://evil.example/", large("eaglercraft-zeus")))!!
+        val merged = GameCatalog.merge(bundled, remote)
+        assertEquals(listOf("snake", "eaglercraft-zeus"), merged.map { it.id })
+        assertTrue(merged[1].isLarge)
+        assertEquals("https://real.example/", bundled.baseUrl)
     }
 
     @Test fun withoutAValidRemoteTheBundledListStays() {
