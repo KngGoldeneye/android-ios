@@ -77,6 +77,19 @@ object GameStore {
         baseUrl = bundled.baseUrl
         val cached = try { if (catalogFile.isFile && catalogFile.length() < GameCatalog.MAX_CATALOG_BYTES) GameCatalog.parse(catalogFile.readText()) else null } catch (_: Exception) { null }
         games = GameCatalog.merge(bundled, cached)
+        recoverLargeInstalls()
+    }
+
+    /** Repairs large games left half-installed by a crash or power loss (only those with leftovers, so a healthy install is never re-hashed). */
+    private fun recoverLargeInstalls() {
+        val pending = games.filter {
+            it.isLarge && !busy.containsKey(it.id) &&
+                (File(largeDir, ".${it.id}-backup").exists() || File(largeDir, ".${it.id}-installing").exists())
+        }
+        if (pending.isEmpty()) return
+        Background.io.execute {
+            pending.forEach { LargeGameInstaller.recover(largeDir, it.id, ExpectedLargeGame(it.sha256, it.size)) }
+        }
     }
 
     /**
@@ -189,6 +202,8 @@ object GameStore {
 
     private fun downloadLarge(g: Game, progress: (Int) -> Unit): PackInstaller.Result {
         if (baseUrl.isBlank()) throw java.io.IOException("No download server configured.")
+        // refuse before spending the bandwidth: unknown free space counts as not enough
+        LargeGameInstaller.checkSpace(largeDir, g.size).let { if (!it.ok) return it }
         val source = File(app.cacheDir, "${g.id}.download")
         try {
             fetchToFile(

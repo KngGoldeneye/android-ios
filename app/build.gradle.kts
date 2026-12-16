@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Fails every build of this module unless the Liquid Games catalog is present and valid (see the script for the rules).
+apply(from = rootProject.file("gradle/catalog-guard.gradle.kts"))
+
 android {
     namespace = "com.liquidos.launcher"
     compileSdk = 34
@@ -65,4 +68,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20231013")
     testImplementation("org.robolectric:robolectric:4.11.1")
+    testImplementation(gradleTestKit())   // test-only: runs the catalog guard in scratch Gradle projects
+}
+
+// Lets CatalogGuardTest find the real guard script and run scratch builds on the Gradle that is running the tests.
+tasks.withType<Test>().configureEach {
+    systemProperty("liquid.repoRoot", rootDir.absolutePath)
+    systemProperty("liquid.gradleHome", gradle.gradleHomeDir?.absolutePath ?: "")
 }

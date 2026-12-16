@@ -1,23 +1,62 @@
-﻿package com.liquidos.launcher.games
+package com.liquidos.launcher.games
 
 import java.io.File
-import java.io.FileInputStream
-import java.security.MessageDigest
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
-/** Installs large, single-file games without loading them into memory. */
+/**
+ * Installs large, single-file games without loading them into memory.
+ *
+ * Layout under [root]: `<id>/` (installed), `.<id>-installing/` (staging), `.<id>-backup/` (previous copy during a replace).
+ * Every installed folder carries `index.html.sha256` (see [LargeGameChecksum]); it is written inside staging before the folder is
+ * renamed into place, so the checksum always travels with the data. Interrupted installs are recovered by [recover], which only ever
+ * deletes data that is provably worthless or provably superseded by a verified copy, and refuses to act when storage cannot be read.
+ */
 object LargeGameInstaller {
     const val MAX_BYTES = 100L * 1024L * 1024L
+    private const val MARGIN_BYTES = 16L * 1024L * 1024L
+    private val locks = ConcurrentHashMap<String, Any>()
+    private fun lock(root: File, id: String) = locks.getOrPut(root.absolutePath + "/" + id) { Any() }
 
-    fun isInstalled(root: File, id: String): Boolean =
-        PackInstaller.isValidId(id) &&
-        File(root, "$id/index.html").let { it.isFile && it.length() > 0L }
+    /** Free space an install of [size] bytes needs: the downloaded file plus its staged copy, plus 16 MiB of margin. */
+    fun requiredFreeBytes(size: Long) = 2L * size + MARGIN_BYTES
+
+    /** Cheap check used on every screen refresh (no hashing). A copy whose own checksum record disagrees with its length is not installed. */
+    fun isInstalled(root: File, id: String): Boolean {
+        if (!PackInstaller.isValidId(id)) return false
+        val entry = File(root, "$id/index.html")
+        if (!entry.isFile || entry.length() <= 0L) return false
+        val record = try {
+            File(root, "$id/${LargeGameChecksum.FILE}").takeIf { it.isFile && it.length() <= 256 }?.readText()?.let { LargeGameChecksum.parse(it) }
+        } catch (_: Exception) { null }
+        return record == null || record.second == entry.length()
+    }
+
+    /** Fails (without changing anything) when free space is unknown or below [requiredFreeBytes]. Call before downloading. */
+    fun checkSpace(root: File, size: Long, storage: StorageProbe = FileStorageProbe): PackInstaller.Result {
+        val free = try { storage.usableBytes(root) } catch (_: Exception) { null }
+            ?: return PackInstaller.Result(false, "Couldn't check free storage space, so nothing was downloaded.")
+        return if (free < requiredFreeBytes(size)) PackInstaller.Result(false, "Not enough free storage space for this game.")
+        else PackInstaller.Result(true)
+    }
+
+    /** Repairs what an interrupted install or replacement left behind. Idempotent. [expected] is what the catalog wants, if known. */
+    fun recover(root: File, id: String, expected: ExpectedLargeGame?, fs: LargeGameFs = JavaLargeGameFs): LargeGameRecovery {
+        if (!PackInstaller.isValidId(id)) return LargeGameRecovery(true, emptyList(), -1, emptyList(), "Invalid game ID.")
+        return synchronized(lock(root, id)) {
+            try { LargeGameRecoveryEngine.recover(fs, root, id, expected) }
+            catch (e: IOException) { LargeGameRecovery(true, emptyList(), -1, emptyList(), "Recovery stopped: ${e.message}") }
+        }
+    }
 
     fun install(
         source: File,
         expectedSize: Long,
         expectedSha256: String,
         root: File,
-        id: String
+        id: String,
+        fs: LargeGameFs = JavaLargeGameFs,
+        storage: StorageProbe = FileStorageProbe
     ): PackInstaller.Result {
         if (!PackInstaller.isValidId(id))
             return PackInstaller.Result(false, "Invalid game ID.")
@@ -30,88 +69,73 @@ object LargeGameInstaller {
         val staging = File(root, ".$id-installing")
         val target = File(root, id)
         val backup = File(root, ".$id-backup")
-        val expectedHash = expectedSha256.lowercase()
+        val hash = expectedSha256.lowercase()
+        val expected = ExpectedLargeGame(hash, expectedSize)
 
-        fun valid(file: File): Boolean {
-            val entry = File(file, "index.html")
-            return entry.isFile && entry.length() == expectedSize &&
-                sha256(entry) == expectedHash
-        }
+        return synchronized(lock(root, id)) {
+            try {
+                if (!fs.exists(root) && !fs.mkdirs(root)) throw IOException("Could not create install folder.")
 
-        return try {
-            if (!root.exists() && !root.mkdirs())
-                throw java.io.IOException("Could not create install folder.")
+                // 1. finish or undo whatever an earlier interruption left; never go on when the state is unclear
+                val rec = LargeGameRecoveryEngine.recover(fs, root, id, expected)
+                if (rec.refused)
+                    return@synchronized PackInstaller.Result(false, "Installation stopped: the existing files need manual attention. Remove the game and try again.")
+                if (rec.actions.isNotEmpty() && rec.targetRank == 3) return@synchronized PackInstaller.Result(true)   // an interrupted install had in fact finished
 
-            // Recover a previous interrupted installation without discarding its backup.
-            if (backup.exists()) {
-                if (target.exists()) {
-                    if (!valid(target))
-                        throw java.io.IOException("Recovery files need manual attention.")
-                    if (!deleteTree(backup))
-                        throw java.io.IOException("Could not clean recovered backup.")
-                    return PackInstaller.Result(true)
+                // 2. space (recovery may have freed some); unknown space is not unlimited space
+                val space = checkSpace(root, expectedSize, storage)
+                if (!space.ok) return@synchronized space
+
+                // 3. stage: copy, verify, then write the checksum record next to the data
+                if (fs.exists(staging) && !fs.deleteTree(staging)) throw IOException("Could not clear staging folder.")
+                if (!fs.mkdirs(staging)) throw IOException("Could not create staging folder.")
+                val stagedFile = File(staging, LargeGameChecksum.ENTRY)
+                fs.copy(source, stagedFile)
+                if (fs.length(stagedFile) != expectedSize || fs.sha256(stagedFile) != hash)
+                    throw IOException("Download verification failed.")
+                fs.writeTextAtomically(File(staging, LargeGameChecksum.FILE), LargeGameChecksum.text(hash, expectedSize))
+
+                // 4. swap: old -> backup, staging -> target. A crash anywhere in here is repaired by recover().
+                val hadTarget = fs.exists(target)
+                if (hadTarget) {
+                    if (fs.exists(backup)) throw IOException("Recovery files need manual attention.")
+                    if (!fs.rename(target, backup)) throw IOException("Could not preserve previous installation.")
                 }
-                if (!backup.renameTo(target))
-                    throw java.io.IOException("Could not restore previous installation.")
+                if (!fs.rename(staging, target)) {
+                    // putting the old copy back may itself fail; it then stays in the backup folder and recover() restores it
+                    if (hadTarget) fs.rename(backup, target)
+                    throw IOException("Could not finish installation.")
+                }
+
+                // 5. prove the new copy, else go back to the old one
+                val after = LargeGameRecoveryEngine.inspect(fs, target, expected, true)
+                if (after.state != LargeGameState.VERIFIED || !after.matchesExpected) {
+                    if (fs.deleteTree(target) && hadTarget) fs.rename(backup, target)
+                    throw IOException("Final installation verification failed.")
+                }
+                if (hadTarget) fs.deleteTree(backup)   // a failure here is harmless: recover() removes it later
+                PackInstaller.Result(true)
+            } catch (_: Exception) {
+                // Never remove the backup on failure; the next install or recovery can restore it.
+                PackInstaller.Result(false, "Installation failed. Your previous copy was preserved.")
+            } finally {
+                try { if (fs.exists(staging)) fs.deleteTree(staging) } catch (_: Exception) {}
             }
-
-            if (!deleteTree(staging) || !staging.mkdirs())
-                throw java.io.IOException("Could not create staging folder.")
-
-            val stagedFile = File(staging, "index.html")
-            source.copyTo(stagedFile, overwrite = true)
-            if (stagedFile.length() != expectedSize || sha256(stagedFile) != expectedHash)
-                throw java.io.IOException("Download verification failed.")
-
-            if (target.exists() && !target.renameTo(backup))
-                throw java.io.IOException("Could not preserve previous installation.")
-
-            if (!staging.renameTo(target)) {
-                if (backup.exists()) backup.renameTo(target)
-                throw java.io.IOException("Could not finish installation.")
-            }
-
-            if (!valid(target)) {
-                deleteTree(target)
-                if (backup.exists()) backup.renameTo(target)
-                throw java.io.IOException("Final installation verification failed.")
-            }
-
-            deleteTree(backup)
-            PackInstaller.Result(true)
-        } catch (_: Exception) {
-            // Never remove the backup on failure; the next install can recover it.
-            PackInstaller.Result(false, "Installation failed. Your previous copy was preserved.")
-        } finally {
-            deleteTree(staging)
         }
     }
 
-    fun remove(root: File, id: String): Boolean {
+    /** Removes the game completely (installed copy, interrupted staging and backup): this is the user's explicit choice. */
+    fun remove(root: File, id: String, fs: LargeGameFs = JavaLargeGameFs): Boolean {
         if (!PackInstaller.isValidId(id)) return false
-        return deleteTree(File(root, id))
+        return synchronized(lock(root, id)) {
+            val a = fs.deleteTree(File(root, id))
+            val b = fs.deleteTree(File(root, ".$id-installing"))
+            val c = fs.deleteTree(File(root, ".$id-backup"))
+            a && b && c
+        }
     }
 
     fun sizeOnDisk(root: File): Long =
         if (!root.exists()) 0L
         else root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun deleteTree(file: File): Boolean {
-        if (!file.exists()) return true
-        if (file.isDirectory) file.listFiles()?.forEach { deleteTree(it) }
-        return file.delete()
-    }
 }
