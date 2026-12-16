@@ -74,7 +74,7 @@
             android:screenOrientation="sensor"
             android:taskAffinity="com.liquidos.launcher.games"
             android:windowSoftInputMode="adjustPan|stateHidden"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

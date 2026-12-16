@@ -14,9 +14,18 @@ import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.os.SystemClock
+import android.content.res.Configuration
 import android.view.View
 import android.view.WindowManager
+import android.content.pm.ActivityInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.liquidos.launcher.games.PlayWindowPolicy
 import android.view.animation.DecelerateInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -84,20 +93,55 @@ class GamesActivity : Activity() {
     private var searchField: EditText? = null
     private var alertView: View? = null
     private var busyView: View? = null
+    private lateinit var islandView: View
+    private lateinit var homeIndicator: View
+    // Eaglercraft immersive landscape mode: only true while such a game is on screen (see [PlayWindowPolicy])
+    private var immersivePlay = false
+    private val playOrientation = PlayWindowPolicy.PlayOrientation()
+    private val cutout = PlayWindowPolicy.CutoutTracker()
+    private var playPageReady = false             // the Eaglercraft page has finished loading, so it can receive an Escape key
+    private var playFrame: FrameLayout? = null    // the Eaglercraft frame, kept (and kept padded) until its exit fade has finished
+    private val barGuard = PlayWindowPolicy.BarGuard()
+    private val rehideBars: Runnable = Runnable {
+        rehide.fired()
+        val i = ViewCompat.getRootWindowInsets(root) ?: return@Runnable
+        if (barGuard.shouldRehide(i.isVisible(WindowInsetsCompat.Type.statusBars()), i.isVisible(WindowInsetsCompat.Type.navigationBars()),
+                keyboardActive(i.isVisible(WindowInsetsCompat.Type.ime())), hasWindowFocus())) immersive()
+    }
+    private val rehide: PlayWindowPolicy.RehideController = PlayWindowPolicy.RehideController({ ms -> root.postDelayed(rehideBars, ms) }, { if (::root.isInitialized) root.removeCallbacks(rehideBars) })
+    private fun cancelRehide() = rehide.cancel()
+
+    /** Keyboard open? Exact on API 30+; a best effort on API 28-29 (see [PlayWindowPolicy.imeActive]). */
+    private fun keyboardActive(insetsIme: Boolean): Boolean =
+        PlayWindowPolicy.imeActive(android.os.Build.VERSION.SDK_INT, insetsIme,
+            android.os.Build.VERSION.SDK_INT < 30 && (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).isAcceptingText)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         GameStore.init(this)
-        u = resources.displayMetrics.widthPixels / 480f
+        WindowCompat.setDecorFitsSystemWindows(window, false)      // edge to edge; the layout below handles cutout and bars itself
+        u = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) / 480f      // the short side, so it is the same whichever way the phone is held
         val profile = DeviceProfile(this, Prefs.gridCols)
         statusH = profile.statusBarH
         root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         setContentView(root)
-        root.setOnApplyWindowInsetsListener { _, insets ->
-            val r = insets.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }?.let { android.graphics.RectF(it) }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val r = insets.toWindowInsets()?.displayCutout?.boundingRects?.firstOrNull { it.top <= 1 }?.let { android.graphics.RectF(it) }
             if (r != com.liquidos.launcher.ui.Island.cutout) com.liquidos.launcher.ui.Island.cutout = r
-            insets
+            if (::islandView.isInitialized) islandView.invalidate()
+            val ci = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            applyPlayPad(cutout.onInsets(isLandscape(), ci.left, ci.top, ci.right, ci.bottom))
+            // Status and navigation bars are checked on their own (systemBars() includes the caption bar, which is never "visible" on a phone),
+            // and the keyboard is tracked separately so the bars are not hidden again while it is up.
+            when (barGuard.onInsets(insets.isVisible(WindowInsetsCompat.Type.statusBars()), insets.isVisible(WindowInsetsCompat.Type.navigationBars()),
+                    keyboardActive(insets.isVisible(WindowInsetsCompat.Type.ime())), hasWindowFocus())) {
+                PlayWindowPolicy.BarGuard.Step.REASSERT_NOW -> { cancelRehide(); immersive() }
+                PlayWindowPolicy.BarGuard.Step.SCHEDULE_REHIDE -> rehide.request()
+                PlayWindowPolicy.BarGuard.Step.CANCEL_REHIDE -> cancelRehide()
+                PlayWindowPolicy.BarGuard.Step.NONE -> {}
+            }
+            insets      // not consumed: the keyboard (adjustPan) and everything else still get them
         }
         content = FrameLayout(this)
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
@@ -105,8 +149,10 @@ class GamesActivity : Activity() {
         root.addView(tabs, FrameLayout.LayoutParams(px(342f), px(62f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(26f) })
         statusView = StatusBarView(this).apply { darkContent = false }
         root.addView(statusView, FrameLayout.LayoutParams(-1, statusH))
-        root.addView(IslandView(this), FrameLayout.LayoutParams(-1, statusH))
+        islandView = IslandView(this)
+        root.addView(islandView, FrameLayout.LayoutParams(-1, statusH))
         val ind = HomeIndicatorView(this).apply { forceDark = false }
+        homeIndicator = ind
         root.addView(ind, FrameLayout.LayoutParams(-1, profile.homeIndicatorZone, Gravity.BOTTOM))
         var startY = 0f
         ind.setOnTouchListener { _, e ->
@@ -123,21 +169,80 @@ class GamesActivity : Activity() {
     private fun px(v: Float) = (v * u + 0.5f).toInt()
     private fun goHome() { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
 
-    override fun onResume() { super.onResume(); immersive(); web?.onResume(); web?.resumeTimers(); render() }
+    override fun onResume() { super.onResume(); reassertImmersive(); web?.onResume(); web?.resumeTimers(); render() }
     // a game must never keep running while the app is in the background: stop its page timers and rendering
     override fun onPause() { web?.onPause(); web?.pauseTimers(); super.onPause() }
-    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) immersive() }
-    override fun onDestroy() { closeGame(false); super.onDestroy() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) reassertImmersive() }
+    override fun onDestroy() { cancelRehide(); closeGame(false); super.onDestroy() }
 
-    @Suppress("DEPRECATION")
+    /** Hide the system bars, sticky: a swipe from the edge only shows them briefly. The Games hub has always drawn its own iOS-style bars. */
     private fun immersive() {
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c.hide(WindowInsetsCompat.Type.systemBars())
     }
 
-    @Deprecated("Back closes the sheet, then the game, then the Games app")
-    override fun onBackPressed() { when { alertView != null -> hideAlert(); sheet != null -> closeSheet(); player != null -> closeGame(true); else -> super.onBackPressed() } }
+    /** Hide the bars again, but not while the keyboard is up (it would only fight the keyboard); closing the keyboard reasserts it. */
+    private fun reassertImmersive() {
+        val i = if (::root.isInitialized) ViewCompat.getRootWindowInsets(root) else null
+        if (!keyboardActive(i?.isVisible(WindowInsetsCompat.Type.ime()) ?: barGuard.imeVisible)) immersive()
+    }
+
+    private fun isLandscape() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    /** The window rotated (this activity handles the change itself): re-evaluate the cutout padding now that the configuration is up to date. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val r = cutout.onConfig(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        applyPlayPad(r.pad)
+        if (r.needFreshInsets && playFrame != null) root.requestApplyInsets()      // the insets that arrived before this were not known to be landscape
+    }
+
+    /** While Eaglercraft plays, keep the game out of the camera cut-out; the strip behind it is the frame's black background. */
+    private fun applyPlayPad(p: PlayWindowPolicy.Pad) { playFrame?.setPadding(p.left, p.top, p.right, p.bottom) }
+
+    /** Eaglercraft: landscape, no launcher chrome over the game, bars hidden. Undone by [leaveImmersivePlay]. */
+    private fun enterImmersivePlay() {
+        immersivePlay = true
+        cutout.reset()
+        requestedOrientation = playOrientation.enter(requestedOrientation)
+        statusView.visibility = View.GONE; islandView.visibility = View.GONE; homeIndicator.visibility = View.GONE
+        reassertImmersive()
+        root.requestApplyInsets()
+    }
+
+    private fun leaveImmersivePlay() {
+        if (!immersivePlay) return
+        immersivePlay = false
+        cancelRehide()
+        cutout.freeze()          // the exiting frame keeps its cutout padding until its fade is over
+        statusView.visibility = View.VISIBLE; islandView.visibility = View.VISIBLE; homeIndicator.visibility = View.VISIBLE
+        val hub = playOrientation.exit()            // portrait, also if this is reached while the phone is still rotating
+        if (!isDestroyed) requestedOrientation = hub
+        reassertImmersive()      // back to the hub's own window state
+    }
+
+    @Deprecated("Back closes the sheet; in Eaglercraft it is the game's Escape; in other games it closes the game; then it leaves the Games app")
+    override fun onBackPressed() {
+        when (PlayWindowPolicy.backAction(alertView != null, sheet != null, player != null, immersivePlay, web != null && playPageReady)) {
+            PlayWindowPolicy.BackAction.CLOSE_ALERT -> hideAlert()
+            PlayWindowPolicy.BackAction.CLOSE_SHEET -> closeSheet()
+            PlayWindowPolicy.BackAction.ESCAPE_TO_GAME -> sendEscapeToGame()
+            PlayWindowPolicy.BackAction.CONFIRM_LEAVE ->      // no Escape can be delivered yet: ask, never swallow Back and never quit unasked
+                showAlert("Eaglercraft isn't ready", "The game hasn't finished loading, so Back can't reach it. Leave and return to Games?", null, null, "Leave", true, "Stay") { _, _ -> closeGame(true) }
+            PlayWindowPolicy.BackAction.CLOSE_GAME -> closeGame(true)
+            PlayWindowPolicy.BackAction.FINISH -> super.onBackPressed()
+        }
+    }
+
+    /** Eaglercraft has its own touch Escape control and an edge swipe must not quit the game, so Back is delivered to it as a real Escape key press. */
+    private fun sendEscapeToGame() {
+        val wv = web ?: return
+        if (!wv.hasFocus()) wv.requestFocus()
+        val t = SystemClock.uptimeMillis()
+        wv.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE, 0))
+        wv.dispatchKeyEvent(KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE, 0))
+    }
 
     // ====================================================================================================== pages
     private fun render() {
@@ -538,7 +643,7 @@ class GamesActivity : Activity() {
         alertView = v
         root.addView(v, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))
     }
-    private fun hideAlert() { alertView?.let { root.removeView(it) }; alertView = null; immersive() }
+    private fun hideAlert() { alertView?.let { root.removeView(it) }; alertView = null; reassertImmersive() }
 
     private fun showBusy(msg: String) {
         hideBusy()
@@ -631,8 +736,11 @@ class GamesActivity : Activity() {
 
                 // In battery saver / Ultra Saver, cap requestAnimationFrame to about 20 FPS.
                 override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    playPageReady = false
                     v.evaluateJavascript(RAF_CAP, null)
                 }
+
+                override fun onPageFinished(v: WebView, url: String?) { if (web === v) playPageReady = true }
 
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                     if (g.isLarge) {
@@ -646,13 +754,18 @@ class GamesActivity : Activity() {
         }
         web = wv
         frame.addView(wv, FrameLayout.LayoutParams(-1, -1))
+        val immersiveGame = PlayWindowPolicy.immersiveLandscape(g)
+        playPageReady = false
+        // another kind of game: hand back the manifest orientation (sensor) that leaving Eaglercraft replaced with portrait, so it can rotate again
+        if (!immersiveGame) playOrientation.restoreForOtherGame()?.let { requestedOrientation = it }
         val back = text("‹  Games", 14f, 0xFFFFFFFF.toInt(), Fonts.medium).apply {
             gravity = Gravity.CENTER; setPadding(px(14f), px(6f), px(14f), px(7f))
             background = GradientDrawable().apply { setColor(0x73000000); cornerRadius = px(40f).toFloat(); setStroke(1, 0x33FFFFFF) }
             setOnClickListener { Haptics.tick(this); closeGame(true) }
         }
-        frame.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = statusH + px(4f); leftMargin = px(12f) })
+        frame.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = (if (immersiveGame) 0 else statusH) + px(4f); leftMargin = px(12f) })
         player = frame
+        if (immersiveGame) { playFrame = frame; enterImmersivePlay(); applyPlayPad(PlayWindowPolicy.NO_PAD) }
         // under the status bar, island and home indicator, which were added after the pages
         root.addView(frame, root.indexOfChild(tabs) + 1, FrameLayout.LayoutParams(-1, -1))
         tabs.visibility = View.GONE
@@ -665,8 +778,11 @@ class GamesActivity : Activity() {
         val f = player ?: return
         player = null
         val wv = web; web = null
+        playPageReady = false
+        leaveImmersivePlay()
         tabs.visibility = View.VISIBLE
-        val finish = Runnable { root.removeView(f); wv?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }; render() }
+        // the frame keeps its cutout padding (and keeps following the insets) until the fade has finished and it is removed
+        val finish = Runnable { if (playFrame === f) { playFrame = null; cutout.reset() }; f.setPadding(0, 0, 0, 0); root.removeView(f); wv?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }; render() }
         if (animate) f.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 160).withEndAction(finish).start() else finish.run()
     }
 
