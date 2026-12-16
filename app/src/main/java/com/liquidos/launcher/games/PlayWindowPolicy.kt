@@ -7,25 +7,33 @@ import android.content.pm.ActivityInfo
  * (the `ActivityInfo` constants below are compile-time ints).
  *
  * Eaglercraft (a "large" game) is a Minecraft client that is only playable full-screen in landscape: it gets an immersive
- * window (system bars hidden, display cutout padded), a landscape lock, and Back sent to the game as Escape, for as long as
- * it is on screen. Every other game, and the Games hub itself, keeps the window exactly as it was.
+ * window (system bars hidden, display cutout padded) and a landscape lock for as long as
+ * it is on screen, and leaving it goes through a confirmed flow ([EaglerExitFlow]) instead of closing it on a stray Back. Every other game, and
+ * the Games hub itself, keeps the window exactly as it was.
  */
 object PlayWindowPolicy {
     fun immersiveLandscape(g: Game): Boolean = g.isLarge
 
     // ------------------------------------------------------------------------------------------------ Back
-    enum class BackAction { CLOSE_ALERT, CLOSE_SHEET, ESCAPE_TO_GAME, CONFIRM_LEAVE, CLOSE_GAME, FINISH }
+    enum class BackAction { IGNORE, CLOSE_ALERT, CLOSE_SHEET, GUIDE_LEAVE, CONFIRM_LEAVE, CLOSE_GAME, FINISH }
 
     /**
-     * Back closes an alert, then a sheet; while Eaglercraft plays it is the game's Escape. If the game cannot receive an Escape yet (its page is
-     * still loading, failed to load, or there is no WebView) Back asks before leaving instead of being swallowed or quitting a session outright.
-     * Other games close; otherwise Back leaves the app.
+     * Back closes an alert, then a sheet. While Eaglercraft plays it never closes the game and is not sent to it: it opens the guide on leaving
+     * safely ([EaglerExitFlow]); a second Back closes that guide again, so the dialogs never pile up. Both leave dialogs are alerts, so this is also
+     * what Back does while either is open. If the game's page is not up yet (still loading, failed to load, or there is no WebView) there is
+     * no world to save, and Back asks a plain "leave?" instead of being swallowed or quitting a session outright. Other games close; otherwise
+     * Back leaves the app.
+     *
+     * [closing] is true while a confirmed Eaglercraft exit is still fading out. The game is already gone from the activity's state then
+     * (`playing` is false), so without this Back would look like Back on the hub and quit the whole app; it is swallowed instead, so the only way
+     * out of the Games app stays a Back on the hub once the game has really closed.
      */
-    fun backAction(alertOpen: Boolean, sheetOpen: Boolean, playing: Boolean, escapeGame: Boolean, escapeReady: Boolean = true): BackAction = when {
+    fun backAction(alertOpen: Boolean, sheetOpen: Boolean, playing: Boolean, guidedLeave: Boolean, pageReady: Boolean = true, closing: Boolean = false): BackAction = when {
+        closing -> BackAction.IGNORE
         alertOpen -> BackAction.CLOSE_ALERT
         sheetOpen -> BackAction.CLOSE_SHEET
-        playing && escapeGame && escapeReady -> BackAction.ESCAPE_TO_GAME
-        playing && escapeGame -> BackAction.CONFIRM_LEAVE
+        playing && guidedLeave && pageReady -> BackAction.GUIDE_LEAVE
+        playing && guidedLeave -> BackAction.CONFIRM_LEAVE
         playing -> BackAction.CLOSE_GAME
         else -> BackAction.FINISH
     }

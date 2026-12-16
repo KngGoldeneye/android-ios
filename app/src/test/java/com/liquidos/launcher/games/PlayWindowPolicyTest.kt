@@ -152,25 +152,47 @@ class PlayWindowPolicyTest {
     }
 
     // ------------------------------------------------------------------ Back
-    @Test fun backInEaglercraftIsEscapeEveryTime() {
-        repeat(5) { assertEquals(BackAction.ESCAPE_TO_GAME, PlayWindowPolicy.backAction(false, false, playing = true, escapeGame = true, escapeReady = true)) }
+    @Test fun backInEaglercraftOpensTheLeaveGuideAndNeverClosesOrEscapes() {
+        // every Back is the guide: it is neither CLOSE_GAME (a stray Back must not quit) nor sent to the game
+        repeat(5) { assertEquals(BackAction.GUIDE_LEAVE, PlayWindowPolicy.backAction(false, false, playing = true, guidedLeave = true, pageReady = true)) }
+        assertTrue(BackAction.values().none { it.name.contains("ESCAPE") })
     }
 
-    @Test fun backWhileTheWebViewIsNotReadyAsksInsteadOfSwallowingOrQuitting() {
-        assertEquals(BackAction.CONFIRM_LEAVE, PlayWindowPolicy.backAction(false, false, playing = true, escapeGame = true, escapeReady = false))
-        // the confirmation is an alert: the next Back closes it ("Stay") and the session is untouched
-        assertEquals(BackAction.CLOSE_ALERT, PlayWindowPolicy.backAction(true, false, playing = true, escapeGame = true, escapeReady = false))
+    @Test fun backWhileALeaveDialogIsOpenClosesItSoDialogsNeverPileUp() {
+        // both leave dialogs are alerts: Back on the first is "Return to Game", Back on the second is "Keep Playing"; neither closes the game
+        assertEquals(BackAction.CLOSE_ALERT, PlayWindowPolicy.backAction(true, false, playing = true, guidedLeave = true, pageReady = true))
+        assertEquals(BackAction.CLOSE_ALERT, PlayWindowPolicy.backAction(true, false, playing = true, guidedLeave = true, pageReady = false))
+    }
+
+    @Test fun backWhileThePageIsNotUpYetAsksInsteadOfSwallowingOrQuitting() {
+        assertEquals(BackAction.CONFIRM_LEAVE, PlayWindowPolicy.backAction(false, false, playing = true, guidedLeave = true, pageReady = false))
     }
 
     @Test fun backOutsideEaglercraftIsUnchanged() {
         assertEquals(BackAction.CLOSE_ALERT, PlayWindowPolicy.backAction(true, true, true, true))
         assertEquals(BackAction.CLOSE_SHEET, PlayWindowPolicy.backAction(false, true, false, false))
-        assertEquals(BackAction.CLOSE_GAME, PlayWindowPolicy.backAction(false, false, playing = true, escapeGame = false, escapeReady = false))   // readiness only matters for Eaglercraft
+        assertEquals(BackAction.CLOSE_GAME, PlayWindowPolicy.backAction(false, false, playing = true, guidedLeave = false, pageReady = false))   // readiness only matters for Eaglercraft
+        assertEquals(BackAction.CLOSE_GAME, PlayWindowPolicy.backAction(false, false, playing = true, guidedLeave = false, pageReady = true))      // other games still close on Back
         assertEquals(BackAction.FINISH, PlayWindowPolicy.backAction(false, false, false, false))
     }
 
+    @Test fun backWhileAConfirmedEaglercraftExitIsFadingIsSwallowedInsteadOfQuittingTheApp() {
+        // the state the bug lived in: the game is already gone (not playing, not immersive) but its exit is still fading
+        assertEquals(BackAction.IGNORE, PlayWindowPolicy.backAction(false, false, playing = false, guidedLeave = false, closing = true))
+        assertEquals(BackAction.FINISH, PlayWindowPolicy.backAction(false, false, playing = false, guidedLeave = false, closing = false))   // once it is really closed, Back on the hub leaves the app
+        // nothing else can win over it: no dialog, sheet or leave action runs during the fade
+        for (alert in listOf(true, false)) for (sheet in listOf(true, false)) for (playing in listOf(true, false)) for (guided in listOf(true, false)) for (ready in listOf(true, false))
+            assertEquals(BackAction.IGNORE, PlayWindowPolicy.backAction(alert, sheet, playing, guided, ready, closing = true))
+    }
+
+    @Test fun closingDefaultsToOffSoEveryOtherBackIsUnchanged() {
+        assertEquals(BackAction.GUIDE_LEAVE, PlayWindowPolicy.backAction(false, false, true, true, true))
+        assertEquals(BackAction.CLOSE_GAME, PlayWindowPolicy.backAction(false, false, true, false, true))
+        assertEquals(BackAction.FINISH, PlayWindowPolicy.backAction(false, false, false, false, true))
+    }
+
     @Test fun afterLeavingEaglercraftBackLeavesTheApp() =
-        assertEquals(BackAction.FINISH, PlayWindowPolicy.backAction(false, false, playing = false, escapeGame = false))
+        assertEquals(BackAction.FINISH, PlayWindowPolicy.backAction(false, false, playing = false, guidedLeave = false))
 
     // ------------------------------------------------------------------ cutout, both landscape directions
     @Test fun cutoutOnTheLeftOfALandscapePhone() = assertEquals(Pad(110, 0, 0, 0), PlayWindowPolicy.cutoutPad(true, 110, 0, 0, 0))
