@@ -14,9 +14,7 @@ import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
-import android.os.SystemClock
 import android.content.res.Configuration
 import android.view.View
 import android.view.WindowManager
@@ -25,6 +23,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.liquidos.launcher.games.EaglerExitFlow
 import com.liquidos.launcher.games.PlayWindowPolicy
 import android.view.animation.DecelerateInterpolator
 import android.webkit.JavascriptInterface
@@ -60,6 +59,7 @@ import com.liquidos.launcher.games.GameStore
 import com.liquidos.launcher.games.PackInstaller
 import com.liquidos.launcher.games.RendererGuard
 import com.liquidos.launcher.games.WebHandle
+import com.liquidos.launcher.ui.EaglerExitDialog
 import com.liquidos.launcher.ui.Fonts
 import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.HomeIndicatorView
@@ -91,7 +91,6 @@ class GamesActivity : Activity() {
     private var player: FrameLayout? = null
     private var web: WebView? = null
     private var webGuard: RendererGuard? = null          // the one owner of the WebView's shutdown (see [RendererGuard])
-    private val closingGuards = mutableSetOf<RendererGuard>()   // games whose exit fade is still running
     private var scroll: ScrollView? = null
     private var query = ""                      // what is typed in the search field (kept when you switch tabs)
     private var searchField: EditText? = null
@@ -103,8 +102,13 @@ class GamesActivity : Activity() {
     private var immersivePlay = false
     private val playOrientation = PlayWindowPolicy.PlayOrientation()
     private val cutout = PlayWindowPolicy.CutoutTracker()
-    private var playPageReady = false             // the Eaglercraft page has finished loading, so it can receive an Escape key
+    private var playPageReady = false             // the Eaglercraft page has finished loading, so there may be a world to save
+    private val exitFlow = EaglerExitFlow()       // the interim, player-confirmed way out of Eaglercraft (the launcher cannot tell when a world has finished saving)
+    private var playPad = PlayWindowPolicy.NO_PAD // the current cutout padding, shared with the leave dialogs so they stay clear of the camera cut-out
     private var playFrame: FrameLayout? = null    // the Eaglercraft frame, kept (and kept padded) until its exit fade has finished
+    private var closeFrame: FrameLayout? = null   // the frame of a game that is closing, until the second half of [closeGame] has run
+    private var closeFinish: Runnable? = null     // that second half (remove the frame, destroy the WebView). Non-null from the moment a close starts until it has run, and it runs once
+    private var closingEagler = false             // a confirmed Eaglercraft exit is fading out: Back is swallowed so it cannot quit the app (see [PlayWindowPolicy.backAction])
     private val barGuard = PlayWindowPolicy.BarGuard()
     private val rehideBars: Runnable = Runnable {
         rehide.fired()
@@ -177,12 +181,7 @@ class GamesActivity : Activity() {
     // a game must never keep running while the app is in the background: stop its page timers and rendering
     override fun onPause() { webGuard?.pause(); super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) reassertImmersive() }
-    override fun onDestroy() {
-        cancelRehide(); closeGame(false)
-        // a game still fading out must not outlive the activity (its end action may never run)
-        closingGuards.toList().forEach { it.hostDestroyed() }; closingGuards.clear()
-        super.onDestroy()
-    }
+    override fun onDestroy() { cancelRehide(); exitFlow.dismiss(); closeGame(false); finishPendingClose(); super.onDestroy() }
 
     /** Hide the system bars, sticky: a swipe from the edge only shows them briefly. The Games hub has always drawn its own iOS-style bars. */
     private fun immersive() {
@@ -208,7 +207,11 @@ class GamesActivity : Activity() {
     }
 
     /** While Eaglercraft plays, keep the game out of the camera cut-out; the strip behind it is the frame's black background. */
-    private fun applyPlayPad(p: PlayWindowPolicy.Pad) { playFrame?.setPadding(p.left, p.top, p.right, p.bottom) }
+    private fun applyPlayPad(p: PlayWindowPolicy.Pad) {
+        playPad = p
+        playFrame?.setPadding(p.left, p.top, p.right, p.bottom)
+        if (exitFlow.isOpen) alertView?.setPadding(p.left, p.top, p.right, p.bottom)      // a leave dialog follows a rotation too
+    }
 
     /** Eaglercraft: landscape, no launcher chrome over the game, bars hidden. Undone by [leaveImmersivePlay]. */
     private fun enterImmersivePlay() {
@@ -231,27 +234,50 @@ class GamesActivity : Activity() {
         reassertImmersive()      // back to the hub's own window state
     }
 
-    @Deprecated("Back closes the sheet; in Eaglercraft it is the game's Escape; in other games it closes the game; then it leaves the Games app")
+    @Deprecated("Back closes the alert, then the sheet; in Eaglercraft it asks how to leave safely; in other games it closes the game; then it leaves the Games app")
     override fun onBackPressed() {
-        when (PlayWindowPolicy.backAction(alertView != null, sheet != null, player != null, immersivePlay, webGuard?.isUsable == true && playPageReady)) {
-            PlayWindowPolicy.BackAction.CLOSE_ALERT -> hideAlert()
+        when (PlayWindowPolicy.backAction(alertView != null, sheet != null, player != null, immersivePlay, webGuard?.isUsable == true && playPageReady, closingEagler)) {
+            PlayWindowPolicy.BackAction.IGNORE -> {}      // a confirmed exit is mid-fade: not a second exit, and not a Back on the hub
+            PlayWindowPolicy.BackAction.CLOSE_ALERT -> hideAlert()      // also "Return to Game" / "Keep Playing" when a leave dialog is open
             PlayWindowPolicy.BackAction.CLOSE_SHEET -> closeSheet()
-            PlayWindowPolicy.BackAction.ESCAPE_TO_GAME -> sendEscapeToGame()
-            PlayWindowPolicy.BackAction.CONFIRM_LEAVE ->      // no Escape can be delivered yet: ask, never swallow Back and never quit unasked
-                showAlert("Eaglercraft isn't ready", "The game hasn't finished loading, so Back can't reach it. Leave and return to Games?", null, null, "Leave", true, "Stay") { _, _ -> closeGame(true) }
+            PlayWindowPolicy.BackAction.GUIDE_LEAVE -> requestLeaveEaglercraft()
+            PlayWindowPolicy.BackAction.CONFIRM_LEAVE -> requestLeaveEaglercraft()
             PlayWindowPolicy.BackAction.CLOSE_GAME -> closeGame(true)
             PlayWindowPolicy.BackAction.FINISH -> super.onBackPressed()
         }
     }
 
-    /** Eaglercraft has its own touch Escape control and an edge swipe must not quit the game, so Back is delivered to it as a real Escape key press. */
-    private fun sendEscapeToGame() {
-        val wv = web ?: return
-        if (webGuard?.isUsable != true) return
-        if (!wv.hasFocus()) wv.requestFocus()
-        val t = SystemClock.uptimeMillis()
-        wv.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE, 0))
-        wv.dispatchKeyEvent(KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE, 0))
+    /**
+     * The way out of the game, for Back and for the "‹ Games" control. Another game just closes. Eaglercraft is never closed here: a page that is not
+     * up yet has no world, so it only asks "leave?"; otherwise the player is walked through the game's own Save and Quit to Title and must confirm
+     * twice. The WebView is left running until, and unless, [closeGame] is reached from the confirmation.
+     */
+    private fun requestLeaveEaglercraft() {
+        if (player == null) return
+        if (!immersivePlay) { closeGame(true); return }
+        if (exitFlow.isOpen || alertView != null) return        // never a second dialog on top of the first
+        if (webGuard?.isUsable != true || !playPageReady) {
+            showAlert("Eaglercraft isn't ready", "The game hasn't finished loading, so there is no world to save. Leave and return to Games?", null, null, "Leave", true, "Stay") { _, _ -> closeGame(true) }
+            return
+        }
+        if (exitFlow.begin()) showLeaveGuide()
+    }
+
+    private fun showLeaveGuide() = showLeaveDialog(EaglerExitDialog.guide(this, u,
+        onReturn = { if (exitFlow.returnToGame()) removeAlertView() },
+        onAtTitle = { if (exitFlow.returnedToTitle()) showLeaveConfirm() }))
+
+    private fun showLeaveConfirm() = showLeaveDialog(EaglerExitDialog.confirm(this, u,
+        onKeep = { if (exitFlow.keepPlaying()) removeAlertView() },
+        onExit = { if (exitFlow.confirmExit()) { removeAlertView(); closeGame(true) } }))        // the only route that closes Eaglercraft, and it can run once
+
+    /** Puts a leave dialog on screen in place of any dialog already there; the game underneath is not touched. */
+    private fun showLeaveDialog(layer: FrameLayout) {
+        alertView?.let { root.removeView(it) }
+        layer.setPadding(playPad.left, playPad.top, playPad.right, playPad.bottom)
+        alertView = layer
+        player?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS      // TalkBack and keyboard users get the dialog, not the game under it
+        root.addView(layer, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))
     }
 
     // ====================================================================================================== pages
@@ -653,7 +679,9 @@ class GamesActivity : Activity() {
         alertView = v
         root.addView(v, root.indexOfChild(statusView), FrameLayout.LayoutParams(-1, -1))
     }
-    private fun hideAlert() { alertView?.let { root.removeView(it) }; alertView = null; reassertImmersive() }
+    private fun hideAlert() { exitFlow.dismiss(); removeAlertView() }
+    /** Takes the alert off the screen without touching the leave flow (its callbacks have already moved it on). */
+    private fun removeAlertView() { alertView?.let { root.removeView(it) }; alertView = null; player?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; reassertImmersive() }
 
     private fun showBusy(msg: String) {
         hideBusy()
@@ -784,7 +812,7 @@ class GamesActivity : Activity() {
         val back = text("‹  Games", 14f, 0xFFFFFFFF.toInt(), Fonts.medium).apply {
             gravity = Gravity.CENTER; setPadding(px(14f), px(6f), px(14f), px(7f))
             background = GradientDrawable().apply { setColor(0x73000000); cornerRadius = px(40f).toFloat(); setStroke(1, 0x33FFFFFF) }
-            setOnClickListener { Haptics.tick(this); closeGame(true) }
+            setOnClickListener { Haptics.tick(this); requestLeaveEaglercraft() }
         }
         frame.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = (if (immersiveGame) 0 else statusH) + px(4f); leftMargin = px(12f) })
         player = frame
@@ -797,26 +825,40 @@ class GamesActivity : Activity() {
         guard.load(GameStore.url(g))
     }
 
+    /**
+     * Closes the game in two halves. The first is immediate: the game is no longer "playing", the window goes back to the hub. The second (remove the
+     * frame, stop and destroy the WebView, redraw the hub) runs when the fade ends, or at once if there is no fade. It lives in [closeFinish], is run
+     * through [finishPendingClose] only, and clears itself first, so it runs exactly once however the fade, a repeated call or [onDestroy] race.
+     */
     private fun closeGame(animate: Boolean) {
         val f = player ?: return          // a repeated request finds nothing left to close
         player = null
         val guard = webGuard; web = null; webGuard = null
+        val eagler = immersivePlay                  // read before leaveImmersivePlay() resets it
         playPageReady = false
         guard?.beginClose()
-        if (guard != null) closingGuards.add(guard)
         leaveImmersivePlay()
         tabs.visibility = View.VISIBLE
         // the frame keeps its cutout padding (and keeps following the insets) until the fade has finished and it is removed
-        var done = false
         val finish = Runnable {
-            if (done) return@Runnable      // the end action also fires when the fade is cancelled
-            done = true
             if (playFrame === f) { playFrame = null; cutout.reset() }
             f.setPadding(0, 0, 0, 0); root.removeView(f)
-            guard?.finishClose(); guard?.let { closingGuards.remove(it) }
+            guard?.finishClose()                    // the guard destroys the WebView exactly once (and only destroy() if its renderer died)
             if (!isDestroyed) render()
         }
-        if (animate) f.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 160).withEndAction(finish).start() else finish.run()
+        finishPendingClose()                        // a close that was still fading (only reachable from outside the dialogs) is completed first, never overwritten
+        closeFrame = f; closeFinish = finish
+        closingEagler = eagler && animate
+        if (animate) f.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 160).withEndAction { finishPendingClose() }.start() else finishPendingClose()
+    }
+
+    /** Runs the second half of a close now if it has not run yet; does nothing otherwise. Safe to call from the fade, from [onDestroy], or twice. */
+    private fun finishPendingClose() {
+        val finish = closeFinish ?: return
+        val f = closeFrame
+        closeFinish = null; closeFrame = null; closingEagler = false      // cleared first: nothing below can start it a second time
+        f?.animate()?.cancel()                                           // a fade still running must not fire its end action on a destroyed frame
+        finish.run()
     }
 
     /** The real WebView behind a [RendererGuard]. */

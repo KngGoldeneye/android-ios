@@ -53,6 +53,10 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/*.version", "META-INF/LICENSE*", "kotlin/**")
     }
+    testOptions {
+        // Robolectric needs the merged resources and manifest to start an Activity on the JVM
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -63,6 +67,7 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20231013")
+    testImplementation("org.robolectric:robolectric:4.11.1")
     testImplementation(gradleTestKit())   // test-only: runs the catalog guard in scratch Gradle projects
 }
 
