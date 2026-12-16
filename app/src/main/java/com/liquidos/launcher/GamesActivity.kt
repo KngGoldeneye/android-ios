@@ -58,6 +58,8 @@ import com.liquidos.launcher.core.SystemStateMonitor
 import com.liquidos.launcher.games.Game
 import com.liquidos.launcher.games.GameStore
 import com.liquidos.launcher.games.PackInstaller
+import com.liquidos.launcher.games.RendererGuard
+import com.liquidos.launcher.games.WebHandle
 import com.liquidos.launcher.ui.Fonts
 import com.liquidos.launcher.ui.Haptics
 import com.liquidos.launcher.ui.HomeIndicatorView
@@ -88,6 +90,8 @@ class GamesActivity : Activity() {
     private var sheetGame: String? = null       // game id, or SETTINGS
     private var player: FrameLayout? = null
     private var web: WebView? = null
+    private var webGuard: RendererGuard? = null          // the one owner of the WebView's shutdown (see [RendererGuard])
+    private val closingGuards = mutableSetOf<RendererGuard>()   // games whose exit fade is still running
     private var scroll: ScrollView? = null
     private var query = ""                      // what is typed in the search field (kept when you switch tabs)
     private var searchField: EditText? = null
@@ -169,11 +173,16 @@ class GamesActivity : Activity() {
     private fun px(v: Float) = (v * u + 0.5f).toInt()
     private fun goHome() { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
 
-    override fun onResume() { super.onResume(); reassertImmersive(); web?.onResume(); web?.resumeTimers(); render() }
+    override fun onResume() { super.onResume(); reassertImmersive(); webGuard?.resume(); render() }
     // a game must never keep running while the app is in the background: stop its page timers and rendering
-    override fun onPause() { web?.onPause(); web?.pauseTimers(); super.onPause() }
+    override fun onPause() { webGuard?.pause(); super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) reassertImmersive() }
-    override fun onDestroy() { cancelRehide(); closeGame(false); super.onDestroy() }
+    override fun onDestroy() {
+        cancelRehide(); closeGame(false)
+        // a game still fading out must not outlive the activity (its end action may never run)
+        closingGuards.toList().forEach { it.hostDestroyed() }; closingGuards.clear()
+        super.onDestroy()
+    }
 
     /** Hide the system bars, sticky: a swipe from the edge only shows them briefly. The Games hub has always drawn its own iOS-style bars. */
     private fun immersive() {
@@ -224,7 +233,7 @@ class GamesActivity : Activity() {
 
     @Deprecated("Back closes the sheet; in Eaglercraft it is the game's Escape; in other games it closes the game; then it leaves the Games app")
     override fun onBackPressed() {
-        when (PlayWindowPolicy.backAction(alertView != null, sheet != null, player != null, immersivePlay, web != null && playPageReady)) {
+        when (PlayWindowPolicy.backAction(alertView != null, sheet != null, player != null, immersivePlay, webGuard?.isUsable == true && playPageReady)) {
             PlayWindowPolicy.BackAction.CLOSE_ALERT -> hideAlert()
             PlayWindowPolicy.BackAction.CLOSE_SHEET -> closeSheet()
             PlayWindowPolicy.BackAction.ESCAPE_TO_GAME -> sendEscapeToGame()
@@ -238,6 +247,7 @@ class GamesActivity : Activity() {
     /** Eaglercraft has its own touch Escape control and an edge swipe must not quit the game, so Back is delivered to it as a real Escape key press. */
     private fun sendEscapeToGame() {
         val wv = web ?: return
+        if (webGuard?.isUsable != true) return
         if (!wv.hasFocus()) wv.requestFocus()
         val t = SystemClock.uptimeMillis()
         wv.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE, 0))
@@ -699,6 +709,7 @@ class GamesActivity : Activity() {
                 .build()
         } else null
 
+        var guardRef: RendererGuard? = null
         val wv = WebView(this).apply {
             setBackgroundColor(0xFF000000.toInt()); overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
@@ -737,10 +748,21 @@ class GamesActivity : Activity() {
                 // In battery saver / Ultra Saver, cap requestAnimationFrame to about 20 FPS.
                 override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     playPageReady = false
-                    v.evaluateJavascript(RAF_CAP, null)
+                    guardRef?.evaluate(RAF_CAP)
                 }
 
                 override fun onPageFinished(v: WebView, url: String?) { if (web === v) playPageReady = true }
+
+                // The renderer process died (crash or killed for memory). Returning true keeps the app alive; the dead WebView must
+                // never be used again, so it is only destroyed (by its guard) once its frame is gone.
+                override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    val g = guardRef
+                    if (g != null && web === v && g.onRendererGone()) {
+                        closeGame(false)
+                        notice("The game stopped", "The game's display process ended unexpectedly, so it was closed.")
+                    } else g?.onRendererGone()
+                    return true
+                }
 
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                     if (g.isLarge) {
@@ -753,6 +775,7 @@ class GamesActivity : Activity() {
             }
         }
         web = wv
+        val guard = RendererGuard(WebViewHandle(wv)); guardRef = guard; webGuard = guard
         frame.addView(wv, FrameLayout.LayoutParams(-1, -1))
         val immersiveGame = PlayWindowPolicy.immersiveLandscape(g)
         playPageReady = false
@@ -771,19 +794,43 @@ class GamesActivity : Activity() {
         tabs.visibility = View.GONE
         frame.alpha = 0f; frame.scaleX = 0.96f; frame.scaleY = 0.96f
         frame.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(if (Prefs.reduceMotion) 0 else 220).start()
-        wv.loadUrl(GameStore.url(g))
+        guard.load(GameStore.url(g))
     }
 
     private fun closeGame(animate: Boolean) {
-        val f = player ?: return
+        val f = player ?: return          // a repeated request finds nothing left to close
         player = null
-        val wv = web; web = null
+        val guard = webGuard; web = null; webGuard = null
         playPageReady = false
+        guard?.beginClose()
+        if (guard != null) closingGuards.add(guard)
         leaveImmersivePlay()
         tabs.visibility = View.VISIBLE
         // the frame keeps its cutout padding (and keeps following the insets) until the fade has finished and it is removed
-        val finish = Runnable { if (playFrame === f) { playFrame = null; cutout.reset() }; f.setPadding(0, 0, 0, 0); root.removeView(f); wv?.apply { stopLoading(); loadUrl("about:blank"); removeAllViews(); destroy() }; render() }
+        var done = false
+        val finish = Runnable {
+            if (done) return@Runnable      // the end action also fires when the fade is cancelled
+            done = true
+            if (playFrame === f) { playFrame = null; cutout.reset() }
+            f.setPadding(0, 0, 0, 0); root.removeView(f)
+            guard?.finishClose(); guard?.let { closingGuards.remove(it) }
+            if (!isDestroyed) render()
+        }
         if (animate) f.animate().alpha(0f).setDuration(if (Prefs.reduceMotion) 0 else 160).withEndAction(finish).start() else finish.run()
+    }
+
+    /** The real WebView behind a [RendererGuard]. */
+    private class WebViewHandle(private val wv: WebView) : WebHandle {
+        override fun load(url: String) = wv.loadUrl(url)
+        override fun evaluate(js: String) = wv.evaluateJavascript(js, null)
+        override fun onPause() = wv.onPause()
+        override fun onResume() = wv.onResume()
+        override fun pauseTimers() = wv.pauseTimers()
+        override fun resumeTimers() = wv.resumeTimers()
+        override fun stopLoading() = wv.stopLoading()
+        override fun loadBlank() = wv.loadUrl("about:blank")
+        override fun removeAllViews() = wv.removeAllViews()
+        override fun destroy() = wv.destroy()
     }
 
     /** A ScrollView that never grows past [max] pixels, so a sheet always leaves room above it. */
