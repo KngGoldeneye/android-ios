@@ -34,6 +34,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.widget.EditText
 import com.liquidos.launcher.ui.GameAlert
 import com.liquidos.launcher.games.LocalIndex
@@ -662,6 +664,12 @@ class GamesActivity : Activity() {
         @JavascriptInterface fun relay(): String = GameStore.relay
         /** True while Android's battery saver is on: games lower their frame rate. */
         @JavascriptInterface fun lowPower(): Boolean = SystemStateMonitor.powerSave || com.liquidos.launcher.core.UltraSaver.active
+        /** Three plain device facts for the PvP game's low-resource mode (no identifiers, no paths). */
+        @JavascriptInterface fun deviceInfo(): String {
+            val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+            val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+            return com.liquidos.launcher.games.pvp.PvpDevicePolicy.infoJson(mi.totalMem / (1024 * 1024), am.isLowRamDevice, mi.lowMemory)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -699,6 +707,10 @@ class GamesActivity : Activity() {
                 .build()
         } else null
 
+        // Preinstall the PvP Arena mod into Zeus (only that game). The script is idempotent and validated; it is read from our own assets.
+        val pvpScript: String? = if (com.liquidos.launcher.games.pvp.PvpModInjector.shouldInject(g.id, g.isLarge))
+            com.liquidos.launcher.games.pvp.PvpModInjector.load { assets.open(com.liquidos.launcher.games.pvp.PvpModInjector.ASSET_PATH) } else null
+
         val wv = WebView(this).apply {
             setBackgroundColor(0xFF000000.toInt()); overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
@@ -720,6 +732,10 @@ class GamesActivity : Activity() {
             }
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             addJavascriptInterface(Host(), "LiquidHost")
+            // Best case: run before any page script (document-start). Older WebViews fall back to onPageStarted below; the script is idempotent.
+            if (pvpScript != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                WebViewCompat.addDocumentStartJavaScript(this, pvpScript, setOf(com.liquidos.launcher.games.pvp.PvpModInjector.ORIGIN))
+            }
             webViewClient = object : WebViewClient() {
                 private fun ok(url: String) = allowed.any { url.startsWith(it) }
                 private fun isEaglerOrigin(uri: Uri) =
@@ -738,6 +754,7 @@ class GamesActivity : Activity() {
                 override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     playPageReady = false
                     v.evaluateJavascript(RAF_CAP, null)
+                    if (pvpScript != null) v.evaluateJavascript(pvpScript, null)
                 }
 
                 override fun onPageFinished(v: WebView, url: String?) { if (web === v) playPageReady = true }
