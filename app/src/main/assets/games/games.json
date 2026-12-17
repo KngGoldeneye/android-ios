@@ -87,8 +87,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/connect4.zip",
-      "size": 4892,
-      "sha256": "95c81b448a504bb8fb55688e2608d2cd54feba5bfb5eab2a3162ffed433a58c7",
+      "size": 11525,
+      "sha256": "f8104ffc23e24eea5b26d811541c5de46c06b3c43ab556b0498c68b1922391e8",
       "featured": true
     },
     {
@@ -112,8 +112,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/dots.zip",
-      "size": 5184,
-      "sha256": "31c362a993d80abf93d1eea94aefb9ef022ff0435cfeb2611332dce2c6fb8e7b",
+      "size": 12755,
+      "sha256": "fe408b831efe0e0078e1e331f54e787d78d93ac1eaf1519d16ac6841a30cda58",
       "featured": false
     },
     {
@@ -136,8 +136,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/pong.zip",
-      "size": 2802,
-      "sha256": "d5fec9aef981039a6ca152dc7c2f0dc416f38cc213c33634d7ff929b58f603a5",
+      "size": 6359,
+      "sha256": "915196f67000e07afe4f044c2bba5802e7e23e15dbe9e66474ee1273138c92e5",
       "featured": false
     },
     {
@@ -160,8 +160,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/quickdraw.zip",
-      "size": 2565,
-      "sha256": "23a60ca96af16802768cae9ae8cd550229ddf76ff166b2a9cb84c8995298a41a",
+      "size": 5465,
+      "sha256": "905027aa5e50f71cecdf78e0e06c58ff9a4edc8f2895173c2fc5c582bd04c507",
       "featured": false
     },
     {
@@ -184,8 +184,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/minesweeper.zip",
-      "size": 2679,
-      "sha256": "d3623676fe2a61471cfeebc25f8a2daf465852d98651eb5682e7bfc068cf4b79",
+      "size": 6131,
+      "sha256": "83be201c57c75709add45bdf6e896804e912ff2c867c2b724ee2a58332e68c1e",
       "featured": false
     },
     {
@@ -209,8 +209,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/tictactoe.zip",
-      "size": 5841,
-      "sha256": "f0f5a15c804669cbc7f12ea50dd71fde65c530d3792d505979eace277581b1d2",
+      "size": 13423,
+      "sha256": "d006ef36fca743c0e23e6054738072d428b759ed08eadd695ff6d5c17feded2b",
       "featured": false
     },
     {
@@ -234,8 +234,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/reversi.zip",
-      "size": 6467,
-      "sha256": "3c2be9f96a4e1d82e9f3012e39bd0720e98dd987accf233ad5ae3a2d173acaf3",
+      "size": 14926,
+      "sha256": "7482b1df12563ed1ae9978c31ed0b4a6417325d79760915a11a816a5c412dd84",
       "featured": false
     },
     {
@@ -259,8 +259,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/mancala.zip",
-      "size": 6478,
-      "sha256": "7b261583bb35276b60907d5a694ba088788cd5196c8b2437bb6623b5c92a15f8",
+      "size": 15044,
+      "sha256": "59db97e197e6180678865f601684651ea2431240d3745628ee2df4ca247987dc",
       "featured": false
     },
     {
@@ -284,8 +284,8 @@
       "net": true,
       "kind": "pack",
       "pack": "packs/snakes.zip",
-      "size": 7270,
-      "sha256": "eefe32c255bd85d19eddaa0e78d494bf8f14eb82c61480cc2c36072d1585343c",
+      "size": 16879,
+      "sha256": "e9fa6bc26316007067c9718af4b95b0fc50246caa67f7f0829f2b3804cf24d31",
       "featured": false
     },
     {
@@ -308,8 +308,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/sudoku.zip",
-      "size": 3541,
-      "sha256": "7ca65d7e401bf2aebd993d436d34fa4a44935292c0f9419a79643dca56f89c12",
+      "size": 8518,
+      "sha256": "b9662c7413edc3102c7b2b0d527cb96188d0db95d37da56953b9c8b74b20a375",
       "featured": false
     },
     {
@@ -332,8 +332,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/lightsout.zip",
-      "size": 1791,
-      "sha256": "f742c343a89a3531ebea706359ea5d8470cccff88358742531bdbeb65f43566d",
+      "size": 3506,
+      "sha256": "0540b20f124469b624a7343acf596bce07bf22e7d4d84a9151e0dd8175ac7caa",
       "featured": false
     },
     {
@@ -356,8 +356,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/slide15.zip",
-      "size": 2164,
-      "sha256": "3d43891a0f686d74676fe010a549e1debce1d923f79108729549ab11a357f660",
+      "size": 4376,
+      "sha256": "b4113d58fba0edb561fad9a23f11069b73eefb53d3b20cd004da264210ca71b4",
       "featured": false
     },
     {
@@ -380,8 +380,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/breakout.zip",
-      "size": 2889,
-      "sha256": "e14216b14ea820a8fd010f3d5fe5c31927c5aac7ae1d95bc49ae7eb63fdf717a",
+      "size": 6548,
+      "sha256": "697a5487de0d6d38b73e992d634b8c7cceb67823eea5a1f58d7593dae6aee7a2",
       "featured": false
     },
     {
@@ -404,8 +404,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/pool.zip",
-      "size": 5230,
-      "sha256": "1b5c492600bc0bca7ac589126925bf0abca9af6baa195c4ed0c0d40bcbfec17d",
+      "size": 11999,
+      "sha256": "4c4618f01bb1fce29f7b653952420be7a549d1ff28ed432a3760c2ee3a948074",
       "featured": false
     },
     {
@@ -428,8 +428,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/chess.zip",
-      "size": 5295,
-      "sha256": "1503c7c5b1e05d05a4a8b4ed53c0a37160673d211ab0e6119cdc31081c17afa2",
+      "size": 12545,
+      "sha256": "1bd92720e655cdec63530cad75e78600bf898afaef05c7db152b109486f200d7",
       "featured": false
     },
     {
@@ -452,8 +452,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/checkers.zip",
-      "size": 4096,
-      "sha256": "6c6a11669666c41cf1680a76643acacb4153abeee1c76b16c7be6fb654b244d7",
+      "size": 9336,
+      "sha256": "6a08b066c807ceccb64484b91f53010020a4a6cf42b2d2c733166b88005fa6f2",
       "featured": false
     },
     {
@@ -476,8 +476,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/archery.zip",
-      "size": 3689,
-      "sha256": "99136926772f79fad084de6cce61b66b22bef141def4cb78c7dc3e0248132121",
+      "size": 8297,
+      "sha256": "e716cdc501fe42561b4673631176fbe0567a7a15d39254b03752f2873367cbed",
       "featured": false
     },
     {
@@ -500,8 +500,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/pingpong.zip",
-      "size": 3612,
-      "sha256": "39159894746018dde5e798a8784d84b512e85442e20d97d0d01bf1560b33fea9",
+      "size": 8037,
+      "sha256": "e8c1b304e43d68490735d7b5fffd273fd086d506c9a03496ac421a3c480d5545",
       "featured": false
     },
     {
@@ -524,8 +524,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/airhockey.zip",
-      "size": 3522,
-      "sha256": "4dc07ae91d9ddff894f83d217d9b660267984740c106e19bfdbe54e2e49f9ab7",
+      "size": 7857,
+      "sha256": "98e2c800303ae2fda5bcbd03310f21ca606bd26ce42923fe9f7de25682cd877e",
       "featured": false
     },
     {
@@ -549,8 +549,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/minigolf.zip",
-      "size": 4450,
-      "sha256": "f89e9075bf6a251c0d01a83ba9a2949ee218f219a764a58a1d79345b34b1f02e",
+      "size": 10551,
+      "sha256": "e7c3c260e7b9536794aa0cf646c941c1e6cacbbb3e1f64419d1f447ee6f20503",
       "featured": false
     },
     {
@@ -573,8 +573,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/solitaire.zip",
-      "size": 4386,
-      "sha256": "2d22b90d53e47c2ec57f78ef4010272d70ccb6455692ff5c32860b232020b1e3",
+      "size": 10561,
+      "sha256": "ee5b9ca98c9ba42b4ba5e6b6b6c0b741686517e52df7351f775abd57d4546708",
       "featured": false
     },
     {
@@ -597,8 +597,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/hangman.zip",
-      "size": 4000,
-      "sha256": "4e540a688d5b520e3672f13250db16064cc34d1ba654da65901fb90e0ab2bc00",
+      "size": 8593,
+      "sha256": "e3eb581e6116be61cd5889b4d352b1f750931577f86e9ad65d14dbb223d59893",
       "featured": false
     },
     {
@@ -621,8 +621,8 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/wordle.zip",
-      "size": 5123,
-      "sha256": "2951a2f7707961f37b2ab93d692ab4c3b5cc1f1df997a2fe2b411face8788556",
+      "size": 11412,
+      "sha256": "eabcaed2c5aa97bee79cfd2f946ea02ef062ce5671a1e567f73631a5c7b606ed",
       "featured": false
     },
     {
@@ -645,8 +645,33 @@
       "net": false,
       "kind": "pack",
       "pack": "packs/ballrun.zip",
-      "size": 3662,
-      "sha256": "cb18398b245d160c127699df54bc3e2cda84bb03efd12b4e62ddb5a4d6cfee83",
+      "size": 8010,
+      "sha256": "6eeb2483e8e608bf6f47b747f44e853ec42c1a5559df452a64904fd0f355734a",
+      "featured": false
+    },
+    {
+      "id": "eaglercraft-zeus",
+      "title": "Eaglercraft 26.2 Zeus",
+      "subtitle": "Minecraft-style gameplay in your browser",
+      "description": "Play solo or connect to supported multiplayer servers. Singleplayer worlds use local browser storage when available.",
+      "icon": "??",
+      "color1": "#4ade80",
+      "color2": "#166534",
+      "entry": "eaglercraft-zeus/index.html",
+      "category": "Together",
+      "players": {
+        "min": 1,
+        "max": 4
+      },
+      "modes": [
+        "solo",
+        "online"
+      ],
+      "net": true,
+      "kind": "large",
+      "large": "large/eaglercraft-zeus.html",
+      "size": 76315884,
+      "sha256": "9bc7585e3e0b5429344d18e8bbfa8278bacf0a25b3e0e0b613f00d49aab53163",
       "featured": false
     }
   ]
