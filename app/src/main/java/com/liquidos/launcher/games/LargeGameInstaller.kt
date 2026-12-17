@@ -18,8 +18,11 @@ object LargeGameInstaller {
     private val locks = ConcurrentHashMap<String, Any>()
     private fun lock(root: File, id: String) = locks.getOrPut(root.absolutePath + "/" + id) { Any() }
 
-    /** Free space an install of [size] bytes needs: the downloaded file plus its staged copy, plus 16 MiB of margin. */
+    /** Free space needed BEFORE downloading [size] bytes: the downloaded file plus its staged copy, plus 16 MiB of margin. */
     fun requiredFreeBytes(size: Long) = 2L * size + MARGIN_BYTES
+
+    /** Free space still needed once the download is on disk: only the staged copy (the old copy is already counted as used), plus the margin. */
+    fun requiredFreeBytesAfterDownload(size: Long) = size + MARGIN_BYTES
 
     /** Cheap check used on every screen refresh (no hashing). A copy whose own checksum record disagrees with its length is not installed. */
     fun isInstalled(root: File, id: String): Boolean {
@@ -32,11 +35,11 @@ object LargeGameInstaller {
         return record == null || record.second == entry.length()
     }
 
-    /** Fails (without changing anything) when free space is unknown or below [requiredFreeBytes]. Call before downloading. */
-    fun checkSpace(root: File, size: Long, storage: StorageProbe = FileStorageProbe): PackInstaller.Result {
+    /** Fails (without changing anything) when free space is unknown or too low: [requiredFreeBytes] before the download, [requiredFreeBytesAfterDownload] once [downloaded]. */
+    fun checkSpace(root: File, size: Long, storage: StorageProbe = FileStorageProbe, downloaded: Boolean = false): PackInstaller.Result {
         val free = try { storage.usableBytes(root) } catch (_: Exception) { null }
             ?: return PackInstaller.Result(false, "Couldn't check free storage space, so nothing was downloaded.")
-        return if (free < requiredFreeBytes(size)) PackInstaller.Result(false, "Not enough free storage space for this game.")
+        return if (free < (if (downloaded) requiredFreeBytesAfterDownload(size) else requiredFreeBytes(size))) PackInstaller.Result(false, "Not enough free storage space for this game.")
         else PackInstaller.Result(true)
     }
 
@@ -83,7 +86,7 @@ object LargeGameInstaller {
                 if (rec.actions.isNotEmpty() && rec.targetRank == 3) return@synchronized PackInstaller.Result(true)   // an interrupted install had in fact finished
 
                 // 2. space (recovery may have freed some); unknown space is not unlimited space
-                val space = checkSpace(root, expectedSize, storage)
+                val space = checkSpace(root, expectedSize, storage, downloaded = true)
                 if (!space.ok) return@synchronized space
 
                 // 3. stage: copy, verify, then write the checksum record next to the data

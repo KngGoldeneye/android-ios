@@ -140,10 +140,22 @@ class LargeGameInstallerTest {
         recover(exp(v2)); assertFalse(backup.exists()); assertEquals(v2.toList(), bytes(target)!!.toList())
     }
 
-    @Test fun staleBackupIsKeptWhileTheTargetIsOnlyAnOlderVersion() {
+    @Test fun verifiedBackupBesideAVerifiedTargetIsSupersededEvenForAnOlderVersion() {
         good(target, v1); good(backup, v1)
         val r = recover(exp(v2))
+        assertFalse(backup.exists()); assertTrue(r.preserved.isEmpty()); assertEquals(v1.toList(), bytes(target)!!.toList())
+    }
+
+    @Test fun anUnverifiedBackupBesideAVerifiedOlderTargetIsStillKept() {
+        good(target, v1); put(backup, v2)                  // unverified: could be newer than the target
+        val r = recover(exp(ByteArray(9)))
         assertTrue(backup.exists()); assertEquals(listOf(".$id-backup"), r.preserved)
+    }
+
+    @Test fun anUpdateIsNotBlockedByABackupLeftByAnEarlierFailedCleanup() {
+        good(target, v1); good(backup, v1)                 // earlier replace could not delete its backup, catalog has since moved on
+        val r = install(v2)
+        assertTrue(r.error, r.ok); assertEquals(v2.toList(), bytes(target)!!.toList()); assertEquals(listOf(id), root.list()!!.toList())
     }
 
     @Test fun invalidTargetWithValidBackupRestoresTheBackup() {
@@ -233,10 +245,15 @@ class LargeGameInstallerTest {
         val before = snapshot()
         val need = LargeGameInstaller.requiredFreeBytes(v2.size.toLong())
         assertEquals(2L * v2.size + 16L * 1024 * 1024, need)
-        val low = object : StorageProbe { override fun usableBytes(dir: File): Long? = need - 1 }
-        assertFalse(install(v2, storage = low).ok); assertEquals(before, snapshot())
-        val exact = object : StorageProbe { override fun usableBytes(dir: File): Long? = need }
-        assertTrue(install(v2, storage = exact).ok)
+        // before the download: file + staged copy + margin
+        fun probe(n: Long) = object : StorageProbe { override fun usableBytes(dir: File): Long? = n }
+        assertFalse(LargeGameInstaller.checkSpace(root, v2.size.toLong(), probe(need - 1)).ok)
+        assertTrue(LargeGameInstaller.checkSpace(root, v2.size.toLong(), probe(need)).ok)
+        // after the download the file is already on disk: only the staged copy + margin are still needed
+        val after = LargeGameInstaller.requiredFreeBytesAfterDownload(v2.size.toLong())
+        assertEquals(v2.size + 16L * 1024 * 1024, after)
+        assertFalse(install(v2, storage = probe(after - 1)).ok); assertEquals(before, snapshot())
+        assertTrue(install(v2, storage = probe(after)).ok)
     }
 
     @Test fun storageQueryFailureIsUnknownNotUnlimited() {

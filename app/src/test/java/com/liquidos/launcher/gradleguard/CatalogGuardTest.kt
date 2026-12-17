@@ -23,6 +23,7 @@ class CatalogGuardTest {
     private lateinit var scratch: File
     private lateinit var root: File
     private lateinit var sibling: File
+    private val bundled get() = File(root, "app/src/main/assets/games/games.json")
 
     @Before fun setUp() {
         scratch = Files.createTempDirectory("catalog-guard").toFile()
@@ -33,6 +34,7 @@ class CatalogGuardTest {
         File(root, "settings.gradle.kts").writeText("rootProject.name = \"scratch\"\ninclude(\":app\")\n")
         File(realRoot, "gradle/catalog-guard.gradle.kts").copyTo(File(root, "gradle/catalog-guard.gradle.kts"))
         writeAppBuild(wired = true)
+        writeCatalog(bundled, validCatalog())          // what the APK would ship; matches the default sibling
     }
 
     @After fun tearDown() { scratch.deleteRecursively() }
@@ -40,6 +42,7 @@ class CatalogGuardTest {
     private fun writeAppBuild(wired: Boolean, applyFirst: Boolean = false) {
         val tasks = """
             tasks.register("preBuild")
+            tasks.register("clean")
             tasks.register("assembleDebug") { dependsOn("preBuild") }
             tasks.register("assembleRelease") { dependsOn("preBuild") }
         """.trimIndent() + "\n"
@@ -153,9 +156,29 @@ class CatalogGuardTest {
 
     @Test fun bundledCopyThatDiffersOnlyWarns() {
         writeSibling()
-        writeCatalog(File(root, "app/src/main/assets/games/games.json"), validCatalog(extraGame = true))
+        writeCatalog(bundled, validCatalog(extraGame = true))
         val r = run(":app:assembleDebug")
         assertTrue(r.output, "bundled in the APK" in r.output && "differs" in r.output)
+    }
+
+    @Test fun bundledCopyThatDiffersFailsReleaseBuilds() {
+        writeSibling()
+        writeCatalog(bundled, validCatalog(extraGame = true))
+        val r = run(":app:assembleRelease", fail = true)
+        assertTrue(r.output, "Release builds must ship the production catalog" in r.output)
+    }
+
+    @Test fun invalidOrMissingBundledCatalogFailsEveryBuild() {
+        writeSibling()
+        writeCatalog(bundled, "{\"version\":2,\"games\":[{}]}")
+        assertTrue(run(":app:assembleDebug", fail = true).output.contains("bundled in the APK"))
+        bundled.delete()
+        assertTrue(run(":app:assembleDebug", fail = true).output.contains("the APK bundles is missing"))
+    }
+
+    @Test fun cleanAndReportingTasksNeedNoCatalog() {
+        // nothing built, nothing to guard: no sibling exists here
+        run(":app:clean"); run("tasks"); run("help")
     }
 
     // ---------------------------------------------------------------- invalid JSON / structure
@@ -249,6 +272,17 @@ class CatalogGuardTest {
         val r = run(":app:assembleDebug", "-x", "verifyGameCatalog", fail = true)
         assertTrue(r.output, "cannot be excluded" in r.output)
         assertNull(r.task(":app:assembleDebug"))
+    }
+
+    @Test fun excludingPreBuildOrAnyUpstreamTaskIsRefusedToo() {
+        // the guard is hung off preBuild, so removing preBuild from the graph must not remove the guard
+        for (excluded in listOf("preBuild", ":app:preBuild")) {
+            val r = run(":app:assembleDebug", "-x", excluded, fail = true)
+            assertTrue("-x $excluded:\n${r.output}", "cannot be excluded" in r.output)
+            assertNull(r.task(":app:assembleDebug"))
+        }
+        writeSibling()                                                  // and with a good catalog the same flags are still refused
+        assertTrue(run(":app:assembleDebug", "-x", "preBuild", fail = true).output.contains("cannot be excluded"))
     }
 
     @Test fun noPropertyEnvironmentOrSystemPropertyTurnsTheGuardOff() {

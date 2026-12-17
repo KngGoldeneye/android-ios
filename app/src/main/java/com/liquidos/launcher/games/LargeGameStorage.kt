@@ -205,7 +205,9 @@ internal object LargeGameRecoveryEngine {
             if (fs.deleteTree(staging)) actions += "deleted staging" else preserved += staging.name
         }
         if (b.state != LargeGameState.ABSENT) {
-            val deletable = b.promotable && (b.rank <= 0 || t.rank == 3)   // folders of unknown files are never ours to delete
+            // Folders of unknown files are never ours to delete. A backup is superseded once the target is the wanted file, or is itself
+            // verified and the backup is no better than verified (an unverified backup might be newer, so it stays).
+            val deletable = b.promotable && (b.rank <= 0 || t.rank == 3 || (t.rank == 2 && b.rank == 2))
             if (deletable && fs.deleteTree(backup)) actions += "deleted ${if (b.rank <= 0) "worthless" else "superseded"} backup"
             else preserved += backup.name
         }

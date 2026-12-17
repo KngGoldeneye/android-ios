@@ -19,6 +19,10 @@ val overrideProperty = "liquidGamesCatalog"
 val catalogOverride: String? = providers.gradleProperty(overrideProperty).orNull
 val siblingCatalog: File = rootProject.projectDir.resolve("../liquid-games/games/games.json")
 val bundledCatalog: File = projectDir.resolve("src/main/assets/games/games.json")
+/** Set by the task-graph hook: true when a Release task is scheduled (a bundled/sibling mismatch is then an error, not a warning). */
+val releaseBuild = java.util.concurrent.atomic.AtomicBoolean(false)
+/** Tasks that never build anything, so they may run without the guard (e.g. `gradle clean`, `gradle tasks`, IDE reports). */
+val guardNotNeeded = Regex("clean.*|help|tasks|projects|properties|dependencies|dependencyInsight|buildEnvironment|outgoingVariants|resolvableConfigurations|javaToolchains|components|model|wrapper|signingReport|androidDependencies|sourceSets")
 
 fun isEmptyValue(v: Any?): Boolean =
     v == null || v == false || (v is CharSequence && v.isEmpty()) || (v is Number && v.toDouble() == 0.0) ||
@@ -155,8 +159,21 @@ val verifyGameCatalog = tasks.register("verifyGameCatalog") {
         }
         val count = (JsonSlurper().parseText(text) as Map<*, *>)["games"].let { (it as List<*>).size }
         logger.lifecycle("Game catalog OK: ${source.path} ($count games, $label)")
-        if (bundled.isFile && bundled.readText(Charsets.UTF_8) != text)
-            logger.warn("WARNING: the catalog bundled in the APK (${bundled.path}) differs from ${source.path}. Run liquid-games/tools/sync-to-launcher.sh to update it.")
+        // The APK ships the bundled copy, so that is the file that must be valid too.
+        if (bundled.isFile) {
+            val bundledText = bundled.readText(Charsets.UTF_8)
+            val bundledProblems = catalogProblems(bundledText)
+            if (bundledProblems.isNotEmpty())
+                throw GradleException(
+                    "The catalog bundled in the APK (${bundled.path}) is not compatible with this launcher:\n" +
+                        bundledProblems.take(25).joinToString("\n") { " - $it" }
+                )
+            if (bundledText != text) {
+                val msg = "The catalog bundled in the APK (${bundled.path}) differs from ${source.path}. Run liquid-games/tools/sync-to-launcher.sh to update it."
+                if (releaseBuild.get()) throw GradleException("$msg Release builds must ship the production catalog.")
+                logger.warn("WARNING: $msg")
+            }
+        } else throw GradleException("The catalog the APK bundles is missing: ${bundled.path}")
     }
 }
 
@@ -167,8 +184,11 @@ gradle.taskGraph.whenReady {
     val thisProject = project.path
     val inProject = allTasks.filter { it.project.path == thisProject }
     val verifyPath = verifyGameCatalog.get().path
-    if (inProject.any { it.name == "preBuild" } && !hasTask(verifyPath))
-        throw GradleException("The game catalog check ($verifyPath) cannot be excluded from a build.")
-    if (catalogOverride != null && inProject.any { it.name.contains("Release") })
+    // Any task that builds something needs the guard in the graph, however it got excluded (-x verifyGameCatalog, -x preBuild, ...).
+    val unguarded = inProject.filter { it.name != "verifyGameCatalog" && !guardNotNeeded.matches(it.name) }
+    if (unguarded.isNotEmpty() && !hasTask(verifyPath))
+        throw GradleException("The game catalog check ($verifyPath) cannot be excluded from a build (${unguarded.first().path} needs it).")
+    releaseBuild.set(inProject.any { it.name.contains("Release") })
+    if (catalogOverride != null && releaseBuild.get())
         throw GradleException("-P$overrideProperty is for tests and debug builds only; release builds always use the sibling catalog ${siblingCatalog.path}.")
 }
