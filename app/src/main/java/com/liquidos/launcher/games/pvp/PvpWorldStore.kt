@@ -147,6 +147,7 @@ class PvpWorldStore(val root: File, private val space: SpaceProbe = RealSpace, p
             val tmp = File(tmpDir, opId); val worldId = j.optString("worldId")
             try {
                 if ((state == "verifying" || state == "registering") && validId(worldId) && tmp.isDirectory && verify(tmp, j.optString("manifest")) == null) {
+                    if (!worldsDir.exists()) worldsDir.mkdirs()     // a verified copy must never be thrown away just because worlds/ is missing
                     val target = File(worldsDir, worldId); val list = worlds().toMutableList()
                     if (!target.exists() && tmp.renameTo(target) ) {
                         if (list.none { it.sourceId == j.optString("sourceId") }) { list.add(World(worldId, uniqueName(j.optString("name", "PvP world"), list), j.optString("sourceId"), j.optLong("at"), j.optLong("bytes"), j.optInt("files"), j.optString("manifestSha"))); saveRegistry(list) }

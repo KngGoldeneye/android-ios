@@ -757,7 +757,12 @@ class GamesActivity : Activity() {
                     if (pvpScript != null) v.evaluateJavascript(pvpScript, null)
                 }
 
-                override fun onPageFinished(v: WebView, url: String?) { if (web === v) playPageReady = true }
+                // Fallback for WebViews without document-start scripts: onPageStarted can still be running in the previous (blank, wrong-origin)
+                // document, so inject again once the real page exists. The script is idempotent and Zeus reads mods at its next start at the latest.
+                override fun onPageFinished(v: WebView, url: String?) {
+                    if (web === v) playPageReady = true
+                    if (pvpScript != null) v.evaluateJavascript(pvpScript, null)
+                }
 
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                     if (g.isLarge) {

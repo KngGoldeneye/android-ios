@@ -29,3 +29,14 @@ Written, NOT yet compiled or unit-tested: games/pvp/{AtomicFiles,PvpWorldStore,P
 - NOT TESTED: any Android device or emulator (WebView version, document-start support on Android 9, first launch, 1 GB RAM).
 - Earlier `games/pvp/*.kt` storage classes compile now, but have no unit tests yet.
 - Gradle needs the Google Maven Central mirror in this sandbox (HTTP 429 from repo.maven.apache.org); done with an init script outside the repo.
+
+## Android emulator + storage tests (update)
+- JVM (Gradle `testDebugUnitTest`): 68 new tests (AtomicFiles 16, PvpWorldStore 23, PvpDevicePolicy 9, PvpModelValidator 16, PvpStorageReport 4). They found a real bug in `PvpWorldStore.recover()` (a verified copy was rolled back when `worlds/` was missing); fixed.
+- Emulator: Android 9 (API 28) x86_64 google_apis, software emulation only (no KVM; arm64 image refused). Environment tag: Android-emulator, NOT a physical device, NOT 1 GB RAM.
+  - PASS: launcher and Games screen run; Zeus card listed; detail sheet and Play open the game page.
+  - FINDING: emulator WebView is Chrome 69. Zeus cannot run there (WebAssembly.Compile on main thread, SyntaxError, `__eagPrepareInlineAssets` missing). Zeus on a WebView >= 119: NOT TESTED.
+  - PASS (partial): with the `onPageFinished` fallback injection the leveldb log under `app_webview/IndexedDB/https_appassets.androidplatform.net_0...` contains `zeus/mods.json` and `zeus/mods/pvp_arena.zip`. Before this fix nothing was written (onPageStarted ran in the wrong document). That Zeus then loads the mod is NOT TESTED (it cannot boot).
+- Still NOT TESTED: physical device, Zeus on modern WebView, 1 GB RAM behaviour.
+
+## v0.5 close-out
+`assets/pvp/preinstall.js` regenerated (102,486 B, `--check` identical) with the mannequin-bot mod; 195 JVM tests still pass. Final report: PVP_FINAL_REPORT.md.
