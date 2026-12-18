@@ -37,5 +37,7 @@ Zeus mods are client-only: bots are command-block driven (not server-AI), no pat
 No manifest, permission or dependency changes (diff vs base empty). Injection fails closed (size cap, shape, forbidden primitives, Zeus-only). Model import is data-only JSON with caps. Paths are canonical-checked; recovery never promotes a corrupt copy.
 ## 7. Git
 No force operations, no merges/PRs. One push at the user's instruction (see 2). Zeus HTML never modified.
+## 7b. Android limits (v0.7.1)
+Default 2 bots, max 4, low-end mode on by default, styles Sword / Axe / Pot / Mixed only. Mace and elytra-mace do not work; crystal and cart are hidden for cost. Device cost NOT TESTED.
 ## 8. What remains (needs the user)
 Physical Android 9 run (WebView version check first); two-human LAN match; human parkour/feel tuning; launcher check that shows "update WebView" when < 119; optional independent audit.
